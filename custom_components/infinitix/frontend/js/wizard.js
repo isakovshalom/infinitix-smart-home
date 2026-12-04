@@ -9,6 +9,7 @@ import { renderCameras, cameraField, resetCameras } from "./cameras.js";
 import { renderPairing, resetPairing } from "./pairing.js";
 import { renderMedia, resetMedia } from "./media.js";
 import { renderScenariosBody, resetScenarios } from "./scenarios.js";
+import { renderPush } from "./push.js";
 import { ROOM_ICONS, DEFAULT_CONFIG } from "./constants.js";
 import { UNASSIGNED, roomName, entitiesOfRoom, visibleEntities, isIncluded } from "./logic.js";
 import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from "./picker.js";
@@ -172,7 +173,7 @@ function stepHome(app, wz) {
 
 const stepPairing = (app) => renderPairing(app);
 const stepMedia = (app) => renderMedia(app);
-const stepScenarios = (app) => renderScenariosBody(app);
+const stepScenarios = (app) => renderScenariosBody(app) + renderPush(app);
 
 function stepReview(app, wz) {
   return `${stepScan(app, wz)}${unassignedBlock(app, wz)}${stepDevices(app)}`;

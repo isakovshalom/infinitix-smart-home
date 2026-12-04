@@ -5,6 +5,8 @@ import { esc, clone } from "./util.js";
 import { LANGUAGES } from "./i18n.js";
 import { resetCameras } from "./cameras.js";
 import { downloadHandover } from "./handover.js";
+import { renderShopNotify } from "./shopping.js";
+import { renderPush } from "./push.js";
 import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from "./picker.js";
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
@@ -50,6 +52,8 @@ export function renderSettings(app) {
       <p class="muted small">${esc(t("sidebar_hint"))}</p>
       <button class="btn" data-act="exit-admin">${esc(t("exit_admin"))}</button></div>
 
+    ${renderPush(app)}
+    ${renderShopNotify(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("manage_entities"))}</h2>
       <div class="row"><button class="btn primary" data-act="s-manage">${esc(t("manage_entities"))}</button>
         <button class="btn" data-act="s-wizard">${esc(t("reopen_wizard"))}</button>

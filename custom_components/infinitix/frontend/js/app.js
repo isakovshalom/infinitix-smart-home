@@ -14,7 +14,8 @@ import { startWizard, renderWizard, wizardAct, wizardField, wizardWorkChanged } 
 import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.js";
 import { renderPairingPage, pairingAct } from "./pairing.js";
 import { renderMediaPage, mediaAct } from "./media.js";
-import { renderShoppingPage, shoppingAct, openShopping } from "./shopping.js";
+import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
+import { pushAct } from "./push.js";
 import { renderCamerasPage, camerasAct, cameraField, resetCameras } from "./cameras.js";
 import { renderSettings, renderManage, settingsAct, settingsField, openSettings, openManage, refreshSuggestions } from "./settings.js";
 
@@ -76,6 +77,8 @@ export class InfinitixPanel extends HTMLElement {
   disconnectedCallback() {
     clearInterval(this._clock); clearInterval(this._camTimer);
     try { this._unsubRegistry?.(); } catch { /* ignore */ }
+    try { this._unsubShop?.(); } catch { /* ignore */ }
+    this._unsubShop = null;
   }
 
   // ------------------------------------------------------------ small API for modules
@@ -108,10 +111,10 @@ export class InfinitixPanel extends HTMLElement {
     if (c.theme.accent) this.style.setProperty("--ix-accent", c.theme.accent); else this.style.removeProperty("--ix-accent");
   }
 
-  toast(text, err = false) {
+  toast(text, err = false, ms = 3500) {
     clearTimeout(this._tt);
     this._toastEl.innerHTML = `<div class="toast ${err ? "err" : ""}" role="status">${esc(text)}</div>`;
-    this._tt = setTimeout(() => { this._toastEl.innerHTML = ""; }, 3500);
+    this._tt = setTimeout(() => { this._toastEl.innerHTML = ""; }, ms);
   }
 
   openModal(m) { this._modal = m; this._renderModal(); this._overlay.querySelector("input,select,.btn")?.focus(); }
@@ -154,6 +157,7 @@ export class InfinitixPanel extends HTMLElement {
       this._loading = false;
       if (!this._cfg.wizard.completed && this._isAdmin) { startWizard(this); }
       else this.render();
+      if (!this._hass.__demo) subscribeShopping(this);
       if (this._isAdmin && !this._hass.__demo) {
         this._hass.connection.subscribeMessage(() => this._onRegistry(), { type: "infinitix/subscribe_registry" })
           .then((u) => { this._unsubRegistry = u; }).catch(() => {});
@@ -188,6 +192,13 @@ export class InfinitixPanel extends HTMLElement {
       catch (err) { this.toast(`${this.t("save_failed")}: ${err?.message || err}`, true); }
     };
     immediate ? go() : (this._saveTimer = setTimeout(go, 600));
+  }
+
+  /** Save the live config now and wait for it (used before server-side actions that read the saved config). */
+  async flushSave() {
+    clearTimeout(this._saveTimer);
+    if (!this._isAdmin) return;
+    await this.callWS({ type: "infinitix/save_config", config: this._cfg });
   }
 
   // ------------------------------------------------------------ rendering
@@ -404,6 +415,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("pr-")) return pairingAct(this, act, el);
     if (act.startsWith("md-")) return mediaAct(this, act, el);
     if (act.startsWith("sh-")) return shoppingAct(this, act, el);
+    if (act.startsWith("pu-")) return pushAct(this, act, el);
     if (this._wiz && (act.startsWith("w-") || act.startsWith("pk-"))) return wizardAct(this, act, el);
     if (/^(s|i|m)-/.test(act) || (this._view.name === "manage" && act.startsWith("pk-"))) return settingsAct(this, act, el);
     return this._dashAct(act, el);

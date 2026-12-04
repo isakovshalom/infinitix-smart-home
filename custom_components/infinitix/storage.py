@@ -54,6 +54,9 @@ def default_config() -> dict[str, Any]:
         "tablet": {"hide_nav": False},
         "seen_entities": [],
         "scenarios": [],
+        "shopping": {"push_services": []},
+        "prices": {},
+        "push": {"services": [], "categories": {"alarm": True, "camera": True, "smoke": True, "leak": True, "door": False}, "cooldown": 60},
     }
 
 
@@ -84,6 +87,14 @@ def migrate_data(data: dict[str, Any], from_version: int) -> dict[str, Any]:
                     act["value"] = act.pop("brightness_pct")
             sc.setdefault("dashboard", False)
             sc.setdefault("icon", "")
+    if from_version < 5:
+        # v5: alert-only scenarios and an optional extra condition.
+        for sc in data.get("scenarios") or []:
+            sc.setdefault("behavior", "run")
+            sc.setdefault("message", "")
+            sc.setdefault("condition", None)
+            sc.setdefault("alert", None)
+    # v8 only adds "push"; v7 only adds "prices"; v6 only adds "shopping", which the setdefault loop above already filled.
     return data
 
 

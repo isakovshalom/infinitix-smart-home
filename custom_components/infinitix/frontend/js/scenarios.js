@@ -37,6 +37,9 @@ const TEMPLATES = {
   shabbat_out: { icon: "🕯️", trigger: { type: "jewish", event: "havdalah", offset_min: 0 }, rules: [{ d: "light", op: "off" }] },
   sunset: { icon: "💡", trigger: { type: "sun", event: "sunset", offset_min: 0 }, rules: [{ d: "light", op: "on" }] },
   sunrise: { icon: "💡", trigger: { type: "sun", event: "sunrise", offset_min: 0 }, rules: [{ d: "light", op: "off" }] },
+  // alert-only ideas: nothing is switched, an alert appears on the home screen (and in HA notifications)
+  smoke: { icon: "🔥", alert: true, sensor: ["smoke", "gas", "carbon_monoxide"], rules: [] },
+  leak: { icon: "💧", alert: true, sensor: ["moisture"], rules: [] },
 };
 
 const fresh = () => ({ loaded: false, loading: false, list: [], sources: {}, draft: null, error: null, busy: false });
@@ -115,11 +118,18 @@ const actionText = (app, a) => {
 
 export const scenarioSummaryText = (app, d) => summary(app, d);
 
+const stateText = (app, spec) => {
+  const { t } = app, val = spec.mode === "equals" ? (translateState(t, spec.value) ?? spec.value) : spec.value;
+  return `${devName(app, spec.entity_id)} ${t(`sc_st_${spec.mode}`)} ${val}`;
+};
+
 function summary(app, d) {
   const { t } = app;
   let when = triggerText(app, d.trigger);
+  if (d.condition) when += ` · ${t("sc_cond_only", { cond: stateText(app, d.condition) })}`;
   if (d.days.length) when += ` · ${d.days.map((n) => dayName(app, n)).join(" ")}`;
   if (d.shabbat !== "any") when += ` · ${t(`sc_shabbat_${d.shabbat}`)}`;
+  if (d.behavior === "notify") return `${when}. ${t("sc_sum_alert", { msg: d.message || d.name })}`;
   const names = d.actions.slice(0, 4).map((a) => devName(app, a.entity_id)).join(", ");
   const more = d.actions.length > 4 ? ` ${t("sc_sum_more", { n: d.actions.length - 4 })}` : "";
   return `${when}. ${t("sc_sum_do", { n: d.actions.length, list: names + more })}`;
@@ -173,8 +183,12 @@ function builder(app, d) {
 
 function stepWhat(app, d) {
   const { t } = app, groups = roomsWithDevices(app), pick = (eid) => d.actions.find((a) => a.entity_id === eid);
-  if (!groups.length) return `<h2 style="margin-block-start:0">${esc(t("sc_s1_h"))}</h2><div class="empty">${esc(t("sc_no_devices"))}</div>`;
-  return `<h2 style="margin-block-start:0">${esc(t("sc_s1_h"))}</h2><p class="muted">${esc(t("sc_s1_hint"))} <b>${esc(t("sc_selected", { n: d.actions.length }))}</b></p>
+  const mode = `<div class="row" role="group" aria-label="${esc(t("sc_s1_h"))}" style="margin-block-end:12px">${["run", "notify"].map((m) => `<button class="chip" data-act="sc-behavior" data-v="${m}" aria-pressed="${d.behavior === m}">${esc(t(`sc_beh_${m}`))}</button>`).join("")}</div>`;
+  if (d.behavior === "notify") return `<h2 style="margin-block-start:0">${esc(t("sc_s1_h"))}</h2>${mode}
+    <div class="field"><label class="label" for="sc-msg">${esc(t("sc_msg"))}</label><input id="sc-msg" class="input" type="text" maxlength="160" value="${esc(d.message)}" placeholder="${esc(t("sc_msg_ph"))}"></div>
+    <p class="muted small">${esc(t("sc_beh_notify_d"))}</p>`;
+  if (!groups.length) return `<h2 style="margin-block-start:0">${esc(t("sc_s1_h"))}</h2>${mode}<div class="empty">${esc(t("sc_no_devices"))}</div>`;
+  return `<h2 style="margin-block-start:0">${esc(t("sc_s1_h"))}</h2>${mode}<p class="muted">${esc(t("sc_s1_hint"))} <b>${esc(t("sc_selected", { n: d.actions.length }))}</b></p>
     ${groups.map((g) => {
       const n = g.items.filter((e) => pick(e.entity_id)).length;
       const open = d.open ? d.open.includes(g.room.id) || n > 0 : n > 0 || groups.length === 1;
@@ -207,22 +221,31 @@ function stepWhen(app, d) {
     detail = `<div class="field"><span class="label">${esc(t("sc_off_label"))}</span><div class="row">${[-30, -15, 0, 15, 30].map((n) => `<button class="chip" data-act="sc-offp" data-n="${n}" aria-pressed="${o === n}">${esc(n === 0 ? t("sc_exact") : n > 0 ? t("sc_after", { n }) : t("sc_before", { n: -n }))}</button>`).join("")}
       <input id="sc-off" class="input" type="number" min="-360" max="360" step="1" value="${o}" dir="ltr" style="max-width:100px" aria-label="${esc(t("sc_offset"))}"></div><p class="muted small">${esc(t("sc_offset_hint"))}</p></div>`;
   } else if (kind === "state") {
-    const cfg = cfgOf(app), ents = app._inv.entities.filter((e) => !e.default_hidden && (!cfg || !Object.keys(cfg.entities || {}).length || isIncluded(cfg, e.entity_id)))
-      .sort((a, b) => devName(app, a.entity_id).localeCompare(devName(app, b.entity_id)));
-    const vals = ["on", "off", "open", "closed", "locked", "unlocked", "home", "not_home"];
-    detail = `<div class="field"><label class="label" for="sc-sent">${esc(t("sc_st_becomes"))}</label><select id="sc-sent"><option value="">${esc(t("sc_st_pick"))}</option>${ents.map((e) => `<option value="${esc(e.entity_id)}" ${tr.entity_id === e.entity_id ? "selected" : ""}>${esc(devName(app, e.entity_id))}</option>`).join("")}</select></div>
-      <div class="row"><select id="sc-smode" aria-label="${esc(t("sc_st_becomes"))}">${["equals", "above", "below"].map((m) => `<option value="${m}" ${tr.mode === m ? "selected" : ""}>${esc(t(`sc_st_${m}`))}</option>`).join("")}</select>
-      ${tr.mode === "equals" ? `<select id="sc-sval" aria-label="${esc(t("sc_st_value"))}">${vals.map((v) => `<option value="${v}" ${tr.value === v ? "selected" : ""}>${esc(translateState(t, v) ?? v)}</option>`).join("")}</select>`
-        : `<input id="sc-sval" class="input" type="number" step="any" dir="ltr" value="${esc(tr.value)}" aria-label="${esc(t("sc_st_value"))}" style="max-width:120px">`}</div>`;
+    detail = stateEditor(app, tr, "sc-s", t("sc_st_becomes"));
   }
   const dayChips = [6, 0, 1, 2, 3, 4, 5].map((n) => `<button class="chip" data-act="sc-day" data-n="${n}" aria-pressed="${d.days.includes(n)}">${esc(dayName(app, n))}</button>`).join("");
-  const opts = tr.type === "manual" ? "" : `<details class="sc-more" ${d.days.length || d.shabbat !== "any" ? "open" : ""}><summary>${esc(t("sc_more_opts"))}</summary>
+  const cond = `<div class="field"><span class="label">${esc(t("sc_cond"))}</span>
+    <div class="row">${[["none", "sc_cond_none"], ["only", "sc_cond_set"]].map(([v, k]) => `<button class="chip" data-act="sc-cond" data-v="${v}" aria-pressed="${(v === "only") === !!d.condition}">${esc(t(k))}</button>`).join("")}</div>
+    ${d.condition ? `<div style="margin-block-start:8px">${stateEditor(app, d.condition, "sc-c", t("sc_cond_if"))}</div>` : ""}</div>`;
+  const opts = tr.type === "manual" ? `<div style="margin-block-start:16px">${cond}</div>` : `<details class="sc-more" ${d.days.length || d.shabbat !== "any" || d.condition ? "open" : ""}><summary>${esc(t("sc_more_opts"))}</summary>${cond}
     <div class="field"><span class="label">${esc(t("sc_days"))}</span><div class="row">${dayChips}</div><p class="muted small">${esc(t("sc_days_hint"))}</p></div>
     <div class="field"><span class="label">${esc(t("sc_shabbat"))}</span><div class="row">${["any", "only", "not"].map((v) => `<button class="chip" data-act="sc-shab" data-v="${v}" aria-pressed="${d.shabbat === v}">${esc(t(`sc_shabbat_${v}`))}</button>`).join("")}</div>
       <p class="muted small">${esc(t("sc_shabbat_hint"))}</p></div></details>`;
   return `<h2 style="margin-block-start:0">${esc(t("sc_s2_h"))}</h2>
     <div class="choice-grid">${WHEN.map(([k, label, desc, ic]) => `<button class="choice" data-act="sc-when" data-kind="${k}" aria-pressed="${kind === k}"><span aria-hidden="true" style="font-size:1.4em">${ic}</span><b>${esc(t(label))}</b>${desc ? `<span class="muted small">${esc(t(desc))}</span>` : ""}</button>`).join("")}</div>
     ${detail ? `<div style="margin-block-start:16px">${detail}</div>` : ""}${opts}`;
+}
+
+/** Device + comparison + value picker, used for the state trigger and for the extra condition. */
+function stateEditor(app, spec, pre, label) {
+  const { t } = app, cfg = cfgOf(app);
+  const ents = app._inv.entities.filter((e) => !e.default_hidden && (!cfg || !Object.keys(cfg.entities || {}).length || isIncluded(cfg, e.entity_id)))
+    .sort((a, b) => devName(app, a.entity_id).localeCompare(devName(app, b.entity_id)));
+  const vals = ["on", "off", "open", "closed", "locked", "unlocked", "home", "not_home"];
+  return `<div class="field"><label class="label" for="${pre}ent">${esc(label)}</label><select id="${pre}ent"><option value="">${esc(t("sc_st_pick"))}</option>${ents.map((e) => `<option value="${esc(e.entity_id)}" ${spec.entity_id === e.entity_id ? "selected" : ""}>${esc(devName(app, e.entity_id))}</option>`).join("")}</select></div>
+    <div class="row"><select id="${pre}mode" data-act="sc-smode" data-pre="${pre}" aria-label="${esc(t("sc_st_becomes"))}">${["equals", "above", "below"].map((m) => `<option value="${m}" ${spec.mode === m ? "selected" : ""}>${esc(t(`sc_st_${m}`))}</option>`).join("")}</select>
+    ${spec.mode === "equals" ? `<select id="${pre}val" aria-label="${esc(t("sc_st_value"))}">${vals.map((v) => `<option value="${v}" ${spec.value === v ? "selected" : ""}>${esc(translateState(t, v) ?? v)}</option>`).join("")}</select>`
+      : `<input id="${pre}val" class="input" type="number" step="any" dir="ltr" value="${esc(spec.value)}" aria-label="${esc(t("sc_st_value"))}" style="max-width:120px">`}</div>`;
 }
 
 function stepFinish(app, d) {
@@ -232,7 +255,7 @@ function stepFinish(app, d) {
     <div class="field"><span class="label">${esc(t("sc_icon"))}</span><div class="row">${ICONS.map((i) => `<button class="chip ic" data-act="sc-icon" data-ic="${i}" aria-pressed="${d.icon === i}" aria-label="${i}">${i}</button>`).join("")}</div></div>
     <label class="row sc-dashrow"><input id="sc-dash" type="checkbox" class="chk" ${d.dashboard ? "checked" : ""}><span><b>${esc(t("sc_show_dash"))}</b><br><span class="muted small">${esc(t("sc_show_dash_d"))}</span></span></label>
     <div class="sc-summary"><b>${esc(t("sc_summary"))}</b><p>${esc(summary(app, d))}</p>
-      <ul class="small">${d.actions.map((a) => `<li>${esc(actionText(app, a))}</li>`).join("")}</ul></div>`;
+      <ul class="small">${(d.behavior === "notify" ? [] : d.actions).map((a) => `<li>${esc(actionText(app, a))}</li>`).join("")}</ul></div>`;
 }
 
 /** Copy the visible form values into the draft (called before every re-render and step change). */
@@ -241,6 +264,7 @@ function sync(app) {
   if (!d || !root) return;
   const q = (sel) => root.querySelector(sel);
   if (d.step === 1) {
+    if (q("#sc-msg")) d.message = q("#sc-msg").value;
     d.open = [...root.querySelectorAll("details.sc-room[open]")].map((x) => x.dataset.room);
     root.querySelectorAll("[data-sc-val]").forEach((inp) => {
       const a = d.actions.find((x) => x.entity_id === inp.dataset.scVal);
@@ -252,11 +276,13 @@ function sync(app) {
     const tr = d.trigger;
     if (tr.type === "time" && q("#sc-at")) tr.at = q("#sc-at").value || tr.at;
     if ((tr.type === "sun" || tr.type === "jewish") && q("#sc-off")) tr.offset_min = Math.max(-360, Math.min(360, Math.round(Number(q("#sc-off").value) || 0)));
-    if (tr.type === "state") {
-      if (q("#sc-sent")) tr.entity_id = q("#sc-sent").value;
-      if (q("#sc-smode")) tr.mode = q("#sc-smode").value;
-      if (q("#sc-sval")) tr.value = q("#sc-sval").value;
-    }
+    const readState = (spec, pre) => {
+      if (q(`#${pre}ent`)) spec.entity_id = q(`#${pre}ent`).value;
+      if (q(`#${pre}mode`)) spec.mode = q(`#${pre}mode`).value;
+      if (q(`#${pre}val`)) spec.value = q(`#${pre}val`).value;
+    };
+    if (tr.type === "state") readState(tr, "sc-s");
+    if (d.condition) readState(d.condition, "sc-c");
   } else if (d.step === 3) {
     if (q("#sc-name")) d.name = q("#sc-name").value;
     if (q("#sc-dash")) d.dashboard = q("#sc-dash").checked;
@@ -264,7 +290,7 @@ function sync(app) {
 }
 
 /** A scenario as the server stores it (no UI-only fields). */
-const clean = (d) => ({ id: d.id, name: d.name, enabled: d.enabled, trigger: d.trigger, days: d.days, shabbat: d.shabbat, actions: d.actions, dashboard: !!d.dashboard, icon: d.icon || "" });
+const clean = (d) => ({ id: d.id, name: d.name, enabled: d.enabled, trigger: d.trigger, days: d.days, shabbat: d.shabbat, actions: d.behavior === "notify" ? [] : d.actions, behavior: d.behavior || "run", message: d.message || "", condition: d.condition || null, dashboard: !!d.dashboard, icon: d.icon || "" });
 
 async function persist(app, list) {
   const s = scState(app);
@@ -274,13 +300,15 @@ async function persist(app, list) {
   finally { s.busy = false; }
 }
 
-const newDraft = (app, over = {}) => ({ id: uid("sc"), name: "", enabled: true, trigger: { type: "manual" }, days: [], shabbat: "any", actions: [], dashboard: false, icon: "", step: 1, isNew: true, ...over });
+const newDraft = (app, over = {}) => ({ id: uid("sc"), name: "", enabled: true, trigger: { type: "manual" }, days: [], shabbat: "any", actions: [], dashboard: false, icon: "", behavior: "run", message: "", condition: null, step: 1, isNew: true, ...over });
 
 function validStep(app, d) {
   const { t } = app;
+  if (d.step === 1 && d.behavior === "notify") return "";
   if (d.step === 1 && !d.actions.length) return t("sc_need_action");
   if (d.step === 1 && d.actions.some((a) => a.op === "temperature" && a.value == null)) return t("sc_need_action");
-  if (d.step === 2 && d.trigger.type === "state" && (!d.trigger.entity_id || d.trigger.value === "" || d.trigger.value == null)) return t("sc_need_state");
+  const bad = (x) => !x.entity_id || x.value === "" || x.value == null;
+  if (d.step === 2 && ((d.trigger.type === "state" && bad(d.trigger)) || (d.condition && bad(d.condition)))) return t("sc_need_state");
   return "";
 }
 
@@ -295,6 +323,7 @@ async function runScenario(app, sid) {
 export async function scenariosAct(app, act, el) {
   const s = scState(app), { t } = app;
   if (act === "sc-quick") return quickRun(app, el);
+  if (act === "sc-alert-dismiss") return dismissAlert(app, el);
   if (act === "sc-quick-new") { resetScenarios(app); scState(app).draft = null; return app._go({ name: "scenarios" }); }
   if (act === "sc-back") { resetScenarios(app); return app._go({ name: "settings" }); }
   const sid = el.closest("[data-sid]")?.dataset.sid;
@@ -304,8 +333,14 @@ export async function scenariosAct(app, act, el) {
   switch (act) {
     case "sc-new": s.draft = newDraft(app); return app.render();
     case "sc-tpl": {
-      const tp = TEMPLATES[el.dataset.tpl];
-      s.draft = newDraft(app, { name: t(`tpl_${el.dataset.tpl}`), icon: tp.icon, trigger: JSON.parse(JSON.stringify(tp.trigger)), dashboard: !!tp.dashboard, actions: applyRules(app, tp.rules) });
+      const key = el.dataset.tpl, tp = TEMPLATES[key];
+      if (tp.alert) {
+        const sensor = app._inv.entities.find((e) => dom(e.entity_id) === "binary_sensor" && tp.sensor.includes(e.device_class || e.original_device_class));
+        s.draft = newDraft(app, { name: t(`tpl_${key}`), icon: tp.icon, behavior: "notify", message: t(`tpl_${key}_msg`),
+          trigger: { type: "state", entity_id: sensor?.entity_id || "", mode: "equals", value: "on" } });
+        return app.render();
+      }
+      s.draft = newDraft(app, { name: t(`tpl_${key}`), icon: tp.icon, trigger: JSON.parse(JSON.stringify(tp.trigger)), dashboard: !!tp.dashboard, actions: applyRules(app, tp.rules) });
       return app.render();
     }
     case "sc-edit": { const x = find(); s.draft = { ...JSON.parse(JSON.stringify(x)), step: 1, isNew: false }; return app.render(); }
@@ -336,6 +371,13 @@ export async function scenariosAct(app, act, el) {
         : k === "state" ? { type: "state", entity_id: "", mode: "equals", value: "on" }
         : k === "sunrise" || k === "sunset" ? { type: "sun", event: k, offset_min: keepOff } : { type: "jewish", event: k, offset_min: keepOff };
       if (k === "manual") { d.days = []; d.shabbat = "any"; }
+      return app.render();
+    }
+    case "sc-behavior": d.behavior = el.dataset.v; return app.render();
+    case "sc-cond": d.condition = el.dataset.v === "only" ? (d.condition || { entity_id: "", mode: "equals", value: "on" }) : null; return app.render();
+    case "sc-smode": {
+      const spec = el.dataset.pre === "sc-c" ? d.condition : d.trigger;
+      spec.mode = el.value; spec.value = spec.mode === "equals" ? "on" : "";
       return app.render();
     }
     case "sc-offp": d.trigger.offset_min = Number(el.dataset.n); return app.render();
@@ -410,5 +452,38 @@ async function quickRun(app, el) {
     app.toast(res.last_run.ok ? t("sc_quick_ran", { name }) : `${t("sc_quick_failed")}: ${res.last_run.note}`, !res.last_run.ok);
   } catch (err) { app.toast(`${t("sc_quick_failed")}: ${err?.message || err}`, true); }
   q.busy = null; q.loaded = false;
+  app.render();
+}
+
+// ------------------------------------------------------------------ alerts on the home screen
+/** Alerts raised by alert-only scenarios.  Visible to every user; anyone can acknowledge. */
+export function alertsHTML(app) {
+  if (app._wiz || app._hass.__demo || !app._cfg) return "";
+  const a = (app._alerts ||= { list: [], loaded: false, timer: null });
+  if (!a.timer) {
+    const poll = async () => {
+      if (!app.isConnected) { clearInterval(a.timer); app._alerts = null; return; }
+      try {
+        const list = (await app.callWS({ type: "infinitix/alerts/list" })).alerts;
+        const changed = JSON.stringify(list) !== JSON.stringify(a.list) || !a.loaded;
+        a.list = list; a.loaded = true;
+        if (changed && app._view.name === "home" && !app._modal) app.render();
+      } catch { /* keep the last list */ }
+    };
+    a.timer = setInterval(poll, 20000);
+    poll();
+  }
+  if (!a.list.length) return "";
+  const { t } = app;
+  const fmt = (iso) => new Intl.DateTimeFormat(locale(app.lang), { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short", hourCycle: "h23" }).format(new Date(iso));
+  return `<div class="alert-list" role="alert">${a.list.map((x) => `<div class="alert-banner"><span class="al-ic" aria-hidden="true">${esc(x.icon || "⚠️")}</span>
+    <div class="al-txt"><b>${esc(x.name)}</b><br><span>${esc(x.message)}</span> <span class="muted small">${esc(fmt(x.at))}</span></div>
+    <button class="btn" data-act="sc-alert-dismiss" data-qid="${esc(x.id)}">${esc(t("al_dismiss"))}</button></div>`).join("")}</div>`;
+}
+
+async function dismissAlert(app, el) {
+  try { await app.callWS({ type: "infinitix/alerts/dismiss", scenario_id: el.dataset.qid }); }
+  catch (err) { app.toast(`${app.t("failed")}: ${err?.message || err}`, true); }
+  if (app._alerts) app._alerts.list = app._alerts.list.filter((x) => x.id !== el.dataset.qid);
   app.render();
 }

@@ -1,175 +1,167 @@
-"""Camera brand presets (Hikvision, Uniview, Provision-ISR) and the RTSP fallback.
+"""Brand-first camera adding: pick Hikvision / Uniview / Provision-ISR / Reolink / Nx Witness / Dahua.
 
-All three brands support ONVIF, which stays the recommended way (cameras.py drives
-Home Assistant's own ONVIF flow).  For cameras or recorders where ONVIF is off or
-incomplete, the panel can add an RTSP stream through Home Assistant's built-in
-"Generic camera" integration.  INFINITIX only builds the stream address from the
-brand's documented path and relays it, with the username and password, to HA's
-own config flow.  Credentials are never put into the URL, stored or logged here;
-HA keeps them in its own config entry as it does for any camera.
+INFINITIX bundles no vendor SDK and speaks no camera protocol itself.  "Connect with the brand's
+own SDK" means: use the integration Home Assistant ships for that brand when one exists, and the
+open standards (ONVIF, RTSP) that all of these vendors support when not.
 
-Stream paths (verify on site; firmware can differ):
-* Hikvision IPC/NVR: /Streaming/Channels/<ch>01 (main), <ch>02 (sub)
-* Uniview IPC:       /media/video1 (main), /media/video2 (sub)
-  Uniview NVR:       /unicast/c<ch>/s0/live (main), s1 (sub)   (Uniview support doc, 2023)
-* Provision-ISR:     ONVIF recommended.  RTSP paths follow the TVT-based firmware
-  (NVR ?chID=<ch>&streamType=main|sub, IPC /profile1|/profile2); marked "verify".
+* ``native`` - HA's own integration for the brand (Reolink, Hikvision) - driven through its config flow.
+* ``onvif``  - HA's ONVIF integration (cameras.py).  Uniview, Provision-ISR, Dahua and the rest.
+* ``rtsp``   - HA's "Generic camera" flow with a vendor-documented stream address (Nx Witness, and an
+               alternative for Dahua / Uniview).  The address - with the login inside it - is stored by HA.
+
+Credentials go straight into HA's flow and are never kept or logged here.  Admin-only.
+Nothing here has been verified against a physical camera (docs/TEST_REPORT.md).
 """
 
 from __future__ import annotations
 
-import asyncio
 import logging
-import re
 from typing import Any
+from urllib.parse import quote
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import entity_registry as er
 
-from .cameras import CameraError, _clean
+from .cameras import CameraError, _async_wait_for_camera_entities, _clean, async_add_camera
+from .media import _serialize
 
 _LOGGER = logging.getLogger(__name__)
 
-GENERIC_DOMAIN = "generic"
-
+# id -> definition.  ``methods`` is ordered; the first is the recommended one.
 BRANDS: dict[str, dict[str, Any]] = {
-    "hikvision": {
-        "name": "Hikvision",
-        "onvif_port": 80,
-        "rtsp_port": 554,
-        "paths": {
-            "ipc": {"main": "/Streaming/Channels/{ch}01", "sub": "/Streaming/Channels/{ch}02"},
-            "nvr": {"main": "/Streaming/Channels/{ch}01", "sub": "/Streaming/Channels/{ch}02"},
-        },
-        "verified_paths": True,
-        "auth": "digest",
-    },
-    "uniview": {
-        "name": "Uniview (UNV)",
-        "onvif_port": 80,
-        "rtsp_port": 554,
-        "paths": {
-            "ipc": {"main": "/media/video1", "sub": "/media/video2"},
-            "nvr": {"main": "/unicast/c{ch}/s0/live", "sub": "/unicast/c{ch}/s1/live"},
-        },
-        "verified_paths": True,
-        "auth": "digest",
-    },
-    "provision": {
-        "name": "Provision-ISR",
-        "onvif_port": 80,
-        "rtsp_port": 554,
-        "paths": {
-            "ipc": {"main": "/profile1", "sub": "/profile2"},
-            "nvr": {"main": "?chID={ch}&streamType=main", "sub": "?chID={ch}&streamType=sub"},
-        },
-        "verified_paths": False,
-        "auth": "digest",
-    },
-    "other": {
-        "name": "ONVIF / RTSP",
-        "onvif_port": 80,
-        "rtsp_port": 554,
-        "paths": {},
-        "verified_paths": False,
-        "auth": "digest",
-    },
+    "hikvision": {"name": "Hikvision", "methods": ["native", "onvif"], "domain": "hikvision", "port": 80, "match": ("hikvision", "hik-", "hikvis")},
+    "reolink": {"name": "Reolink", "methods": ["native", "onvif"], "domain": "reolink", "port": 80, "match": ("reolink",)},
+    "uniview": {"name": "Uniview", "methods": ["onvif", "rtsp"], "port": 80, "match": ("uniview", "unv ", "unv-", "zhejiang uniview")},
+    "provision": {"name": "Provision-ISR", "methods": ["onvif"], "port": 80, "match": ("provision", "provisionisr")},
+    "dahua": {"name": "Dahua", "methods": ["onvif", "rtsp"], "port": 80, "match": ("dahua", "amcrest", "lorex", "imou")},
+    "nx": {"name": "Nx Witness", "methods": ["rtsp"], "port": 7001, "match": ("nx witness", "network optix", "networkoptix")},
 }
-_PATH_MAX = 200
-_ENTITY_WAIT_SECONDS = 15
+# Fields each method needs from the user (the panel renders exactly these).
+METHOD_FIELDS = {
+    "native": ("host", "username", "password"),
+    "onvif": ("host", "port", "username", "password"),
+    "rtsp": ("host", "port", "username", "password", "channel"),
+}
+NX_FIELDS = ("host", "port", "username", "password", "camera_id")
 
 
-def brand_list() -> list[dict[str, Any]]:
-    return [
-        {"id": k, "name": v["name"], "onvif_port": v["onvif_port"], "rtsp_port": v["rtsp_port"],
-         "kinds": sorted(v["paths"]), "verified_paths": v["verified_paths"]}
-        for k, v in BRANDS.items()
-    ]
+def detect_brand(*texts: str | None) -> str | None:
+    """Best-effort brand from ONVIF discovery text (name / hardware).  A hint, never a promise."""
+    blob = " ".join(t for t in texts if t).lower() + " "
+    for brand_id, b in BRANDS.items():
+        if any(m in blob for m in b["match"]):
+            return brand_id
+    return None
 
 
-def build_stream_url(brand: str, kind: str, channel: int, stream: str, host: str, port: int, custom_path: str = "") -> str:
-    """rtsp://host:port/<path> without any credentials."""
-    if brand not in BRANDS:
-        raise CameraError("invalid_brand")
+def rtsp_urls(brand: str, host: str, port: int, username: str, password: str, channel: int = 1, camera_id: str = "") -> dict[str, str]:
+    """Vendor-documented RTSP addresses ({"stream": ..., "still": ...}); raises CameraError if unsupported.
+
+    Patterns (sources in docs/TEST_REPORT.md): Dahua ``/cam/realmonitor?channel=N&subtype=0``;
+    Uniview NVR ``/unicast/cN/s0/live``; Nx Witness ``rtsp://server:7001/<cameraId>?stream=0``
+    (+ thumbnail ``/ec2/cameraThumbnail``).  Credentials are percent-encoded.
+    """
+    if brand not in BRANDS or "rtsp" not in BRANDS[brand]["methods"]:
+        raise CameraError("method_unsupported")
     if not isinstance(channel, int) or isinstance(channel, bool) or not 1 <= channel <= 128:
         raise CameraError("invalid_channel")
-    if stream not in ("main", "sub"):
-        raise CameraError("invalid_stream")
-    if custom_path:
-        path = custom_path.strip()
-        if len(path) > _PATH_MAX or any(c in path for c in " @\\\n\r\t") or "://" in path:
-            raise CameraError("invalid_path")
-        if not path.startswith(("/", "?")):
-            path = "/" + path
-    else:
-        paths = BRANDS[brand]["paths"].get(kind)
-        if not paths:
-            raise CameraError("path_required")
-        path = paths[stream].format(ch=channel)
-    clean = _clean({"host": host, "port": port})
-    host_part = f"[{clean['host']}]" if ":" in clean["host"] else clean["host"]
-    return f"rtsp://{host_part}:{clean['port']}{path}"
-
-
-async def async_add_rtsp(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
-    """Add an RTSP camera through HA's Generic camera flow (user -> user_confirm)."""
-    brand = data.get("brand", "other")
-    url = build_stream_url(
-        brand, data.get("kind", "ipc"), data.get("channel", 1), data.get("stream", "main"),
-        data.get("host", ""), data.get("port", BRANDS.get(brand, BRANDS["other"])["rtsp_port"]),
-        data.get("path", ""),
-    )
-    conf = _clean({k: data.get(k) for k in ("host", "port", "name", "username", "password")} | {"port": data.get("port", 554)})
-    flow = hass.config_entries.flow
-    started = await flow.async_init(GENERIC_DOMAIN, context={"source": SOURCE_USER})
-    flow_id = started["flow_id"]
-    payload: dict[str, Any] = {
-        "stream_source": url,
-        "advanced": {"framerate": 2, "verify_ssl": False, "rtsp_transport": "tcp", "authentication": BRANDS[brand]["auth"]},
+    auth = f"{quote(username, safe='')}:{quote(password, safe='')}@" if username else ""
+    hostport = f"{host}:{port}"
+    if brand == "dahua":
+        return {"stream": f"rtsp://{auth}{hostport}/cam/realmonitor?channel={channel}&subtype=0"}
+    if brand == "uniview":
+        return {"stream": f"rtsp://{auth}{hostport}/unicast/c{channel}/s0/live"}
+    cid = camera_id.strip().strip("{}")  # nx
+    if not cid or any(c in cid for c in " /\\?#&"):
+        raise CameraError("invalid_camera_id")
+    return {
+        "stream": f"rtsp://{auth}{hostport}/{cid}?stream=0",
+        "still": f"https://{hostport}/ec2/cameraThumbnail?cameraId={quote(cid)}&time=now",
     }
-    if conf["username"]:
-        payload["username"] = conf["username"]
-    if conf["password"]:
-        payload["password"] = conf["password"]
+
+
+def _core_has(domain: str) -> bool:
+    from homeassistant.generated.config_flows import FLOWS
+
+    return any(domain in group for group in FLOWS.values())
+
+
+def _integration_exists(hass: HomeAssistant, domain: str) -> bool:
+    return domain in hass.config.components or _core_has(domain)
+
+
+def catalogue(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Brands for the picker; the dedicated method is offered only if this HA ships the integration."""
+    out = []
+    for bid, b in BRANDS.items():
+        native = b.get("domain")
+        available = bool(native) and _integration_exists(hass, native)
+        methods = [m for m in b["methods"] if m != "native" or available]
+        out.append({"id": bid, "name": b["name"], "methods": methods, "port": b["port"], "native": bool(native), "native_available": available,
+                    "fields": {m: list(NX_FIELDS if (bid == "nx" and m == "rtsp") else METHOD_FIELDS[m]) for m in methods}})
+    return out
+
+
+async def _drive(hass: HomeAssistant, domain: str, answers: dict[str, Any]) -> dict[str, Any]:
+    """Start HA's config flow for ``domain`` and answer each form from ``answers`` by field name."""
+    flow = hass.config_entries.flow
+    result = await flow.async_init(domain, context={"source": SOURCE_USER})
+    flow_id = result["flow_id"]
     try:
-        result = await flow.async_configure(flow_id, payload)
-        if result["type"] == FlowResultType.FORM and result.get("step_id") == "user_confirm":
-            result = await flow.async_configure(flow_id, {"confirmed_ok": True})
+        for _ in range(4):
+            if result["type"] == FlowResultType.CREATE_ENTRY:
+                entry_id = result["result"].entry_id
+                return {"entry_id": entry_id, "title": result.get("title"), "entity_ids": await _async_wait_for_camera_entities(hass, entry_id)}
+            if result["type"] == FlowResultType.ABORT:
+                raise CameraError(result.get("reason", "unknown"))
+            if result["type"] != FlowResultType.FORM:
+                raise CameraError("unexpected_flow", str(result["type"]))
+            if result.get("errors"):
+                raise CameraError(next(iter(result["errors"].values()), "unknown"))
+            fields = _serialize(result.get("data_schema"))
+            names = {f["name"] for f in fields}
+            if "confirmed_ok" in names:  # generic camera: the preview-confirm step
+                payload = {"confirmed_ok": True}
+            else:
+                payload = {n: answers[n] for n in names if n in answers}
+                missing = [f["name"] for f in fields if f.get("required") and "default" not in f and f["name"] not in payload]
+                if missing:
+                    raise CameraError("needs_more_info", ", ".join(missing))
+            result = await flow.async_configure(flow_id, payload)
+        raise CameraError("unexpected_flow", "too many steps")
+    except CameraError:
+        flow.async_abort(flow_id)
+        raise
     except Exception as err:  # noqa: BLE001
         flow.async_abort(flow_id)
-        _LOGGER.warning("Generic camera flow failed for %s", brand)  # no URL/credentials in logs
+        _LOGGER.warning("%s flow failed: %s", domain, err)
         raise CameraError("flow_failed", str(err)) from err
 
-    rtype = result["type"]
-    if rtype == FlowResultType.CREATE_ENTRY:
-        entry_id = result["result"].entry_id
-        if conf["name"] and conf["name"] != conf["host"]:
-            entry = hass.config_entries.async_get_entry(entry_id)
-            if entry:
-                hass.config_entries.async_update_entry(entry, title=conf["name"])
-        return {"entry_id": entry_id, "title": conf["name"], "entity_ids": await _wait(hass, entry_id), "stream": url}
-    if rtype == FlowResultType.FORM:
-        errors = result.get("errors") or {}
-        flow.async_abort(flow_id)
-        code = str(next(iter(errors.values()), "unknown"))
-        # HA returns identifiers (e.g. stream_unauthorised, stream_no_route_to_host) or a raw
-        # message; keep identifiers as codes and pass anything else as detail.
-        if re.fullmatch(r"[a-z_]{3,60}", code):
-            raise CameraError(code)
-        raise CameraError("stream_failed", code[:200])
-    if rtype == FlowResultType.ABORT:
-        raise CameraError(result.get("reason", "unknown"))
-    flow.async_abort(flow_id)
-    raise CameraError("unexpected_flow", str(rtype))
 
-
-async def _wait(hass: HomeAssistant, entry_id: str) -> list[str]:
-    registry = er.async_get(hass)
-    for _ in range(_ENTITY_WAIT_SECONDS * 2):
-        found = [e.entity_id for e in er.async_entries_for_config_entry(registry, entry_id) if e.domain == "camera"]
-        if found:
-            return sorted(found)
-        await asyncio.sleep(0.5)
-    return []
+async def async_add_brand(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
+    brand = data.get("brand")
+    method = data.get("method")
+    if brand not in BRANDS or method not in BRANDS[brand]["methods"]:
+        raise CameraError("method_unsupported")
+    b = BRANDS[brand]
+    conf = _clean({**data, "port": data.get("port") or b["port"]})
+    if method == "onvif":
+        return await async_add_camera(hass, conf)
+    if method == "native":
+        if not _integration_exists(hass, b["domain"]):
+            raise CameraError("integration_missing")
+        answers = {"host": conf["host"], "username": conf["username"], "password": conf["password"]}
+        if data.get("port"):
+            answers["port"] = conf["port"]
+        return await _drive(hass, b["domain"], answers)
+    # rtsp -> HA "Generic camera"
+    urls = rtsp_urls(brand, conf["host"], conf["port"], conf["username"], conf["password"], int(data.get("channel") or 1), str(data.get("camera_id") or ""))
+    # HA's generic flow keeps these in a collapsed "advanced" section (framerate and verify_ssl are required there)
+    advanced: dict[str, Any] = {"framerate": 2, "verify_ssl": False, "rtsp_transport": "tcp"}
+    answers = {"stream_source": urls["stream"], "advanced": advanced}
+    if "still" in urls:
+        answers["still_image_url"] = urls["still"]
+        advanced["authentication"] = "digest"  # Nx Witness digest user (see Nx's own HA instructions)
+        answers["username"], answers["password"] = conf["username"], conf["password"]
+    return await _drive(hass, "generic", answers)

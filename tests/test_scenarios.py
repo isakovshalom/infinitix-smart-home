@@ -252,3 +252,68 @@ async def test_dashboard_button_any_user_only_for_flagged(hass, hass_ws_client, 
     # the full list stays admin-only
     await user.send_json({"id": 4, "type": "infinitix/scenarios/list"})
     assert (await user.receive_json())["error"]["code"] == "unauthorized"
+
+
+# ---------------------------------------------------------------- 0.5.0: condition + alert-only scenarios
+def test_condition_and_alert_validation():
+    ok = validate_scenarios([_sc(condition={"entity_id": "sensor.t", "mode": "above", "value": "20"})])[0]
+    assert ok["condition"] == {"entity_id": "sensor.t", "mode": "above", "value": "20"} and ok["behavior"] == "run"
+    assert validate_scenarios([_sc()])[0]["condition"] is None
+    for bad in ({"entity_id": "sensor.t", "mode": "above", "value": "hot"}, {"entity_id": "bad id", "mode": "equals", "value": "on"}, "x"):
+        with pytest.raises(ConfigError):
+            validate_scenarios([_sc(condition=bad)])
+    alert = validate_scenarios([_sc(behavior="notify", actions=[], message="דליפה")])[0]
+    assert alert["behavior"] == "notify" and alert["actions"] == [] and alert["message"] == "דליפה"
+    with pytest.raises(ConfigError):  # a run scenario still needs actions
+        validate_scenarios([_sc(actions=[])])
+
+
+def test_migration_v4_to_v5_adds_alert_fields():
+    sc = migrate_data({"scenarios": [{"id": "a", "actions": []}]}, 4)["scenarios"][0]
+    assert sc["behavior"] == "run" and sc["condition"] is None and sc["alert"] is None
+
+
+async def test_condition_blocks_run_but_not_forced(hass, hass_ws_client):
+    await _setup(hass)
+    calls = []
+    hass.services.async_register("light", "turn_off", lambda c: calls.append(c.data["entity_id"]))
+    hass.states.async_set("sensor.t", "15")
+    client = await hass_ws_client(hass)
+    sc = _sc(id="c", trigger={"type": "manual"}, condition={"entity_id": "sensor.t", "mode": "above", "value": "20"})
+    assert (await _save(client, [sc]))["success"]
+    from custom_components.infinitix.websocket_api import _runner
+    runner = _runner(hass)
+    res = await runner.async_run("c")
+    assert res["note"] == "skipped_condition" and not res["ran"] and not calls
+    hass.states.async_set("sensor.t", "25")
+    assert (await runner.async_run("c"))["ran"] and calls == ["light.lamp"]
+    hass.states.async_set("sensor.t", "unavailable")
+    assert (await runner.async_run("c"))["note"] == "skipped_condition"  # never guesses
+
+
+async def test_alert_scenario_raises_lists_and_dismisses(hass, hass_ws_client, hass_read_only_access_token):
+    await _setup(hass)
+    created, dismissed = [], []
+    hass.services.async_register("persistent_notification", "create", lambda c: created.append(c.data["notification_id"]))
+    hass.services.async_register("persistent_notification", "dismiss", lambda c: dismissed.append(c.data["notification_id"]))
+    hass.states.async_set("binary_sensor.leak", "off")
+    admin = await hass_ws_client(hass)
+    sc = _sc(id="leak", name="דליפה", behavior="notify", actions=[], message="יש מים במטבח",
+             trigger={"type": "state", "entity_id": "binary_sensor.leak", "mode": "equals", "value": "on"})
+    assert (await _save(admin, [sc]))["success"]
+    user = await hass_ws_client(hass, hass_read_only_access_token)
+    await user.send_json({"id": 1, "type": "infinitix/alerts/list"})
+    assert (await user.receive_json())["result"]["alerts"] == []
+    hass.states.async_set("binary_sensor.leak", "on")
+    await hass.async_block_till_done()
+    await user.send_json({"id": 2, "type": "infinitix/alerts/list"})
+    alerts = (await user.receive_json())["result"]["alerts"]
+    assert [a["id"] for a in alerts] == ["leak"] and alerts[0]["message"] == "יש מים במטבח" and created == ["infinitix_leak"]
+    # re-saving the scenario list must not drop the alert (server-owned)
+    assert (await _save(admin, [sc], 3))["success"]
+    await user.send_json({"id": 4, "type": "infinitix/alerts/list"})
+    assert len((await user.receive_json())["result"]["alerts"]) == 1
+    await user.send_json({"id": 5, "type": "infinitix/alerts/dismiss", "scenario_id": "leak"})
+    assert (await user.receive_json())["success"] and dismissed == ["infinitix_leak"]
+    await user.send_json({"id": 6, "type": "infinitix/alerts/dismiss", "scenario_id": "leak"})
+    assert (await user.receive_json())["error"]["code"] == "not_found"

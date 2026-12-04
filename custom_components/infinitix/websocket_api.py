@@ -19,13 +19,16 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers import (
     area_registry as ar,
     device_registry as dr,
     entity_registry as er,
 )
 
+from .camera_brands import async_add_brand, catalogue, detect_brand
 from .cameras import CameraError, async_add_camera, async_discover
+from . import receipts
 from .const import DOMAIN
 from .discovery import (
     collect_inventory,
@@ -57,6 +60,10 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_subscribe_registry,
         ws_camera_discover,
         ws_camera_add,
+        ws_camera_brands,
+        ws_camera_brand_add,
+        ws_push_test,
+        ws_push_log,
         ws_pairing_status,
         ws_pairing_permit,
         ws_media_list,
@@ -66,6 +73,15 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_scenarios_list,
         ws_scenarios_quick_list,
         ws_scenarios_quick_run,
+        ws_alerts_list,
+        ws_shopping_subscribe,
+        ws_prices_list,
+        ws_prices_set,
+        ws_prices_set_many,
+        ws_receipt_status,
+        ws_receipt_scan,
+        ws_shopping_notify_services,
+        ws_alerts_dismiss,
         ws_scenarios_save,
         ws_scenarios_run,
     ):
@@ -127,6 +143,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     # Scenarios are edited only through infinitix/scenarios/* (they carry server-owned
     # run history), so a general config save never overwrites them.
     clean["scenarios"] = _manager(hass).data.get("scenarios", [])
+    clean["prices"] = _manager(hass).data.get("prices", {})  # edited by any user via infinitix/prices/*
     await _manager(hass).async_replace(clean)
     connection.send_result(msg["id"], {"config": _manager(hass).data})
 
@@ -283,6 +300,8 @@ async def ws_camera_discover(hass, connection, msg) -> None:
     except CameraError as err:
         connection.send_error(msg["id"], err.code, err.detail or err.code)
         return
+    for d in devices:
+        d["brand"] = detect_brand(d.get("name"), d.get("hardware"))  # a hint from the device's own description
     connection.send_result(msg["id"], {"devices": devices})
 
 
@@ -308,6 +327,39 @@ async def ws_camera_add(hass, connection, msg) -> None:
             hass,
             {k: msg.get(k) for k in ("host", "port", "name", "username", "password")},
         )
+    except CameraError as err:
+        connection.send_error(msg["id"], err.code, err.detail or err.code)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/camera/brands"})
+@websocket_api.require_admin
+@callback
+def ws_camera_brands(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], {"brands": catalogue(hass)})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/camera/brand_add",
+        vol.Required("brand"): str,
+        vol.Required("method"): vol.In(("native", "onvif", "rtsp")),
+        vol.Required("host"): str,
+        vol.Optional("port"): vol.All(int, vol.Range(min=1, max=65535)),
+        vol.Optional("name", default=""): str,
+        vol.Optional("username", default=""): str,
+        vol.Optional("password", default=""): str,
+        vol.Optional("channel", default=1): vol.All(int, vol.Range(min=1, max=128)),
+        vol.Optional("camera_id", default=""): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_camera_brand_add(hass, connection, msg) -> None:
+    """Add a camera by brand; the password is handed to HA's own flow and never kept here."""
+    try:
+        result = await async_add_brand(hass, {k: v for k, v in msg.items() if k not in ("id", "type")})
     except CameraError as err:
         connection.send_error(msg["id"], err.code, err.detail or err.code)
         return
@@ -347,9 +399,10 @@ async def ws_scenarios_save(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "invalid_scenarios", str(err))
         return
     # last_run is owned by the server: keep ours, ignore the client's.
-    old = {s["id"]: s.get("last_run") for s in manager.data.get("scenarios", [])}
+    old = {s["id"]: s for s in manager.data.get("scenarios", [])}
     for sc in clean:
-        sc["last_run"] = old.get(sc["id"])
+        sc["last_run"] = (old.get(sc["id"]) or {}).get("last_run")
+        sc["alert"] = (old.get(sc["id"]) or {}).get("alert")  # owned by the server
     manager.data["scenarios"] = clean
     await manager.async_save()
     if _runner(hass):
@@ -483,3 +536,158 @@ async def ws_scenarios_quick_run(hass, connection, msg) -> None:
         return
     result = await runner.async_run(scenario["id"], reason=f"button:{connection.user.name}", force=True)
     connection.send_result(msg["id"], {"last_run": result})
+
+
+# ------------------------------------------------------------------ dashboard alerts (any user)
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/alerts/list"})
+@callback
+def ws_alerts_list(hass, connection, msg) -> None:
+    """Active alerts raised by alert-only scenarios (name, icon, message, time)."""
+    items = [
+        {"id": s["id"], "name": s["name"], "icon": s.get("icon", ""), **s["alert"]}
+        for s in _manager(hass).data.get("scenarios", [])
+        if s.get("alert")
+    ]
+    connection.send_result(msg["id"], {"alerts": items})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "infinitix/alerts/dismiss", vol.Required("scenario_id"): str}
+)
+@websocket_api.async_response
+async def ws_alerts_dismiss(hass, connection, msg) -> None:
+    runner = _runner(hass)
+    ok = bool(runner and await runner.async_dismiss(msg["scenario_id"]))
+    if not ok:
+        connection.send_error(msg["id"], "not_found", "no such active alert")
+        return
+    connection.send_result(msg["id"], {"dismissed": True})
+
+
+# ------------------------------------------------------------------ shopping-list updates
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/shopping/subscribe"})
+@callback
+def ws_shopping_subscribe(hass, connection, msg) -> None:
+    """Live feed of shopping-list changes (any signed-in user; the panel hides its own changes)."""
+    watcher = hass.data[DOMAIN].get("shopping")
+    if watcher is None:
+        connection.send_error(msg["id"], "not_ready", "shopping watcher is not running")
+        return
+
+    @callback
+    def _forward(event: dict[str, Any]) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], event))
+
+    connection.subscriptions[msg["id"]] = watcher.subscribe(_forward)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/shopping/notify_services"})
+@websocket_api.require_admin
+@callback
+def ws_shopping_notify_services(hass, connection, msg) -> None:
+    """`notify.*` services that exist now (phones appear here as notify.mobile_app_<device>)."""
+    names = sorted(
+        f"notify.{n}" for n in hass.services.async_services_for_domain("notify") if n not in ("send_message", "persistent_notification")
+    )
+    connection.send_result(msg["id"], {"services": names})
+
+
+# ------------------------------------------------------------------ last paid prices + receipt scan
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/prices/list"})
+@callback
+def ws_prices_list(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], {"prices": _manager(hass).data.get("prices", {})})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/prices/set",
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=100)),
+        vol.Required("price"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.01, max=99999.99))),
+        vol.Optional("store", default=""): vol.All(str, vol.Length(max=60)),
+    }
+)
+@websocket_api.async_response
+async def ws_prices_set(hass, connection, msg) -> None:
+    """Set (or clear, with null) the last paid price of a product.  Any signed-in user."""
+    manager = _manager(hass)
+    receipts.set_price(manager.data.setdefault("prices", {}), msg["name"], msg["price"], dt_util.utcnow().isoformat(), msg["store"])
+    await manager.async_save()
+    connection.send_result(msg["id"], {"prices": manager.data["prices"]})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/prices/set_many",
+        vol.Required("items"): vol.All(list, vol.Length(max=receipts.MAX_ITEMS)),
+        vol.Optional("store", default=""): vol.All(str, vol.Length(max=60)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_prices_set_many(hass, connection, msg) -> None:
+    """Save the reviewed receipt lines."""
+    manager, at = _manager(hass), dt_util.utcnow().isoformat()
+    for item in receipts.clean_items(msg["items"]):
+        receipts.set_price(manager.data.setdefault("prices", {}), item["name"], item["price"], at, msg["store"])
+    await manager.async_save()
+    connection.send_result(msg["id"], {"prices": manager.data["prices"]})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/receipt/status"})
+@websocket_api.require_admin
+@callback
+def ws_receipt_status(hass, connection, msg) -> None:
+    """Can this home scan receipts?  AI Task entities that can generate data + the media folder id."""
+    connection.send_result(
+        msg["id"],
+        {
+            "ai_entities": receipts.ai_entities(hass),
+            "media_dir": next(iter(hass.config.media_dirs), None),
+            "currency": hass.config.currency,
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/receipt/scan",
+        vol.Required("media_content_id"): str,
+        vol.Optional("entity_id"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_receipt_scan(hass, connection, msg) -> None:
+    try:
+        result = await receipts.scan(hass, msg["media_content_id"], msg.get("entity_id"))
+    except ValueError as err:
+        connection.send_error(msg["id"], "scan_failed", str(err))
+        return
+    connection.send_result(msg["id"], result)
+
+
+# ------------------------------------------------------------------ security push notifications
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/push/test"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_push_test(hass, connection, msg) -> None:
+    """Send a test message to the selected notify services (an explicit admin action)."""
+    from .security_push import _T
+
+    notifier = hass.data[DOMAIN].get("push")
+    if notifier is None:
+        connection.send_error(msg["id"], "not_ready", "push notifier is not running")
+        return
+    lang = _manager(hass).data.get("home", {}).get("language", "he")
+    results = await notifier.push(_T.get(lang, _T["en"])["test"], tag="infinitix_test")
+    connection.send_result(msg["id"], {"results": results})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/push/log"})
+@websocket_api.require_admin
+@callback
+def ws_push_log(hass, connection, msg) -> None:
+    notifier = hass.data[DOMAIN].get("push")
+    connection.send_result(msg["id"], {"log": list(notifier.log) if notifier else []})

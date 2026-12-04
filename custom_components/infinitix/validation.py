@@ -7,6 +7,7 @@ Pure Python, unit tested.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .scenario_ops import ACTION_DOMAINS, OPS, VALUE_RANGE
@@ -106,6 +107,17 @@ def _scenario_trigger(raw: Any) -> dict[str, Any]:
     return {"type": kind, "event": event, "offset_min": offset}
 
 
+def _scenario_condition(raw: Any) -> dict[str, Any] | None:
+    """Optional extra condition checked when the trigger fires (same shape as a state trigger)."""
+    if raw in (None, {}):
+        return None
+    cond = _scenario_trigger({**raw, "type": "state"}) if isinstance(raw, dict) else None
+    if cond is None:
+        raise ConfigError("scenario condition must be an object")
+    cond.pop("type")
+    return cond
+
+
 def _scenario_action(a: Any) -> dict[str, Any]:
     if not isinstance(a, dict):
         raise ConfigError("action must be an object")
@@ -139,6 +151,60 @@ def _scenario_last_run(raw: Any) -> dict[str, Any] | None:
     }
 
 
+def _scenario_alert(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict) or not isinstance(raw.get("at"), str):
+        return None
+    return {"at": raw["at"][:40], "message": str(raw.get("message") or "")[:160]}
+
+
+def validate_push(raw: Any) -> dict[str, Any]:
+    """Security push settings: notify services, active categories, per-sensor cooldown (seconds)."""
+    default = {"services": [], "categories": {"alarm": True, "camera": True, "smoke": True, "leak": True, "door": False}, "cooldown": 60}
+    if raw is None:
+        return default
+    if not isinstance(raw, dict):
+        raise ConfigError("push must be an object")
+    services = raw.get("services", [])
+    if not isinstance(services, list) or len(services) > 20 or any(not isinstance(x, str) or not _NOTIFY_RE.match(x) for x in services):
+        raise ConfigError("push.services must be a list of notify.<service> names")
+    cats = raw.get("categories", {})
+    if not isinstance(cats, dict) or any(k not in default["categories"] for k in cats):
+        raise ConfigError("unknown push category")
+    cooldown = raw.get("cooldown", 60)
+    if isinstance(cooldown, bool) or not isinstance(cooldown, int) or not 0 <= cooldown <= 3600:
+        raise ConfigError("push.cooldown must be 0-3600 seconds")
+    return {"services": sorted(set(services)), "categories": {k: bool(cats.get(k, v)) for k, v in default["categories"].items()}, "cooldown": cooldown}
+
+
+def validate_prices(raw: Any) -> dict[str, dict[str, Any]]:
+    """Last paid price per product: {key: {name, price, at, store}}."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict) or len(raw) > 3000:
+        raise ConfigError("prices must be an object with at most 3000 entries")
+    out: dict[str, dict[str, Any]] = {}
+    for key, v in raw.items():
+        price = v.get("price") if isinstance(v, dict) else None
+        if not isinstance(key, str) or isinstance(price, bool) or not isinstance(price, (int, float)) or not 0 < price < 100000:
+            raise ConfigError("each price needs a name key and a number between 0 and 100000")
+        out[key[:100]] = {"name": _text(v.get("name"), 100) or key[:100], "price": round(float(price), 2),
+                          "at": _text(v.get("at"), 40) or "", "store": _text(v.get("store"), 60) or ""}
+    return out
+
+
+_NOTIFY_RE = re.compile(r"^notify\.[a-z0-9_]{1,80}$")
+
+
+def validate_shopping(raw: Any) -> dict[str, Any]:
+    """Shopping-list notifications: which `notify.*` services get a phone push."""
+    if raw is None:
+        return {"push_services": []}
+    services = raw.get("push_services", []) if isinstance(raw, dict) else None
+    if not isinstance(services, list) or len(services) > 20 or any(not isinstance(x, str) or not _NOTIFY_RE.match(x) for x in services):
+        raise ConfigError("shopping.push_services must be a list of notify.<service> names")
+    return {"push_services": sorted(set(services))}
+
+
 def validate_scenarios(raw: Any) -> list[dict[str, Any]]:
     if raw is None:
         return []
@@ -157,8 +223,9 @@ def validate_scenarios(raw: Any) -> list[dict[str, Any]]:
         if not isinstance(days, list) or any(not isinstance(d, int) or isinstance(d, bool) or not 0 <= d <= 6 for d in days):
             raise ConfigError("scenario days must be numbers 0-6")
         actions_raw = item.get("actions") or []
-        if not isinstance(actions_raw, list) or not 1 <= len(actions_raw) <= _ACTIONS_MAX:
-            raise ConfigError("a scenario needs 1-50 actions")
+        behavior = _choice(item.get("behavior"), ("run", "notify"), "run")
+        if not isinstance(actions_raw, list) or len(actions_raw) > _ACTIONS_MAX or (behavior == "run" and not actions_raw):
+            raise ConfigError("a scenario needs 1-50 actions (an alert-only scenario may have none)")
         actions = [_scenario_action(a) for a in actions_raw]
         out.append(
             {
@@ -169,6 +236,10 @@ def validate_scenarios(raw: Any) -> list[dict[str, Any]]:
                 "days": sorted(set(days)),
                 "shabbat": _choice(item.get("shabbat"), _SHABBAT, "any"),
                 "actions": actions,
+                "behavior": behavior,
+                "message": _text(item.get("message"), 160) or "",
+                "condition": _scenario_condition(item.get("condition")),
+                "alert": _scenario_alert(item.get("alert")),
                 "dashboard": bool(item.get("dashboard", False)),
                 "icon": _text(item.get("icon"), 40) or "",
                 "last_run": _scenario_last_run(item.get("last_run")),
@@ -278,4 +349,7 @@ def validate_config(raw: Any) -> dict[str, Any]:
         raise ConfigError("seen_entities too large")
     out["seen_entities"] = [_entity_id(e) for e in seen]
     out["scenarios"] = validate_scenarios(raw.get("scenarios"))
+    out["shopping"] = validate_shopping(raw.get("shopping"))
+    out["prices"] = validate_prices(raw.get("prices"))
+    out["push"] = validate_push(raw.get("push"))
     return out

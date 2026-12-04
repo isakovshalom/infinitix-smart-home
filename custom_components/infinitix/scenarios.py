@@ -74,20 +74,22 @@ def shabbat_allowed(mode: str, state: str | None) -> tuple[bool, str]:
     return (not in_effect, "" if not in_effect else "shabbat")  # mode == "not"
 
 
+def state_holds(spec: dict[str, Any], raw: str | None) -> bool:
+    """Does a state satisfy {mode, value}?  Unknown/unavailable never satisfies."""
+    if raw in UNKNOWN_STATES:
+        return False
+    if spec["mode"] == "equals":
+        return raw == spec["value"]
+    try:
+        num, limit = float(raw), float(spec["value"])  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+    return num > limit if spec["mode"] == "above" else num < limit
+
+
 def state_crossed(trigger: dict[str, Any], old: str | None, new: str | None) -> bool:
     """Edge detection for state triggers: fire only when the condition becomes true."""
-    def holds(raw: str | None) -> bool:
-        if raw in UNKNOWN_STATES:
-            return False
-        if trigger["mode"] == "equals":
-            return raw == trigger["value"]
-        try:
-            num, limit = float(raw), float(trigger["value"])  # type: ignore[arg-type]
-        except (TypeError, ValueError):
-            return False
-        return num > limit if trigger["mode"] == "above" else num < limit
-
-    return holds(new) and not holds(old)
+    return state_holds(trigger, new) and not state_holds(trigger, old)
 
 
 def describe_trigger(trigger: dict[str, Any]) -> str:
@@ -265,6 +267,15 @@ class ScenarioRunner:
             if not allowed:
                 return await self._record(scenario, note.startswith("not_") or note == "shabbat", note, executed=False)
 
+        cond = scenario.get("condition")
+        if cond and not force:
+            st = self.hass.states.get(cond["entity_id"])
+            if not state_holds(cond, st.state if st else None):
+                return await self._record(scenario, True, "skipped_condition", executed=False)
+
+        if scenario.get("behavior") == "notify":
+            return await self._raise_alert(scenario)
+
         errors: list[str] = []
         for action in scenario["actions"]:
             domain, service, data = service_call(action["entity_id"], action["op"], action.get("value"))
@@ -274,6 +285,36 @@ class ScenarioRunner:
                 errors.append(f"{action['entity_id']}: {err}")
         _LOGGER.info("INFINITIX scenario %s ran (%s): %d action(s), %d error(s)", sid, reason, len(scenario["actions"]), len(errors))
         return await self._record(scenario, not errors, "; ".join(errors)[:300] or "ok", executed=True)
+
+    async def _raise_alert(self, scenario: dict[str, Any]) -> dict[str, Any]:
+        """Alert-only scenario: show it on the dashboard and in HA's notifications; control nothing."""
+        message = scenario.get("message") or scenario["name"]
+        scenario["alert"] = {"at": dt_util.utcnow().isoformat(), "message": message}
+        note = "alert"
+        try:
+            await self.hass.services.async_call(
+                "persistent_notification", "create",
+                {"title": scenario["name"], "message": message, "notification_id": f"infinitix_{scenario['id']}"},
+                blocking=True,
+            )
+        except Exception as err:  # noqa: BLE001 - the dashboard alert still stands
+            note = f"alert (notification failed: {err})"[:300]
+        _LOGGER.info("INFINITIX alert raised by scenario %s", scenario["id"])
+        return await self._record(scenario, True, note, executed=True)
+
+    async def async_dismiss(self, sid: str) -> bool:
+        scenario = next((s for s in self._manager.data.get("scenarios", []) if s["id"] == sid), None)
+        if scenario is None or not scenario.get("alert"):
+            return False
+        scenario["alert"] = None
+        await self._manager.async_save()
+        try:
+            await self.hass.services.async_call(
+                "persistent_notification", "dismiss", {"notification_id": f"infinitix_{sid}"}, blocking=True
+            )
+        except Exception:  # noqa: BLE001 - nothing to dismiss is fine
+            pass
+        return True
 
     async def _record(self, scenario: dict[str, Any], ok: bool, note: str, *, executed: bool) -> dict[str, Any]:
         entry = {"at": dt_util.utcnow().isoformat(), "ok": ok, "note": note, "ran": executed}

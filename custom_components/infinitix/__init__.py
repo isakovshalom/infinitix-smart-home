@@ -24,6 +24,8 @@ from .const import (
     STATIC_URL,
 )
 from .scenarios import JEWISH_DOMAIN, ScenarioRunner
+from .security_push import SecurityNotifier
+from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
 from .websocket_api import async_register_commands
 
@@ -62,6 +64,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await _async_register_panel(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     _async_start_scenarios(hass, entry, manager)
+    watcher = ShoppingWatcher(hass, manager)
+    domain_data["shopping"] = watcher
+    entry.async_on_unload(watcher.async_stop)
+    notifier = SecurityNotifier(hass, manager)
+    domain_data["push"] = notifier
+    entry.async_on_unload(notifier.async_stop)
+    if hass.state is CoreState.running:
+        watcher.async_start()
+        notifier.async_start()
+    else:
+        async def _shop_started(_event: Event) -> None:
+            watcher.async_start()
+            notifier.async_start()
+
+        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _shop_started))
     return True
 
 
@@ -117,6 +134,8 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     hass.data[DOMAIN].pop("runner", None)
+    hass.data[DOMAIN].pop("shopping", None)
+    hass.data[DOMAIN].pop("push", None)
     hass.data[DOMAIN].pop("manager", None)
     hass.data[DOMAIN].pop("options", None)
     return True

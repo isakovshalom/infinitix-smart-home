@@ -24,6 +24,111 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.8.0 additions (2026-12-04) – push notifications per system + brand-first camera adding
+Added: (1) phone push notifications per system, configured in Settings and in wizard step 5 (scenarios): alarm panel armed /
+disarmed / triggered, camera motion (with a picture of the camera that is on the same HA device), smoke / gas / CO, water leak,
+door/window (off by default), per-sensor cooldown (an alarm going off is never rate-limited), admin-only "send test message".
+Sent only through the `notify.*` services the admin ticks. (2) Camera adding starts from a brand picker: Hikvision, Uniview,
+Provision-ISR, Reolink, Nx Witness, Dahua. Storage schema 8 (`push`).
+
+**How "connect through the brand's own SDK" is done (honest scope):** no vendor SDK is bundled and INFINITIX speaks no camera
+protocol. Per brand it drives the best path Home Assistant itself offers:
+- Reolink, Hikvision: HA's own integration (config flow, checked in HA 2026.11.1: `reolink`, `hikvision`), ONVIF as the alternative.
+- Uniview, Provision-ISR, Dahua: HA's ONVIF integration; Uniview and Dahua also offer a manufacturer RTSP address via HA's Generic camera.
+- Nx Witness: Generic camera with `rtsp://server:7001/<cameraId>?stream=0` and a digest user (as documented by Nx and in the HA community).
+- Provision-ISR has no RTSP option because no vendor-documented path was verified.
+- Brand is also suggested from the ONVIF discovery text (name / hardware): a hint, not a promise.
+- Logos: manufacturer logos are trademarks and are not shipped; the tile shows the brand name, and a file `frontend/brands/<id>.svg|png` shows your own logo.
+RTSP patterns used (vendor docs): Dahua `/cam/realmonitor?channel=N&subtype=0`; Uniview NVR `/unicast/cN/s0/live`.
+
+**Verified**
+- pytest on 2026.10.4: **65 passed** (+10: classification of alarm/motion/smoke/leak/door, messages he/en/ru, validation and migration,
+  real send with camera snapshot payload, cooldown, disabled category silent, no services = no push, admin-only commands, brand
+  detection, RTSP URL building with percent-encoded credentials, catalogue, validation errors).
+- Live HA 2026.11.1 with a test-only stand-in `notify` service and HA's real manual alarm panel: migration adds `push`; invalid
+  service names are rejected; test message delivered; arming, triggering (priority payload) and disarming each produced one push;
+  a template motion sensor produced one push; the push log shows results per service. Camera brand adding reached HA's real flows:
+  Reolink and Hikvision return HA's own `cannot_connect`, Dahua ONVIF returns HA's ONVIF error, Uniview RTSP and Nx via the Generic
+  flow return HA's `timeout` / `unable_still_load` (closed address); an empty Nx camera ID is refused; the password did not appear in the HA log.
+- Chromium: push panel in Settings (phone list, categories, cooldown, test result, persists after reload); brand picker with six
+  tiles + "other brand", per-brand method selector and fields (Uniview ONVIF/RTSP, Nx camera ID, Provision hint, Reolink native); the
+  password field is cleared after a failed attempt; a non-admin user has no settings.
+
+**Not verified (no hardware here)**
+- Any real camera (all six brands): successful adding, entity creation, RTSP paths on real models, Hikvision/Reolink native flows to completion.
+- Real phone push: that the companion app shows the picture from `/api/camera_proxy/<camera>` (Android `image`, iOS `attachment.url`,
+  as documented by the app) and the priority behaviour. Only the payload sent to the notify service was checked.
+- Whether a motion sensor and its camera share a device in a given setup (otherwise the push has no picture).
+- Adding through Hikvision/Reolink takes up to ~90 s to fail on an address that does not answer (HA's own timeout); the panel shows a wait note.
+
+## 0.7.0 additions (2026-12-04) – last paid price + receipt scan
+Added: last paid price per product (stored by INFINITIX under the product name, case/space-insensitive; shown next to each
+shopping item with date and store; any signed-in user can set or clear a price by hand), and "scan a receipt" for admins: photo
+-> HA media-source upload -> `ai_task.generate_data` (structured items + store) -> review screen (editable names/prices, datalist of
+current list items for matching) -> save. The uploaded photo is deleted right after reading. Storage schema v7 (`prices`);
+websocket `prices/list|set|set_many`, `receipt/status|scan`; a general config save never overwrites prices.
+
+**Verified on real Home Assistant 2026.11.1 (test instance)**
+- Manual price: entered on an item, shown with date; Dana (non-admin) sees prices but has no scan control.
+- Receipt chain through HA's REAL services: panel upload via `/api/media_source/local_source/upload`, then `ai_task.generate_data`
+  validated with HA's own structure schema; a stand-in AI provider (test-only entity, not shipped) received the real uploaded
+  file (1615 bytes, image/jpeg) and the structure; review rows appeared; saving stored prices (matched list items showed them);
+  the media folder was empty afterwards (photo deleted). This also exposed two real requirements fixed before release:
+  `entity_id` is required unless a preferred AI entity is set, and `media_content_type` is required.
+- Unit tests: 55 passed (on 2026.10.4).
+
+**Not verified**
+- Reading a REAL receipt. No AI provider (Google/OpenAI/Anthropic) was available; the stand-in returned canned lines. Accuracy
+  for Hebrew receipts, discounts, weighed items and multi-line product names is unknown and will need review by the user.
+- The photo goes to whichever AI provider the admin configured in HA; HEIC support depends on that provider.
+- Matching is by product name only: "חלב 3%" on the receipt does not match "חלב" in the list unless the name is edited in the review.
+- Scanning is admin-only (HA's upload API is admin-only). Currency symbol comes from HA's currency setting.
+
+## 0.6.0 additions (2026-12-04) – shopping-list change notifications
+Added: a server-side watcher on the shopping to-do list(s) (`todo.shopping_list`, or any todo entity whose card is "shopping").
+When the open-item count changes it works out who did it (state-change context `user_id`), names the added/removed items by
+diffing `todo.get_items` before/after, pushes an event to every open panel (toast for everyone except the person who made the
+change) and optionally calls admin-selected `notify.*` services (phones). Storage schema v6 (`shopping.push_services`);
+websocket `shopping/subscribe` (any user) and `shopping/notify_services` (admin); settings block to choose notify services.
+
+**Verified on real Home Assistant 2026.11.1 (test instance, two real users: Admin and Dana)**
+- Dana adds an item (service call with her token) -> Admin's open panel shows "Dana updated the shopping list – added: ..."
+  and Dana's own panel shows nothing; the reverse (Admin adds -> only Dana sees it) and a tick/complete ("removed/ticked") also work.
+- Settings block renders (no notify services exist on the test instance, so the empty-state text appeared).
+- Unit tests: 50 passed (on 2026.10.4), including event content, unknown notify service skipped, edit without count change ignored,
+  automation (no user) reported as "Someone", other todo lists ignored, validation and v5 -> v6 migration.
+
+**Not verified**
+- A real phone push (no Home Assistant mobile app / `notify.mobile_app_*` here; the call path is covered by a unit test with a fake service).
+- Voice-assistant changes (no user context -> shown as "Someone", by design).
+- Limits: only people with the panel open get the toast (no push to a closed panel); phone push goes to every selected service,
+  including the phone of the person who made the change (no user-to-phone mapping in HA); editing item text is not reported.
+
+## 0.5.0 additions (2026-12-04) – alert-only scenarios, extra condition, safety ideas, palette
+Source of ideas: the attached Smart Control 360 v1.33.0 file (behavior "run or notify", an extra condition on a scenario,
+safety scenarios for smoke/gas and water leaks). Its changelog is not in the file, so no "what changed in v1.33.0" claim is made.
+Added: storage schema v5 (`behavior` run/notify, `message`, `condition`, server-owned `alert`); a scenario can only raise an
+alert (dashboard banner for every user + HA persistent notification, until acknowledged); an optional extra condition checked
+when the trigger fires (a missing/unavailable sensor means the scenario does not run); ideas "smoke or gas alert" and "water
+leak alert" pick the first matching binary_sensor by device class; websocket `alerts/list` and `alerts/dismiss` (any signed-in
+user); light-theme tokens moved toward the reference (ground #f4f7f8, border #dce6eb, muted #4b616c, link ink #0e7c99).
+
+**Verified on real Home Assistant 2026.11.1 (test instance)**
+- v4 → v5 migration of existing scenarios; save with condition + notify; condition false → `skipped_condition`, no alert;
+  condition removed → alert raised on the state change, listed by `alerts/list`, and present in HA's own notifications
+  (`persistent_notification/get`); dismissing from the panel removed the banner.
+- Panel in Chromium (desktop): alert banner on home + dismiss, 14 ideas in the gallery, alert-only builder step, extra
+  condition editor, summary text, saved list. No page errors other than HA's own.
+- Unit tests: 46 passed (on 2026.10.4).
+
+**Not verified**
+- Real smoke/leak detectors (device-class matching tested by code path only; the test home has none, so the sensor was picked by hand).
+- Alerts refresh by polling every 20 s while the panel is open; there is no push, no sound, no phone notification.
+- Dismissing a persistent notification from HA's own bell does not clear the INFINITIX banner (and vice versa is cleared).
+- Dark-theme palette not re-reviewed; Russian wording; touch behaviour.
+- Still not ported from Smart Control: hardware catalog, Lanbon panels, simulator, installer roles, subscriptions,
+  shopping-trip planning with lead reminders.
+
 ## 0.4.0 additions (2026-11-22) – easy scenario builder, dashboard buttons, handover protocol
 Added: scenario schema v4 (per-device action `op` + optional value: lights on/off with brightness, covers open/close/stop,
 climate off/cool/heat/auto/set temperature, media on/off, lock **lock only**, vacuum, scene/script), new triggers (manual button,
