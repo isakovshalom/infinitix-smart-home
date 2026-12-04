@@ -15,6 +15,7 @@ import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.j
 import { renderPairingPage, pairingAct } from "./pairing.js";
 import { renderMediaPage, mediaAct } from "./media.js";
 import { renderAlarmPage, alarmAct } from "./alarm.js";
+import { renderMyNotify, myNotifyAct, personalButtons } from "./mynotify.js";
 import { musicAct } from "./music.js";
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
@@ -247,6 +248,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "pairing" && this._isAdmin) content = renderPairingPage(this);
     else if (v === "media" && this._isAdmin) content = renderMediaPage(this);
     else if (v === "alarm" && this._isAdmin) content = renderAlarmPage(this);
+    else if (v === "mynotify") content = renderMyNotify(this);
     else if (v === "shopping" && this._shop) content = renderShoppingPage(this);
     else if (v === "room") {
       content = roomHTML(this, cfg, this._view.room, { back: !rail && !stage, title: !stage });
@@ -258,10 +260,10 @@ export class InfinitixPanel extends HTMLElement {
     const menu = this._narrow && customElements.get("ha-menu-button") ? `<ha-menu-button></ha-menu-button>` : "";
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}">${esc(roomName(r, t))}</button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}">${esc(t("home"))}</button>`;
-    const nav = dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping"
+    const nav = dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
-    const admin = this._isAdmin && dash
-      ? `<button class="iconbtn" data-act="toggle-edit" aria-pressed="${this._edit}" aria-label="${esc(t("edit_mode"))}">✎</button><button class="iconbtn" data-act="open-settings" aria-label="${esc(t("settings"))}">⚙</button>` : "";
+    const admin = dash ? personalButtons(this) + (this._isAdmin
+      ? `<button class="iconbtn" data-act="toggle-edit" aria-pressed="${this._edit}" aria-label="${esc(t("edit_mode"))}">✎</button><button class="iconbtn" data-act="open-settings" aria-label="${esc(t("settings"))}">⚙</button>` : "") : "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
     const floating = hideNav ? `<button class="iconbtn floating-nav" data-act="tablet-menu" aria-label="menu">⋯</button>` : "";
     this._app.className = `app lay-${layout}`;
@@ -420,6 +422,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("al-")) return alarmAct(this, act, el);
     if (act.startsWith("mu-")) return musicAct(this, act, el);
     if (act.startsWith("sh-")) return shoppingAct(this, act, el);
+    if (act.startsWith("mn-")) return myNotifyAct(this, act, el);
     if (act.startsWith("pu-")) return pushAct(this, act, el);
     if (this._wiz && (act.startsWith("w-") || act.startsWith("pk-"))) return wizardAct(this, act, el);
     if (/^(s|i|m)-/.test(act) || (this._view.name === "manage" && act.startsWith("pk-"))) return settingsAct(this, act, el);

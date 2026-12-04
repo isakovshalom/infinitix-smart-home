@@ -37,7 +37,7 @@ from .discovery import (
     propose_config,
 )
 from .portability import apply_import, export_config, plan_import, validate_export
-from . import alarms, media, music, pairing
+from . import alarms, media, music, pairing, user_notify
 from .validation import ConfigError, validate_config, validate_scenarios
 
 
@@ -73,6 +73,9 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_music_mass_abort,
         ws_music_my_player,
         ws_push_log,
+        ws_user_notify_get,
+        ws_user_notify_set,
+        ws_user_notify_test,
         ws_pairing_status,
         ws_pairing_permit,
         ws_pairing_update_device,
@@ -104,7 +107,7 @@ def ws_get_config(hass, connection, msg) -> None:
     """Return the stored configuration (readable by every logged-in user)."""
     data = _manager(hass).data
     if not connection.user.is_admin:  # members never see other people's music choices or phone service names
-        data = {k: v for k, v in data.items() if k not in ("music_accounts", "push")}
+        data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify")}
     connection.send_result(
         msg["id"],
         {
@@ -156,6 +159,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     # run history), so a general config save never overwrites them.
     clean["scenarios"] = _manager(hass).data.get("scenarios", [])
     clean["music_accounts"] = _manager(hass).data.get("music_accounts", {})  # each user sets theirs via infinitix/music/my_player
+    clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
     clean["prices"] = _manager(hass).data.get("prices", {})  # edited by any user via infinitix/prices/*
     await _manager(hass).async_replace(clean)
     connection.send_result(msg["id"], {"config": _manager(hass).data})
@@ -835,3 +839,80 @@ async def ws_music_my_player(hass, connection, msg) -> None:
         players.pop(connection.user.id, None)
     await manager.async_save()
     connection.send_result(msg["id"], {"mine": eid})
+
+
+# ---- per-user phone notifications (each person manages their own phones; an admin manages everyone) ----
+
+def _notify_target(connection, msg) -> str | None:
+    """The user being managed: oneself, or (admin only) someone else. None when not allowed."""
+    uid = msg.get("user_id") or connection.user.id
+    if uid != connection.user.id and not connection.user.is_admin:
+        return None
+    return uid
+
+
+async def _notify_row(hass, manager, user) -> dict[str, Any]:
+    return {
+        "user_id": user.id,
+        "name": user.name or "?",
+        "phones": user_notify.phones_of(hass, user.id),
+        "categories": user_notify.prefs_of(manager.data, user.id),
+    }
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/user_notify/get"})
+@websocket_api.async_response
+async def ws_user_notify_get(hass, connection, msg) -> None:
+    """Me: my phones and choices. Admin: additionally every person's (so a child's phone can be set up)."""
+    manager = _manager(hass)
+    me = await _notify_row(hass, manager, connection.user)
+    users = []
+    if connection.user.is_admin:
+        for user in await hass.auth.async_get_users():
+            if user.is_active and not user.system_generated and user.id != connection.user.id:
+                users.append(await _notify_row(hass, manager, user))
+        users.sort(key=lambda r: r["name"].lower())
+    connection.send_result(msg["id"], {"me": me, "users": users, "categories": list(user_notify.CATEGORIES)})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/user_notify/set",
+        vol.Optional("user_id"): str,
+        vol.Required("categories"): {vol.In(user_notify.CATEGORIES): bool},
+    }
+)
+@websocket_api.async_response
+async def ws_user_notify_set(hass, connection, msg) -> None:
+    uid = _notify_target(connection, msg)
+    if uid is None:
+        connection.send_error(msg["id"], "unauthorized", "only an administrator can change another person's notifications")
+        return
+    if await hass.auth.async_get_user(uid) is None:
+        connection.send_error(msg["id"], "not_found", "unknown user")
+        return
+    manager = _manager(hass)
+    saved = manager.data.setdefault("user_notify", {})
+    cats = {**user_notify.prefs_of(manager.data, uid), **msg["categories"]}
+    saved[uid] = {"categories": cats}
+    await manager.async_save()
+    connection.send_result(msg["id"], {"categories": cats})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/user_notify/test", vol.Optional("user_id"): str})
+@websocket_api.async_response
+async def ws_user_notify_test(hass, connection, msg) -> None:
+    """Send a test message to the phones of one person (oneself, or anyone for an admin)."""
+    uid = _notify_target(connection, msg)
+    if uid is None:
+        connection.send_error(msg["id"], "unauthorized", "only an administrator can test another person's phones")
+        return
+    from .security_push import _T
+
+    phones = [p["service"] for p in user_notify.phones_of(hass, uid)]
+    if not phones:
+        connection.send_error(msg["id"], "no_phone", "no phone with the Home Assistant app is registered for this user")
+        return
+    lang = _manager(hass).data.get("home", {}).get("language", "he")
+    results = await user_notify.async_send(hass, phones, {"title": "INFINITIX", "message": _T.get(lang, _T["en"])["test"]})
+    connection.send_result(msg["id"], {"results": results})

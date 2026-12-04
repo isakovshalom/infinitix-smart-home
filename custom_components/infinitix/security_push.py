@@ -29,6 +29,8 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .user_notify import async_send, recipients
+
 _LOGGER = logging.getLogger(__name__)
 
 CATEGORIES = ("alarm", "camera", "smoke", "leak", "door")
@@ -128,34 +130,37 @@ class SecurityNotifier:
 
     @callback
     def _on_state(self, event: Event) -> None:
-        cfg = self.settings
-        if not cfg.get("services"):
-            return
         new, old = event.data.get("new_state"), event.data.get("old_state")
         if new is None or old is None:
             return
         eid = event.data["entity_id"]
         hit = classify(eid.split(".", 1)[0], new.attributes.get("device_class"), old.state, new.state)
-        if hit is None or not cfg.get("categories", DEFAULT_CATEGORIES).get(hit[0], False):
+        if hit is None:
+            return
+        cfg = self.settings
+        # shared devices chosen by the admin (Settings) plus each person's own phones that opted in to this category
+        shared = cfg.get("services", []) if cfg.get("categories", DEFAULT_CATEGORIES).get(hit[0], False) else []
+        personal = recipients(self.hass, self._manager.data, hit[0])
+        targets = sorted(set(shared) | set(personal))
+        if not targets:
             return
         now = time.monotonic()
         if now - self._last.get(eid, -1e9) < cfg.get("cooldown", DEFAULT_COOLDOWN) and hit[1] != "alarm_triggered":
             return  # an alarm going off is never rate-limited
         self._last[eid] = now
-        self.hass.async_create_task(self._send(eid, hit, new))
+        self.hass.async_create_task(self._send(eid, hit, new, targets))
 
-    async def _send(self, eid: str, hit: tuple[str, str], state) -> None:
+    async def _send(self, eid: str, hit: tuple[str, str], state, targets: list[str]) -> None:
         lang = self._manager.data.get("home", {}).get("language", "he")
         name = state.attributes.get("friendly_name") or eid
         text = build_message(lang, hit[1], name, state.state)
         camera = self.camera_for(eid) if hit[0] == "camera" else None
         urgent = hit[1] in URGENT or hit[0] in ("smoke", "leak")
-        results = await self.push(text, camera=camera, tag=f"infinitix_{eid}", urgent=urgent)
+        results = await self.push(text, camera=camera, tag=f"infinitix_{eid}", urgent=urgent, services=targets)
         self.log.appendleft({"at": dt_util.utcnow().isoformat(), "category": hit[0], "entity_id": eid, "text": text, "camera": camera, "results": results})
 
-    async def push(self, text: str, camera: str | None = None, tag: str | None = None, urgent: bool = False) -> dict[str, str]:
+    async def push(self, text: str, camera: str | None = None, tag: str | None = None, urgent: bool = False, services: list[str] | None = None) -> dict[str, str]:
         """Send to every selected notify service; returns {service: "ok" | error}."""
-        out: dict[str, str] = {}
         data: dict[str, Any] = {}
         if camera:
             url = f"/api/camera_proxy/{camera}"
@@ -169,15 +174,4 @@ class SecurityNotifier:
         payload: dict[str, Any] = {"title": "INFINITIX", "message": text}
         if data:
             payload["data"] = data
-        for name in self.settings.get("services", []):
-            domain, _, service = name.partition(".")
-            if domain != "notify" or not self.hass.services.has_service("notify", service):
-                out[name] = "service not available"
-                continue
-            try:
-                await self.hass.services.async_call("notify", service, payload, blocking=True)
-                out[name] = "ok"
-            except Exception as err:  # noqa: BLE001
-                out[name] = str(err)[:120]
-                _LOGGER.warning("Security push via %s failed: %s", name, err)
-        return out
+        return await async_send(self.hass, self.settings.get("services", []) if services is None else services, payload)

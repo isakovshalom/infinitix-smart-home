@@ -24,6 +24,24 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.9.1 – per-user phone notifications and shopping shortcut (2026-12-05)
+Why: shopping management was reachable only through a dashboard "shopping" card, and phone notifications were a single
+admin-chosen list, not per person. Now every signed-in user has 🔔 (my notifications) and, when a shopping list exists, 🛒 in the
+top bar of the dashboard. Phones are found from HA's own `mobile_app` entries (owner = the user who signed in to the app).
+Each person picks which categories (alarm, camera, smoke/gas, leak, door, shopping changes by others) reach their own phones;
+an admin can set it for the others. Nothing is sent to a phone whose owner has not opted in. The admin-wide lists in Settings still work.
+
+**Verified**
+- pytest 2026.10.4: **78 passed** (+6 in tests/test_user_notify.py: validation/migration, own vs others, member cannot edit/test/see
+  others and `get_config` hides `user_notify`, security alert only to opted-in phones, shopping change skips the person who made it,
+  test message reaches only that person's phones).
+- Live HA 2026.11.1 + Chromium with real `mobile_app` registrations for admin and a second user: each user sees only their own phone;
+  member has 🔔 and 🛒 and no ⚙; setting saved; member opens the shopping page (19 controls); admin sees own + other user; errors: none.
+  Bug found live and fixed: the same phone listed twice after re-registration.
+
+**Not verified**: delivery to real phones ("ok" means HA accepted the notify call; the live test push URL was a dummy), camera
+snapshot on phones, shopping list with the real Shopping list integration beyond the page opening.
+
 ## 0.9.0 (2026-12-04) – alarm systems and music joined to the 0.8 line
 The GitHub repository held two lines of the project. The 0.4 line had `alarms.py`, `music.py` and their panel files (`alarm.js`,
 `music.js`) but nothing connected them (no websocket commands, no wizard step), and the 0.8 uploads overwrote the files that did

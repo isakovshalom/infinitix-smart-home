@@ -24,6 +24,8 @@ from typing import Any
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
+from .user_notify import async_send, recipients
+
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_LIST = "todo.shopping_list"
@@ -149,21 +151,14 @@ class ShoppingWatcher:
                     cb(event)
                 except Exception:  # noqa: BLE001 - one broken connection must not stop the rest
                     _LOGGER.debug("shopping subscriber failed", exc_info=True)
-            await self._push(who, added, removed)
+            await self._push(who, added, removed, user_id)
 
-    async def _push(self, who: str | None, added: list[str], removed: list[str]) -> None:
-        services = (self._manager.data.get("shopping") or {}).get("push_services", [])
+    async def _push(self, who: str | None, added: list[str], removed: list[str], actor_id: str | None = None) -> None:
+        # shared devices the admin picked, plus the phones of every other person who switched shopping alerts on
+        services = set((self._manager.data.get("shopping") or {}).get("push_services", []))
+        services |= set(recipients(self.hass, self._manager.data, "shopping", exclude_user=actor_id))
         if not services:
             return
         lang = self._manager.data.get("home", {}).get("language", "he")
         message = push_message(lang, who, added, removed)
-        for name in services:
-            domain, _, service = name.partition(".")
-            if domain != "notify" or not self.hass.services.has_service("notify", service):
-                continue
-            try:
-                await self.hass.services.async_call(
-                    "notify", service, {"title": "INFINITIX", "message": message}, blocking=True
-                )
-            except Exception as err:  # noqa: BLE001
-                _LOGGER.warning("Shopping push via %s failed: %s", name, err)
+        await async_send(self.hass, sorted(services), {"title": "INFINITIX", "message": message})

@@ -193,6 +193,23 @@ def validate_music_accounts(raw: Any) -> dict[str, str]:
     return out
 
 
+def validate_user_notify(raw: Any) -> dict[str, dict[str, Any]]:
+    """{HA user id: {"categories": {alarm, camera, smoke, leak, door, shopping: bool}}}."""
+    from .user_notify import CATEGORIES
+
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict) or len(raw) > 200:
+        raise ConfigError("user_notify must be an object with at most 200 entries")
+    out: dict[str, dict[str, Any]] = {}
+    for user_id, conf in raw.items():
+        cats = conf.get("categories", {}) if isinstance(conf, dict) else None
+        if not isinstance(user_id, str) or not 0 < len(user_id) <= 64 or not isinstance(cats, dict) or any(k not in CATEGORIES for k in cats):
+            raise ConfigError("user_notify entries must be user id -> {categories: {...}}")
+        out[user_id] = {"categories": {c: bool(cats.get(c, False)) for c in CATEGORIES}}
+    return out
+
+
 def validate_prices(raw: Any) -> dict[str, dict[str, Any]]:
     """Last paid price per product: {key: {name, price, at, store}}."""
     if raw is None:
@@ -369,5 +386,6 @@ def validate_config(raw: Any) -> dict[str, Any]:
     out["shopping"] = validate_shopping(raw.get("shopping"))
     out["prices"] = validate_prices(raw.get("prices"))
     out["push"] = validate_push(raw.get("push"))
+    out["user_notify"] = validate_user_notify(raw.get("user_notify"))
     out["music_accounts"] = validate_music_accounts(raw.get("music_accounts"))
     return out
