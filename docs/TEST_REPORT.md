@@ -24,6 +24,24 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.8.2 (2026-12-04) – separate Gregorian and Hebrew dates
+The scenarios page now shows two separate lines: "Gregorian date: 04/12/2026" (dd/mm/yyyy, same in all languages) and "Hebrew date:
+24 Kislev 5787". Verified: the two functions return `04/12/2026` and `24 בכסלו 5787` for 4 Dec 2026; he/en/ru keys identical; pytest 66 passed.
+Not checked in a browser. The date text inside schedule summaries ("next run") still shows both together.
+
+## 0.8.1 (2026-12-04) – devices found on the Zigbee/Matter network, name and room
+The "Add devices" page (wizard step 3 and Settings) now lists each device Home Assistant has for Matter / ZHA / Zigbee2MQTT, with
+manufacturer, model and what it exposes (switch, sensor, light...). Devices that appear while the network is open are shown under
+"devices added just now". Every row has a name field, a room picker (only rooms that are real HA areas) and Save, which sets the
+device's name and area in HA's device registry (the same two fields HA's own device page edits). Only Matter / ZHA / MQTT devices
+can be changed, the area must exist, "no room" clears it; admin only. What the admin is typing survives the 4-second refresh.
+
+**Verified:** pytest on 2026.10.4: **66 passed** (+1: rename + room, status shows the new name/area, a non-paired device is refused,
+unknown area refused, clearing the room); the page markup rendered with sample devices (rows, save buttons, room options, selected room,
+entity kinds, rooms without an area hidden); he/en/ru keys identical.
+**Not verified:** a real Zigbee2MQTT network (devices appear only after Zigbee2MQTT publishes them to HA through MQTT discovery;
+the "added just now" list was not exercised against a live joining device), the page in a browser with real devices.
+
 ## 0.8.0 additions (2026-12-04) – push notifications per system + brand-first camera adding
 Added: (1) phone push notifications per system, configured in Settings and in wizard step 5 (scenarios): alarm panel armed /
 disarmed / triggered, camera motion (with a picture of the camera that is on the same HA device), smoke / gas / CO, water leak,

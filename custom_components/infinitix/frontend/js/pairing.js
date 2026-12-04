@@ -22,7 +22,9 @@ async function load(app, { quiet = false } = {}) {
   if (["wizard", "pairing"].includes(app._view.name)) { const keep = snapshot(app); app.render(); restore(app, keep); }
 }
 
-const snapshot = (app) => Object.fromEntries(["#pr-code", "#pr-topic"].map((q) => [q, app._app.querySelector(q)?.value]));
+// Keep what the admin is typing (code, topic, and any device name / room being edited) across the 4 s refresh.
+const editable = (app) => ["#pr-code", "#pr-topic", ...[...app._app.querySelectorAll("[data-did]")].flatMap((r) => [`[data-did="${r.dataset.did}"] .pr-dn`, `[data-did="${r.dataset.did}"] .pr-dr`])];
+const snapshot = (app) => Object.fromEntries(editable(app).map((q) => [q, app._app.querySelector(q)?.value]));
 const restore = (app, keep) => { for (const [q, v] of Object.entries(keep)) { const el = app._app.querySelector(q); if (el && v != null) el.value = v; } };
 
 function poll(app) {
@@ -41,7 +43,25 @@ export function renderPairing(app) {
   if (!s.status && !s.loading) load(app);
   const st = s.status;
   const add = (dom) => `<a href="/config/integrations/dashboard/add?domain=${dom}" target="_top">${esc(t("pr_setup_link"))}</a>`;
-  const proto = (p) => (st?.devices || []).filter((d) => d.protocol === p).length;
+  const rooms = ((app._wiz?.work ?? app._cfg)?.rooms || []).filter((r) => r.area_id && r.name);
+  const areaName = (id) => (app._inv?.areas || []).find((a) => a.id === id)?.name;
+  const kinds = (d) => [...new Set((d.entities || []).map((e) => e.domain))].join(", ");
+  // one detected device: what it is, what it exposes, and fields to name it and put it in a room
+  const devRow = (d, isNew) => `<div class="erow" style="align-items:flex-start;flex-wrap:wrap;gap:8px" data-did="${esc(d.id)}">
+      ${isNew ? `<span class="badge ok">+</span>` : ""}
+      <div class="meta" style="min-width:160px"><div class="nm">${esc(d.name)}</div>
+        <div class="id">${esc([d.manufacturer, d.model].filter(Boolean).join(" · "))}${kinds(d) ? ` · ${esc(kinds(d))}` : ""}</div></div>
+      <input class="input pr-dn" value="${esc(d.name)}" maxlength="60" aria-label="${esc(t("pr_dev_name"))}" style="max-width:200px">
+      <select class="pr-dr" aria-label="${esc(t("pr_dev_room"))}"><option value="">${esc(t("pr_no_room"))}</option>${rooms.map((r) => `<option value="${esc(r.area_id)}" ${r.area_id === d.area_id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}${d.area_id && !rooms.some((r) => r.area_id === d.area_id) ? `<option value="${esc(d.area_id)}" selected>${esc(areaName(d.area_id) || d.area_id)}</option>` : ""}</select>
+      <button class="btn" data-act="pr-save" data-did="${esc(d.id)}">${esc(t("pr_dev_save"))}</button></div>`;
+  const protoList = (p) => (st?.devices || []).filter((d) => d.protocol === p);
+  const proto = (p) => protoList(p).length;
+  // the count, expandable into the names of the devices Home Assistant already has for that protocol
+  const countLine = (p) => {
+    const l = protoList(p);
+    return l.length ? `<details><summary class="muted small">${esc(t("pr_count", { n: l.length }))}</summary><div class="elist">${l.map((d) => devRow(d, false)).join("")}</div></details>`
+      : `<p class="muted small">${esc(t("pr_count", { n: 0 }))}</p>`;
+  };
   const fresh = st ? st.devices.filter((d) => !s.baseline?.has(d.id)) : [];
   const joining = s.joining && Date.now() < s.joining.until;
   let html = `<div class="panel"><h2 style="margin-block-start:0">${esc(t("pr_title"))}</h2><p class="muted">${esc(t("pr_note"))}</p>
@@ -53,30 +73,39 @@ export function renderPairing(app) {
         <button class="btn primary" data-act="pr-matter" ${s.busy ? "disabled" : ""}>${esc(s.busy ? t("busy") : t("pr_matter_add"))}</button></div>
         ${s.matterMsg ? `<p class="${s.matterMsg.ok ? "muted" : "note"}" role="status">${esc(s.matterMsg.text)}</p>` : ""}`
       : `<p class="note">${esc(t("pr_matter_missing"))} ${add("matter")}</p>`}
-      <p class="muted small">${esc(t("pr_count", { n: proto("matter") }))}</p></div>
+      ${countLine("matter")}</div>
     <div class="panel"><h2 style="margin-block-start:0">Zigbee (ZHA)</h2>
       ${st.zha ? `<p class="muted small">${esc(t("pr_zigbee_hint"))}</p><div class="row"><button class="btn primary" data-act="pr-zha" ${s.busy ? "disabled" : ""}>${esc(t("pr_open_network"))}</button></div>`
         : `<p class="note">${esc(t("pr_zha_missing"))} ${add("zha")}</p>`}
-      <p class="muted small">${esc(t("pr_count", { n: proto("zha") }))}</p></div>
+      ${countLine("zha")}</div>
     <div class="panel"><h2 style="margin-block-start:0">Zigbee2MQTT</h2>
       ${st.mqtt ? `<p class="muted small">${esc(t("pr_z2m_hint"))}</p>
         <div class="row"><input id="pr-topic" class="input" dir="ltr" value="zigbee2mqtt" style="max-width:240px" aria-label="${esc(t("pr_z2m_topic"))}" maxlength="64">
         <button class="btn primary" data-act="pr-z2m" ${s.busy ? "disabled" : ""}>${esc(t("pr_open_network"))}</button></div>`
         : `<p class="note">${esc(t("pr_mqtt_missing"))} ${add("mqtt")}</p>`}
-      <p class="muted small">${esc(t("pr_count", { n: proto("mqtt") }))}</p></div>`;
+      ${countLine("mqtt")}</div>`;
     if (joining) html += `<div class="panel"><p role="status"><b>${esc(t("pr_joining"))}</b> ${esc(t("pr_joining_hint"))}</p></div>`;
     html += `<div class="panel"><h2 style="margin-block-start:0">${esc(t("pr_new"))}</h2>${fresh.length
-      ? `<div class="elist">${fresh.map((d) => `<div class="erow"><span class="badge ok">+</span><div class="meta"><div class="nm">${esc(d.name)}</div><div class="id">${esc([d.manufacturer, d.model].filter(Boolean).join(" · "))} · ${esc(d.protocol)}</div></div><span></span></div>`).join("")}</div>`
+      ? `<div class="elist">${fresh.map((d) => devRow(d, true)).join("")}</div>`
       : `<p class="muted">${esc(t("pr_none_new"))}</p>`}
       <div class="row" style="margin-block-start:12px"><button class="btn" data-act="pr-refresh">${esc(t("rescan"))}</button></div></div>`;
   }
   return html;
 }
 
-export async function pairingAct(app, act) {
+export async function pairingAct(app, act, el) {
   const s = prState(app), { t } = app, q = (sel) => app._app.querySelector(sel);
   if (act === "pr-back") { resetPairing(app); return app._go({ name: "settings" }); }
   if (act === "pr-refresh") return load(app);
+  if (act === "pr-save") {
+    const row = el.closest("[data-did]"), s = prState(app);
+    try {
+      await app.callWS({ type: "infinitix/pairing/update_device", device_id: el.dataset.did, name: row.querySelector(".pr-dn").value, area_id: row.querySelector(".pr-dr").value || null });
+      app.toast(app.t("pr_dev_saved"));
+      await load(app, { quiet: true });
+    } catch (err) { s.error = err?.message || String(err); app.render(); }
+    return;
+  }
   if (act === "pr-zha" || act === "pr-z2m") {
     s.busy = true; s.error = null; app.render();
     try {

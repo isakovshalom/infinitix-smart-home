@@ -66,6 +66,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_push_log,
         ws_pairing_status,
         ws_pairing_permit,
+        ws_pairing_update_device,
         ws_media_list,
         ws_media_start,
         ws_media_continue,
@@ -691,3 +692,23 @@ async def ws_push_test(hass, connection, msg) -> None:
 def ws_push_log(hass, connection, msg) -> None:
     notifier = hass.data[DOMAIN].get("push")
     connection.send_result(msg["id"], {"log": list(notifier.log) if notifier else []})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/pairing/update_device",
+        vol.Required("device_id"): str,
+        vol.Optional("name"): str,
+        vol.Optional("area_id"): vol.Any(str, None),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_pairing_update_device(hass, connection, msg) -> None:
+    """Name a newly paired device and assign its room (area)."""
+    try:
+        pairing.async_update_device(hass, msg["device_id"], msg.get("name"), msg.get("area_id"), "area_id" in msg)
+    except pairing.PairingError as err:
+        connection.send_error(msg["id"], err.code, err.detail or err.code)
+        return
+    connection.send_result(msg["id"], {})

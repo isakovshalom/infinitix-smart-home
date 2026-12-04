@@ -20,7 +20,7 @@ import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
 PROTOCOL_DOMAINS = ("matter", "zha", "mqtt")
 _BASE_TOPIC = re.compile(r"^[A-Za-z0-9_\-/]{1,64}$")
@@ -41,6 +41,7 @@ def _loaded(hass: HomeAssistant, domain: str) -> bool:
 def async_status(hass: HomeAssistant) -> dict[str, Any]:
     """Which protocols are available, and the devices HA already has for them."""
     registry = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
     devices: list[dict[str, Any]] = []
     for dev in registry.devices.values():
         domains = {
@@ -58,6 +59,13 @@ def async_status(hass: HomeAssistant) -> dict[str, Any]:
                 "manufacturer": dev.manufacturer,
                 "model": dev.model,
                 "protocol": proto,
+                "area_id": dev.area_id,
+                # what was detected on the device: its entities, e.g. switch / sensor / light
+                "entities": [
+                    {"entity_id": e.entity_id, "domain": e.domain}
+                    for e in er.async_entries_for_device(ent_reg, dev.id)
+                    if not e.disabled
+                ][:12],
             }
         )
     return {
@@ -88,3 +96,32 @@ async def async_permit(hass: HomeAssistant, protocol: str, duration: int, base_t
         )
     else:
         raise PairingError("invalid_protocol")
+
+
+def async_update_device(hass: HomeAssistant, device_id: str, name: str | None, area_id: str | None, set_area: bool = False) -> None:
+    """Name a freshly paired device and put it in a room (a real Home Assistant area).
+
+    Only devices that belong to Matter / ZHA / MQTT can be changed here, and only their user-set name
+    and area, the same two things Home Assistant's own device page edits.
+    """
+    registry = dr.async_get(hass)
+    dev = registry.async_get(device_id)
+    if dev is None:
+        raise PairingError("unknown_device")
+    domains = {
+        e.domain
+        for e_id in dev.config_entries
+        if (e := hass.config_entries.async_get_entry(e_id)) is not None
+    }
+    if not domains & set(PROTOCOL_DOMAINS):
+        raise PairingError("not_a_paired_device")
+    changes: dict[str, Any] = {}
+    if name is not None:
+        name = name.strip()[:60]
+        changes["name_by_user"] = name or None
+    if set_area:  # area_id None / "" means: take it out of its room
+        if area_id and ar.async_get(hass).async_get_area(area_id) is None:
+            raise PairingError("unknown_area")
+        changes["area_id"] = area_id or None
+    if changes:
+        registry.async_update_device(device_id, **changes)

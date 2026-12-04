@@ -3,6 +3,8 @@
 
 export const SCENARIO_STRINGS = {
   he: {
+    sc_greg: "תאריך לועזי: {d}", sc_heb: "תאריך עברי: {d}",
+    pr_dev_name: "שם המכשיר", pr_dev_room: "חדר", pr_no_room: "ללא חדר", pr_dev_save: "שמירה", pr_dev_saved: "המכשיר נשמר",
     cam_wait: "החיבור יכול לקחת עד דקה וחצי אם המצלמה לא עונה. אפשר להמשיך לחכות.",
     pu_title: "התראות push לטלפון לפי מערכת", pu_note: "בחרו לאילו טלפונים (אפליקציית Home Assistant) תישלח התראה, ועל אילו מערכות. ההתראות נשלחות רק דרך שירותי notify של Home Assistant שבחרתם כאן.",
     pu_devices: "טלפונים שיקבלו התראות", pu_none: "לא נמצאו טלפונים. התקינו את אפליקציית Home Assistant בטלפון והתחברו, והוא יופיע כאן.", pu_cats: "על מה להתריע",
@@ -67,6 +69,8 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "הופעל: {name}", sc_quick_failed: "ההפעלה נכשלה",
   },
   en: {
+    sc_greg: "Gregorian date: {d}", sc_heb: "Hebrew date: {d}",
+    pr_dev_name: "Device name", pr_dev_room: "Room", pr_no_room: "No room", pr_dev_save: "Save", pr_dev_saved: "Device saved",
     cam_wait: "Connecting can take up to a minute and a half if the camera does not answer. You can keep waiting.",
     pu_title: "Phone push notifications per system", pu_note: "Choose which phones (Home Assistant app) get a notification, and for which systems. Notifications go only through the Home Assistant notify services you pick here.",
     pu_devices: "Phones that get notifications", pu_none: "No phones found. Install the Home Assistant app on a phone and sign in, and it will show up here.", pu_cats: "What to notify about",
@@ -131,6 +135,8 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "Ran: {name}", sc_quick_failed: "Could not run it",
   },
   ru: {
+    sc_greg: "Григорианская дата: {d}", sc_heb: "Еврейская дата: {d}",
+    pr_dev_name: "Название устройства", pr_dev_room: "Комната", pr_no_room: "Без комнаты", pr_dev_save: "Сохранить", pr_dev_saved: "Устройство сохранено",
     cam_wait: "Подключение может занять до полутора минут, если камера не отвечает. Можно подождать.",
     pu_title: "Push-уведомления на телефон по системам", pu_note: "Выберите, на какие телефоны (приложение Home Assistant) приходят уведомления и по каким системам. Уведомления идут только через выбранные здесь сервисы notify Home Assistant.",
     pu_devices: "Телефоны для уведомлений", pu_none: "Телефоны не найдены. Установите приложение Home Assistant на телефон и войдите, и он появится здесь.", pu_cats: "О чём уведомлять",

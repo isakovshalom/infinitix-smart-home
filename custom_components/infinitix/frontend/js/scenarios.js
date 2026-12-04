@@ -58,6 +58,8 @@ async function load(app) {
 }
 
 /** Hebrew-calendar date (Intl's built-in calendar; the day changes at midnight, not at sunset). */
+/** Gregorian date only, day/month/year (dd/mm/yyyy), the same in every language. */
+export const gregorianDate = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 export const hebrewDate = (d, lang) => new Intl.DateTimeFormat(`${lang === "he" ? "he" : lang === "ru" ? "ru" : "en"}-u-ca-hebrew`, { day: "numeric", month: "long", year: "numeric" }).format(d);
 
 // ------------------------------------------------------------------ devices
@@ -153,7 +155,7 @@ export function renderScenariosBody(app) {
   html += `<div class="panel"><h2 style="margin-block-start:0">${esc(t("sc_start_h"))}</h2><p class="muted">${esc(t("sc_start_hint"))}</p>
     <div class="tpl-grid">${Object.entries(TEMPLATES).map(([k, tp]) => `<button class="tpl" data-act="sc-tpl" data-tpl="${k}"><span class="tpl-ic" aria-hidden="true">${tp.icon}</span><b>${esc(t(`tpl_${k}`))}</b><span class="muted small">${esc(t(`tpl_${k}_d`))}</span></button>`).join("")}
       <button class="tpl scratch" data-act="sc-new"><span class="tpl-ic" aria-hidden="true">＋</span><b>${esc(t("sc_scratch"))}</b><span class="muted small">${esc(t("sc_scratch_d"))}</span></button></div>
-    <p class="muted small">${esc(t("sc_today", { greg: new Intl.DateTimeFormat(locale(app.lang), { weekday: "long", day: "numeric", month: "long" }).format(new Date()), heb: hebrewDate(new Date(), app.lang) }))}</p></div>`;
+    <p class="muted small"><b>${esc(t("sc_greg", { d: gregorianDate(new Date()) }))}</b><br><b>${esc(t("sc_heb", { d: hebrewDate(new Date(), app.lang) }))}</b></p></div>`;
   html += s.list.length ? `<h2>${esc(t("sc_my"))}</h2>` : (s.loaded ? `<p class="muted">${esc(t("sc_empty"))}</p>` : "");
   html += `<div class="elist">${s.list.map((x) => {
     const nxt = fmt(x.next_run), last = x.last_run;

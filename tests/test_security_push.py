@@ -96,3 +96,32 @@ async def test_no_services_means_no_push_and_ws_admin_only(hass, hass_ws_client,
     hass.states.async_set("alarm_control_panel.home", "armed_away")
     await hass.async_block_till_done()
     assert calls == []
+
+
+async def test_pairing_update_device_names_and_places_only_paired_devices(hass, hass_ws_client):
+    from homeassistant.helpers import area_registry as ar
+
+    await _setup(hass)
+    ent = MockConfigEntry(domain="mqtt", data={}, title="mqtt")
+    ent.add_to_hass(hass)
+    other = MockConfigEntry(domain="light", data={}, title="x")
+    other.add_to_hass(hass)
+    reg = dr.async_get(hass)
+    z = reg.async_get_or_create(config_entry_id=ent.entry_id, identifiers={("mqtt", "sw1")}, name="0x00158d", model="Switch")
+    o = reg.async_get_or_create(config_entry_id=other.entry_id, identifiers={("x", "1")}, name="other")
+    area = ar.async_get(hass).async_create("Salon")
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "infinitix/pairing/update_device", "device_id": z.id, "name": " Salon switch ", "area_id": area.id})
+    assert (await ws.receive_json())["success"]
+    d = reg.async_get(z.id)
+    assert d.name_by_user == "Salon switch" and d.area_id == area.id
+    await ws.send_json({"id": 2, "type": "infinitix/pairing/status"})
+    st = (await ws.receive_json())["result"]["devices"]
+    assert st[0]["name"] == "Salon switch" and st[0]["area_id"] == area.id
+    await ws.send_json({"id": 3, "type": "infinitix/pairing/update_device", "device_id": o.id, "name": "hack"})
+    r = await ws.receive_json()
+    assert not r["success"] and r["error"]["code"] == "not_a_paired_device"
+    await ws.send_json({"id": 4, "type": "infinitix/pairing/update_device", "device_id": z.id, "area_id": "nope"})
+    assert (await ws.receive_json())["error"]["code"] == "unknown_area"
+    await ws.send_json({"id": 5, "type": "infinitix/pairing/update_device", "device_id": z.id, "area_id": None, "name": ""})
+    assert (await ws.receive_json())["success"] and reg.async_get(z.id).area_id is None
