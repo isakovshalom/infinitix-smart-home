@@ -37,7 +37,7 @@ from .discovery import (
     propose_config,
 )
 from .portability import apply_import, export_config, plan_import, validate_export
-from . import media, pairing
+from . import alarms, media, music, pairing
 from .validation import ConfigError, validate_config, validate_scenarios
 
 
@@ -63,6 +63,15 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_camera_brands,
         ws_camera_brand_add,
         ws_push_test,
+        ws_alarm_status,
+        ws_alarm_start,
+        ws_alarm_continue,
+        ws_alarm_abort,
+        ws_music_status,
+        ws_music_mass_start,
+        ws_music_mass_continue,
+        ws_music_mass_abort,
+        ws_music_my_player,
         ws_push_log,
         ws_pairing_status,
         ws_pairing_permit,
@@ -94,6 +103,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
 def ws_get_config(hass, connection, msg) -> None:
     """Return the stored configuration (readable by every logged-in user)."""
     data = _manager(hass).data
+    if not connection.user.is_admin:  # members never see other people's music choices or phone service names
+        data = {k: v for k, v in data.items() if k not in ("music_accounts", "push")}
     connection.send_result(
         msg["id"],
         {
@@ -144,6 +155,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     # Scenarios are edited only through infinitix/scenarios/* (they carry server-owned
     # run history), so a general config save never overwrites them.
     clean["scenarios"] = _manager(hass).data.get("scenarios", [])
+    clean["music_accounts"] = _manager(hass).data.get("music_accounts", {})  # each user sets theirs via infinitix/music/my_player
     clean["prices"] = _manager(hass).data.get("prices", {})  # edited by any user via infinitix/prices/*
     await _manager(hass).async_replace(clean)
     connection.send_result(msg["id"], {"config": _manager(hass).data})
@@ -712,3 +724,114 @@ def ws_pairing_update_device(hass, connection, msg) -> None:
         connection.send_error(msg["id"], err.code, err.detail or err.code)
         return
     connection.send_result(msg["id"], {})
+
+
+# ------------------------------------------------------------------ alarm systems (Risco / PIMA / Paradox), admin only
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/alarm/status"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_alarm_status(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], await alarms.async_status(hass))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/alarm/start", vol.Required("brand"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_alarm_start(hass, connection, msg) -> None:
+    try:
+        connection.send_result(msg["id"], await alarms.async_start(hass, msg["brand"]))
+    except alarms.AlarmError as err:
+        connection.send_error(msg["id"], err.code, err.detail or err.code)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "infinitix/alarm/continue", vol.Required("flow_id"): str, vol.Optional("data", default=dict): dict}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_alarm_continue(hass, connection, msg) -> None:
+    try:
+        connection.send_result(msg["id"], await alarms.async_continue(hass, msg["flow_id"], msg["data"]))
+    except alarms.AlarmError as err:
+        connection.send_error(msg["id"], err.code, err.detail or err.code)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/alarm/abort", vol.Required("flow_id"): str})
+@websocket_api.require_admin
+@callback
+def ws_alarm_abort(hass, connection, msg) -> None:
+    try:
+        alarms.async_abort(hass, msg["flow_id"])
+    except alarms.AlarmError as err:
+        connection.send_error(msg["id"], err.code, err.detail or err.code)
+        return
+    connection.send_result(msg["id"], {})
+
+
+# ------------------------------------------------------------------ music (Spotify / Music Assistant)
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/music/status"})
+@websocket_api.async_response
+async def ws_music_status(hass, connection, msg) -> None:
+    """Admin: full status.  Anyone else: only the media players they may read and their own choice."""
+    mine = _manager(hass).data.get("music_accounts", {}).get(connection.user.id)
+    if connection.user.is_admin:
+        status = await music.async_status(hass)
+        status["players"] = [p["entity_id"] for p in music._players(hass)]
+    else:
+        perms = connection.user.permissions
+        status = {"players": [p["entity_id"] for p in music._players(hass) if perms.check_entity(p["entity_id"], "read")]}
+    status["mine"] = mine
+    connection.send_result(msg["id"], status)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/music/mass/start"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_music_mass_start(hass, connection, msg) -> None:
+    try:
+        connection.send_result(msg["id"], await music.async_start_mass(hass))
+    except music.MusicError as err:
+        connection.send_error(msg["id"], err.code, err.detail or err.code)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "infinitix/music/mass/continue", vol.Required("flow_id"): str, vol.Optional("data", default=dict): dict}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_music_mass_continue(hass, connection, msg) -> None:
+    try:
+        connection.send_result(msg["id"], await music.async_continue_mass(hass, msg["flow_id"], msg["data"]))
+    except music.MusicError as err:
+        connection.send_error(msg["id"], err.code, err.detail or err.code)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/music/mass/abort", vol.Required("flow_id"): str})
+@websocket_api.require_admin
+@callback
+def ws_music_mass_abort(hass, connection, msg) -> None:
+    try:
+        music.async_abort_mass(hass, msg["flow_id"])
+    except music.MusicError as err:
+        connection.send_error(msg["id"], err.code, err.detail or err.code)
+        return
+    connection.send_result(msg["id"], {})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/music/my_player", vol.Required("entity_id"): vol.Any(str, None)})
+@websocket_api.async_response
+async def ws_music_my_player(hass, connection, msg) -> None:
+    """Each signed-in person chooses (or clears) their own "my music" player."""
+    try:
+        eid = music.validate_my_player(hass, connection.user, msg["entity_id"])
+    except music.MusicError as err:
+        connection.send_error(msg["id"], err.code, err.detail or err.code)
+        return
+    manager = _manager(hass)
+    players = manager.data.setdefault("music_accounts", {})
+    if eid:
+        players[connection.user.id] = eid
+    else:
+        players.pop(connection.user.id, None)
+    await manager.async_save()
+    connection.send_result(msg["id"], {"mine": eid})

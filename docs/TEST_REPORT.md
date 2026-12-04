@@ -24,6 +24,29 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.9.0 (2026-12-04) – alarm systems and music joined to the 0.8 line
+The GitHub repository held two lines of the project. The 0.4 line had `alarms.py`, `music.py` and their panel files (`alarm.js`,
+`music.js`) but nothing connected them (no websocket commands, no wizard step), and the 0.8 uploads overwrote the files that did
+connect them. This version joins them to 0.8.2:
+- **Alarm system** (Risco, PIMA, Paradox): wizard step 8 of 10 and Settings. Risco = HA's own `risco` integration flow; PIMA = the
+  community integration when installed; Paradox = the PAI add-on over MQTT (entities detected by manufacturer). Codes go straight to
+  HA's flow and are cleared from the page. Admin only.
+- **Music** (Spotify personal accounts, Music Assistant / YouTube Music): panel in the Media step and Media page; each household
+  member picks "my music" player, shown on the home screen. Stored as `music_accounts` (schema 9); members never receive the table
+  or the phone-service list in `get_config`.
+- Tests ported from the 0.4 line (`test_alarms.py`, `test_music.py`); both need `pyrisco`, `music-assistant-client`, `mutagen`, `ha-ffmpeg`
+  in the test environment because HA's flows import them.
+
+**Verified:** pytest on 2026.10.4: **72 passed**. Live HA 2026.11.1 + Chromium: Settings -> alarm page lists Risco / PIMA / Paradox /
+none; "connect Risco" starts HA's real Risco flow (menu shown); Paradox reports that MQTT is missing; the media page shows the music
+panel; the wizard has 10 steps with "Alarm system" as step 8; no page errors.
+**Not verified:** any real alarm panel, real Spotify / Music Assistant accounts, my-music on a real home screen with players.
+**Not joined (files exist in the repository but nothing was connected, and I have not seen the version that used them):**
+`systems.js`, `pages.js`, `layout.js`, `saver.js` (system navigation, personal pages, per-device layout, screensaver),
+`features.py` (a free/pro proposal), `i18n_v4.js` (only the alarm and music strings were taken), and the older brand presets in
+`camera_brands.py` (replaced by the six-brand version of 0.8.0).
+Wizard progress saved before this version at step 8 or later moves one step (a step was inserted).
+
 ## 0.8.2 (2026-12-04) – separate Gregorian and Hebrew dates
 The scenarios page now shows two separate lines: "Gregorian date: 04/12/2026" (dd/mm/yyyy, same in all languages) and "Hebrew date:
 24 Kislev 5787". Verified: the two functions return `04/12/2026` and `24 בכסלו 5787` for 4 Dec 2026; he/en/ru keys identical; pytest 66 passed.

@@ -176,6 +176,23 @@ def validate_push(raw: Any) -> dict[str, Any]:
     return {"services": sorted(set(services)), "categories": {k: bool(cats.get(k, v)) for k, v in default["categories"].items()}, "cooldown": cooldown}
 
 
+_PLAYER_RE = re.compile(r"^media_player\.[a-z0-9_]{1,200}$")
+
+
+def validate_music_accounts(raw: Any) -> dict[str, str]:
+    """{HA user id: media_player entity id} - each person's own "my music" player."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict) or len(raw) > 200:
+        raise ConfigError("music_accounts must be an object with at most 200 entries")
+    out = {}
+    for user_id, eid in raw.items():
+        if not isinstance(user_id, str) or not 0 < len(user_id) <= 64 or not isinstance(eid, str) or not _PLAYER_RE.match(eid):
+            raise ConfigError("music_accounts entries must be user id -> media_player entity id")
+        out[user_id] = eid
+    return out
+
+
 def validate_prices(raw: Any) -> dict[str, dict[str, Any]]:
     """Last paid price per product: {key: {name, price, at, store}}."""
     if raw is None:
@@ -352,4 +369,5 @@ def validate_config(raw: Any) -> dict[str, Any]:
     out["shopping"] = validate_shopping(raw.get("shopping"))
     out["prices"] = validate_prices(raw.get("prices"))
     out["push"] = validate_push(raw.get("push"))
+    out["music_accounts"] = validate_music_accounts(raw.get("music_accounts"))
     return out

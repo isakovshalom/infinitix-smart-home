@@ -60,6 +60,7 @@ export function renderSettings(app) {
         <button class="btn" data-act="s-cameras">${esc(t("cam_add_btn"))}</button>
         <button class="btn" data-act="s-pairing">${esc(t("pr_title"))}</button>
         <button class="btn" data-act="s-media">${esc(t("md_title"))}</button>
+        <button class="btn" data-act="s-alarm">${esc(t("al_title"))}</button>
         <button class="btn" data-act="s-scenarios">${esc(t("sc_title"))}</button>
         <button class="btn" data-act="s-handover">${esc(t("ho_btn"))}</button></div>
       <p class="muted small">${esc(t("reopen_note"))}</p>
@@ -159,6 +160,7 @@ export async function settingsAct(app, act, el) {
     case "s-manage": return openManage(app);
     case "s-pairing": return app._go({ name: "pairing" });
     case "s-media": return app._go({ name: "media" });
+    case "s-alarm": return app._go({ name: "alarm" });
     case "s-scenarios": resetScenarios(app); return app._go({ name: "scenarios" });
     case "s-handover": return downloadHandover(app);
     case "s-cameras": resetCameras(app); return app._go({ name: "cameras" });

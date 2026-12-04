@@ -2,6 +2,7 @@
 // network, or added by address.  HA's own config flow does the work; extra questions it asks
 // (for example a code shown on the TV) are shown here and sent straight back to HA.
 
+import { renderMusicSetup } from "./music.js";
 import { esc } from "./util.js";
 
 const fresh = () => ({ list: null, loading: false, error: null, busy: false, flow: null, added: [], manualDomain: "denonavr" });
@@ -21,7 +22,7 @@ async function load(app) {
 }
 
 export function renderMediaPage(app) {
-  return `<div class="page"><div class="row spread"><h1>${esc(app.t("md_title"))}</h1><button class="btn" data-act="md-back">${esc(app.t("back"))}</button></div>${renderMedia(app)}</div>`;
+  return `<div class="page"><div class="row spread"><h1>${esc(app.t("md_title"))}</h1><button class="btn" data-act="md-back">${esc(app.t("back"))}</button></div>${renderMedia(app)}${renderMusicSetup(app)}</div>`;
 }
 
 export function renderMedia(app) {
