@@ -16,7 +16,7 @@
   },
   "server": {
     "defaultServerUrl": "",
-    "defaultDashboardPath": "/infinitix/home"
+    "defaultDashboardPath": "/infinitix"
   },
   "push": {
     "relayUrl": "",

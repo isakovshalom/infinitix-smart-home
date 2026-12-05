@@ -98,7 +98,15 @@ private fun ApplicationExtension.applyBrand(brand: WhiteLabelBrand) {
         buildConfigField("String[]", "APPLICATION_IDS", "{$applicationIds}")
         declareBrandFields(brand.strings, brand.features)
     }
-    sourceSets.maybeCreate(brand.id).res.srcDir(brand.resDir)
+    // Added to every variant source set (e.g. infinitixFullDebug), the highest-priority level, so the brand
+    // overlay also wins over upstream build-type resources such as the red debug launcher icons.
+    val buildTypeNames = buildTypes.map { it.name }
+    versionFlavors.forEach { flavor ->
+        buildTypeNames.forEach { buildType ->
+            val variant = brand.id + flavor.name.capitalized() + buildType.capitalized()
+            sourceSets.maybeCreate(variant).res.srcDir(brand.resDir)
+        }
+    }
 }
 
 private fun VariantDimension.declareBrandFields(strings: Map<String, String>, features: Map<String, Boolean>) {
@@ -107,7 +115,7 @@ private fun VariantDimension.declareBrandFields(strings: Map<String, String>, fe
 }
 
 private fun Project.registerShortcutTasks(brand: WhiteLabelBrand) {
-    val variantPrefix = brand.id.replaceFirstChar { it.uppercase() } + SHIPPING_FLAVOR
+    val variantPrefix = brand.id.capitalized() + SHIPPING_FLAVOR
     tasks.register("${brand.id}Debug") {
         group = TASK_GROUP
         description = "Builds the ${brand.id} debug APK (${brand.id}${SHIPPING_FLAVOR}Debug)."
@@ -146,6 +154,8 @@ private fun Project.loadBrand(name: String): WhiteLabelBrand {
         ?: fail("$BRANDING_FILE must contain a JSON object")
     return parseBrand(name, root, brandDir.dir("res").asFile)
 }
+
+private fun String.capitalized(): String = replaceFirstChar { it.uppercase() }
 
 private fun String.asJavaStringLiteral(): String =
     "\"" + replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""

@@ -32,6 +32,8 @@ jobs:
     name: Debug APK
     needs: branding
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # publishes the APK as a GitHub pre-release
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,5 +64,20 @@ jobs:
           path: app/build/outputs/apk/infinitixFull/debug/*.apk
           if-no-files-found: error
 
+      - name: Publish APK as a pre-release (direct download on the phone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          APK="INFINITIX-Pro-debug-${RUN_NUMBER}.apk"
+          cp "$(ls app/build/outputs/apk/infinitixFull/debug/*.apk | head -n 1)" "$APK"
+          gh release create "apk-build-${RUN_NUMBER}" "$APK" \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "INFINITIX Pro – debug build ${RUN_NUMBER}" \
+            --notes "Test build (debug). Open this page on the Android phone, tap the .apk file and allow installing from this source."
+
       - name: White-label unit tests
-        run: ./gradlew :app:testInfinitixFullDebugUnitTest --tests 'io.homeassistant.companion.android.whitelabel.*' -PnoStrictMode
+        run: >-
+          ./gradlew :app:testInfinitixFullDebugUnitTest -PnoStrictMode
+          --tests 'io.homeassistant.companion.android.whitelabel.*'
+          --tests 'io.homeassistant.companion.android.frontend.url.FrontendUrlManagerTest'

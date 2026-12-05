@@ -9,6 +9,7 @@ import io.homeassistant.companion.android.util.UrlUtil
 import io.homeassistant.companion.android.util.compose.webview.EXTERNAL_AUTH_QUERY_PARAM
 import io.homeassistant.companion.android.util.hasSameOrigin
 import io.homeassistant.companion.android.util.sensitive
+import io.homeassistant.companion.android.whitelabel.Brand
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -33,6 +34,8 @@ private const val MORE_INFO_ENTITY_ID_QUERY_PARAM = "more-info-entity-id"
 class FrontendUrlManager @Inject constructor(
     private val serverManager: ServerManager,
     private val sessionManager: ServerSessionManager,
+    // INFINITIX fork addition: the brand's default dashboard replaces the server's default dashboard.
+    private val brand: Brand,
 ) {
 
     /**
@@ -149,7 +152,7 @@ class FrontendUrlManager @Inject constructor(
      */
     private suspend fun resolveTarget(baseUrl: HttpUrl?, serverId: Int, target: FrontendTarget): ResolvedTarget {
         return when (target) {
-            FrontendTarget.Default -> ResolvedTarget(url = baseUrl)
+            FrontendTarget.Default -> resolveBrandHome(baseUrl)
 
             is FrontendTarget.Path -> ResolvedTarget(
                 url = UrlUtil.handle(baseUrl?.toUrl(), target.path)?.toHttpUrlOrNull(),
@@ -166,6 +169,15 @@ class FrontendUrlManager @Inject constructor(
                 ResolvedTarget(url = baseUrl, moreInfoEntityIdForJs = target.entityId)
             }
         }
+    }
+
+    /**
+     * INFINITIX fork addition: resolves the home page. A white-label brand with a default dashboard path
+     * (for example the INFINITIX panel `/infinitix`) opens that path; otherwise the server's base URL.
+     */
+    private fun resolveBrandHome(baseUrl: HttpUrl?): ResolvedTarget {
+        val path = brand.defaultDashboardPath ?: return ResolvedTarget(url = baseUrl)
+        return ResolvedTarget(url = UrlUtil.handle(baseUrl?.toUrl(), path)?.toHttpUrlOrNull() ?: baseUrl)
     }
 
     private suspend fun isSecurityLevelRequired(serverId: Int): Boolean {

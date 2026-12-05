@@ -43,7 +43,7 @@ class BrandTest {
         if (brand.id != "infinitix") return
 
         assertEquals("INFINITIX", brand.companyName)
-        assertEquals("/infinitix/home", brand.defaultDashboardPath)
+        assertEquals("/infinitix", brand.defaultDashboardPath)
         assertEquals("he", brand.defaultLanguageTag)
         assertTrue(brand.features.kioskMode)
         assertTrue(brand.features.installerMode)

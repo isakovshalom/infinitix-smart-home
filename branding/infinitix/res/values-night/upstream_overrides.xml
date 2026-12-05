@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INFINITIX overrides of upstream :common colors (launcher icon background, launch screen). -->
+<resources>
+    <color name="colorLauncherBackground">#07111F</color>
+    <color name="colorLaunchScreenBackground">#07111F</color>
+</resources>
