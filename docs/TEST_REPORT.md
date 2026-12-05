@@ -24,6 +24,12 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.9.2 (2026-12-05) – shortcuts no longer depend on the top bar
+Live check found that with the tablet option "hide navigation" the 🔔/🛒 top-bar buttons were hidden, and in the Rail layout the home
+page had no copy of them at all (0 buttons). Now two large shortcut buttons (my phone notifications, shopping list) are in the body of the
+home page in every layout, in the tablet "⋯" menu, and in Settings. Verified live (member user, Chromium): mosaic+hide-nav, rail+hide-nav,
+rail, stage, rows at 390 px – shortcut present and the page opens, no console errors. Not verified: real phones.
+
 ## 0.9.1 – per-user phone notifications and shopping shortcut (2026-12-05)
 Why: shopping management was reachable only through a dashboard "shopping" card, and phone notifications were a single
 admin-chosen list, not per person. Now every signed-in user has 🔔 (my notifications) and, when a shopping list exists, 🛒 in the

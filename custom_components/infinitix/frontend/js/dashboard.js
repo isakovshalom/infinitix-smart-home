@@ -5,6 +5,7 @@ import { esc, formatClock, formatDate, greetingKey } from "./util.js";
 import { icon, translateState } from "./cards.js";
 import { alertsHTML, quickHTML } from "./scenarios.js";
 import { myMusicHTML } from "./music.js";
+import { personalCardsHTML } from "./mynotify.js";
 import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes, visibleRooms } from "./logic.js";
 
 let jobId = 0;
@@ -45,6 +46,7 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
     </div>` : ""}
     ${alertsHTML(app)}
     ${hero || roomsGrid ? quickHTML(app) : ""}
+    ${personalCardsHTML(app)}
     ${hero || roomsGrid ? myMusicHTML(app, lazyGrid) : ""}
     ${roomsGrid ? `<h2>${esc(t("rooms"))}</h2>
     ${rooms.length ? `<div class="grid room-grid">${rooms.map((r) => roomTile(app, cfg, r)).join("")}</div>` : `<div class="empty">${esc(t("no_rooms"))}</div>`}` : ""}

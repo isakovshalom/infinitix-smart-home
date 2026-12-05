@@ -550,6 +550,7 @@ export class InfinitixPanel extends HTMLElement {
       body: "",
       actions: [
         { id: "nav", label: t("show_nav") },
+        { id: "mynotify", label: t("mn_title") },
         ...(this._isAdmin ? [{ id: "settings", label: t("settings") }] : []),
         { id: "admin", label: t("exit_admin") },
         { id: "close", label: t("close"), cls: "primary" },
@@ -557,6 +558,7 @@ export class InfinitixPanel extends HTMLElement {
       onAction: (id) => {
         if (id === "nav") { this._navShown = true; this.render(); }
         if (id === "settings") openSettings(this);
+        if (id === "mynotify") myNotifyAct(this, "mn-open", null);
         if (id === "admin") this._exitToAdmin();
         return true;
       },
