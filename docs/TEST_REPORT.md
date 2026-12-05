@@ -24,6 +24,29 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.9.7 (2026-12-05) – desktop layout, technician login, "now at home"
+1. **Desktop layout fixed.** The 0.9.6 rule that forced one grid size on every screen is gone. On desktop and wide tablets the home page is now two
+   columns: a side column (now at home, quick scenarios, shortcuts, music) and the main column (rooms, favorites, scenes); on a phone it stays one
+   column. The unstyled "change" button of the music card is now a proper button.
+2. **Technician login replaces "exit to management".** The administrator creates a technician password in the setup wizard (step 1, optional) or in
+   Settings → System (create / change / remove). With a password set, every management screen and every management API call stays closed until the
+   administrator signs in via ☰ → "Technician login"; the unlock lasts 30 minutes of activity; ☰ → "Leave technician mode" locks again; "Home Assistant
+   admin" (the old exit) is shown only after login. Regular users never see any of it. The password is stored only as a salted PBKDF2-SHA256 hash
+   (260k iterations), never returned to the browser, never put into the wizard draft or config; 5 wrong attempts lock logins for 5 minutes; changing
+   or removing needs the current password; minimum 6 characters. Storage v11 gains `technician` (additive).
+   **Limit, stated plainly:** this is a gate inside the INFINITIX dashboard, not a replacement for Home Assistant permissions: a Home Assistant
+   administrator can still use Home Assistant itself. A forgotten password has no recovery in the UI (reset by editing the INFINITIX storage in Home Assistant).
+3. **"Now at home" card.** Lists, per room, what is on right now: lights (count), switches, fans, A/C (mode and target), playing media, unlocked locks,
+   vacuum cleaning, open covers; "everything is off" when nothing is; tap a room to open it; updates live; more than 6 rooms collapse.
+
+**Verified**
+- pytest: **89 passed** (+5 in `tests/test_technician.py`: hash/salt, full set → lock → locked API → wrong/right login → change → remove flow, lockout after 5 wrong
+  passwords even for the right one, members refused, config validation of the stored record, hash never in `get_config`).
+- Demo harness in Chromium at 1747×850 (desktop two columns, no empty left area), 390 px (phone) and 1200 px; technician flow with the mock server (wrong password message,
+  correct password unlocks settings/lock/HA items, settings shows the password panel); no console errors.
+
+**Not verified:** the technician UI and the "now at home" card on a running Home Assistant (demo mock and the pytest HA harness only); the wizard password field end to end; real tablets.
+
 ## 0.9.6 (2026-12-05) – receipt history, language switch, phone / tablet / desktop
 1. **Where scanned receipts went.** Before: "saved N items" only stored the *last paid price per product*, visible only next to a product that
    was on the list – nothing to browse. Now: new page "Prices and receipt history" (☰ menu, and a button on the shopping page; after saving a scan

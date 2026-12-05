@@ -243,7 +243,27 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .mode-tablet .content { padding-inline: var(--ix-sp-6); }
 .mode-tablet .iconbtn { width: 52px; height: 52px; }
 .mode-desktop .content { padding-inline: max(var(--ix-sp-6), calc((100% - 1280px) / 2)); }
-.mode-desktop .grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.home-cols { display: block; }
+.home-side > *:first-child, .home-main > h2.first { margin-block-start: 0; }
+@media (min-width: 900px) {
+  .mode-desktop .home-cols, .mode-tablet .home-cols { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: var(--ix-sp-6); align-items: start; }
+  .mode-desktop .home-side, .mode-tablet .home-side { position: sticky; inset-block-start: var(--ix-sp-4); }
+  .home-main > h2.first { margin-block-start: 0; }
+}
+.linkbtn { background: none; border: 1px solid var(--ix-border); color: var(--ix-accent); border-radius: var(--ix-radius-pill); padding: 6px 14px; font: inherit; font-size: var(--ix-fs-sm); cursor: pointer; min-height: 36px; }
+.linkbtn:hover { background: var(--ix-on); }
+.wo { padding: var(--ix-sp-4); }
+.wo .badge { font-size: var(--ix-fs-sm); }
+.wo-list { list-style: none; margin: var(--ix-sp-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--ix-sp-2); }
+.wo-room { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: start; background: var(--ix-on); border: 1px solid var(--ix-border); border-radius: var(--ix-radius-md); padding: var(--ix-sp-3); color: inherit; font: inherit; cursor: pointer; }
+.wo-room:hover { border-color: var(--ix-accent); }
+.wo-name { font-weight: var(--ix-fw-medium); }
+.wo-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wo-chip { display: inline-flex; align-items: center; gap: 5px; font-size: var(--ix-fs-sm); padding: 3px 10px; border-radius: var(--ix-radius-pill); background: var(--ix-surface); border: 1px solid var(--ix-border); }
+.wo-chip.wo-light { border-color: #f5b301; } .wo-chip.wo-climate { border-color: var(--ix-accent); }
+.wo-calm { margin: var(--ix-sp-3) 0 0; color: var(--ix-muted); }
+.wo-calm span { color: var(--ix-ok, #2e9e5b); font-weight: 700; }
+.wo .linkbtn { margin-block-start: var(--ix-sp-2); }
 .mode-desktop .tab:hover, .mode-desktop .dm-item:hover { background: var(--ix-on); }
 .mode-mobile .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
 

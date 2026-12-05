@@ -21,6 +21,8 @@ import { renderPricesPage, pricesAct } from "./prices.js";
 import { menuButton, drawerHTML } from "./menu.js";
 import { renderMyNotify, myNotifyAct } from "./mynotify.js";
 import { musicAct } from "./music.js";
+import { techAct, techLoginModal } from "./techlogin.js";
+import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
 import { renderCamerasPage, camerasAct, cameraField, resetCameras } from "./cameras.js";
@@ -174,7 +176,7 @@ export class InfinitixPanel extends HTMLElement {
     this.render();
     try {
       const r = await this.callWS({ type: "infinitix/get_config" });
-      this._cfg = r.config; this._isAdmin = r.is_admin; this._options = r.options;
+      this._cfg = r.config; this._isAdmin = r.is_admin; this._options = r.options; this._tech = r.tech || { admin: r.is_admin, has_password: false, unlocked: r.is_admin };
       this.setLang(this._ownLang() || this._cfg.home.language);
       await this._loadInventory();
       this._loading = false;
@@ -190,6 +192,13 @@ export class InfinitixPanel extends HTMLElement {
       this._error = err?.message || String(err);
       this.render();
     }
+  }
+  /** Re-read the configuration and permissions (after the technician logs in or out, or the password changes). */
+  async _reloadConfig() {
+    const r = await this.callWS({ type: "infinitix/get_config" });
+    this._cfg = r.config; this._isAdmin = r.is_admin; this._options = r.options; this._tech = r.tech || this._tech;
+    if (this._isAdmin) { try { await this._loadInventory(); } catch { /* ignore */ } }
+    this.render();
   }
   async _loadInventory() {
     this._inv = await this.callWS({ type: "infinitix/get_inventory" });
@@ -367,6 +376,7 @@ export class InfinitixPanel extends HTMLElement {
       if (active && el.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) continue;
       this._refreshCard(el, st);
     }
+    refreshWhatsOn(this, this._viewCfg() || this._cfg);
     this._app.querySelectorAll("[data-room-temp]").forEach((n) => { n.textContent = roomTempText(this, this._viewCfg() || this._cfg, n.dataset.roomTemp); });
     const w = this._app.querySelector("[data-weather]");
     if (w) { const tpl = document.createElement("template"); tpl.innerHTML = weatherHTML(this, this._viewCfg() || this._cfg); if (tpl.content.firstElementChild) w.replaceWith(tpl.content.firstElementChild); }
@@ -442,6 +452,8 @@ export class InfinitixPanel extends HTMLElement {
   _dispatch(el) {
     const act = el.dataset.act;
     if (el.closest?.(".drawer") && act !== "dm-open") this._drawer = false; // choosing an entry closes the menu
+    if (act.startsWith("tl-")) return techAct(this, act);
+    if (act === "wo-more") return whatsOnAct(this, act);
     if (act.startsWith("c-")) return camerasAct(this, act, el);
     if (act.startsWith("sc-")) return scenariosAct(this, act, el);
     if (act.startsWith("ph-")) return pricesAct(this, act, el);
@@ -473,6 +485,7 @@ export class InfinitixPanel extends HTMLElement {
       case "toggle-edit": this._edit = !this._edit; return this.render();
       case "add-card": return this._isAdmin ? openManage(this, el.dataset.room) : undefined;
       case "exit-admin": return this._exitToAdmin();
+      case "tl-login-open": return techLoginModal(this);
       case "tablet-menu": this._drawer = true; return this.render();
       case "stage-prev": return this._stageGo(-1);
       case "stage-next": return this._stageGo(1);
@@ -585,7 +598,8 @@ export class InfinitixPanel extends HTMLElement {
         { id: "nav", label: t("show_nav") },
         { id: "mynotify", label: t("mn_title") },
         ...(this._isAdmin ? [{ id: "settings", label: t("settings") }] : []),
-        { id: "admin", label: t("exit_admin") },
+        ...(this._tech?.admin && !this._isAdmin ? [{ id: "tech", label: t("tl_title") }] : []),
+        ...(this._isAdmin ? [{ id: "admin", label: t("tl_ha") }] : []),
         { id: "close", label: t("close"), cls: "primary" },
       ],
       onAction: (id) => {
@@ -593,6 +607,7 @@ export class InfinitixPanel extends HTMLElement {
         if (id === "settings") openSettings(this);
         if (id === "mynotify") myNotifyAct(this, "mn-open", null);
         if (id === "admin") this._exitToAdmin();
+        if (id === "tech") techLoginModal(this);
         return true;
       },
     });

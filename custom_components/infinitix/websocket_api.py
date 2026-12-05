@@ -18,7 +18,10 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
+from functools import wraps
+
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers import (
     area_registry as ar,
@@ -37,12 +40,32 @@ from .discovery import (
     propose_config,
 )
 from .portability import apply_import, export_config, plan_import, validate_export
-from . import alarms, media, music, pairing, user_notify
+from . import alarms, media, music, pairing, technician, user_notify
 from .validation import ConfigError, validate_config, validate_scenarios, validate_user_notify
 
 
 def _manager(hass: HomeAssistant):
     return hass.data[DOMAIN]["manager"]
+
+
+def _is_manager(hass: HomeAssistant, connection) -> bool:
+    """Administrator who may use the management screens now (technician login passed, or none is required)."""
+    return connection.user.is_admin and technician.allowed(hass, _manager(hass).data, connection.user.id)
+
+
+def _require_tech(func):
+    """Like websocket_api.require_admin, and additionally the technician login when one is set."""
+
+    @wraps(func)
+    def wrapper(hass, connection, msg):
+        if not connection.user.is_admin:
+            raise Unauthorized()
+        if not technician.allowed(hass, _manager(hass).data, connection.user.id):
+            connection.send_error(msg["id"], "technician_locked", "technician login required")
+            return None
+        return func(hass, connection, msg)
+
+    return wrapper
 
 
 @callback
@@ -74,6 +97,10 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_music_my_player,
         ws_push_log,
         ws_user_notify_get,
+        ws_tech_status,
+        ws_tech_login,
+        ws_tech_lock,
+        ws_tech_set,
         ws_user_notify_set,
         ws_user_notify_test,
         ws_pairing_status,
@@ -108,13 +135,16 @@ def async_register_commands(hass: HomeAssistant) -> None:
 def ws_get_config(hass, connection, msg) -> None:
     """Return the stored configuration (readable by every logged-in user)."""
     data = _manager(hass).data
-    if not connection.user.is_admin:  # members never see other people's music choices or phone service names
+    mgr = _is_manager(hass, connection)
+    if not mgr:  # members and a locked technician never see other people's music choices or phone service names
         data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases")}
+    data = {k: v for k, v in data.items() if k != "technician"}  # the hash never leaves the server
     connection.send_result(
         msg["id"],
         {
             "config": data,
-            "is_admin": connection.user.is_admin,
+            "is_admin": mgr,
+            "tech": {"admin": connection.user.is_admin, "has_password": technician.has_password(_manager(hass).data), "unlocked": mgr},
             "options": hass.data[DOMAIN]["options"],
         },
     )
@@ -129,7 +159,7 @@ def ws_get_inventory(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/scan"})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_scan(hass, connection, msg) -> None:
     """Read areas/devices/entities/states.  Read-only: never calls a service."""
@@ -149,7 +179,7 @@ def ws_scan(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/save_config", vol.Required("config"): dict}
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_save_config(hass, connection, msg) -> None:
     try:
@@ -162,6 +192,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["scenarios"] = _manager(hass).data.get("scenarios", [])
     clean["music_accounts"] = _manager(hass).data.get("music_accounts", {})  # each user sets theirs via infinitix/music/my_player
     clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
+    clean["technician"] = _manager(hass).data.get("technician", {})  # edited only via infinitix/technician/*
     clean["purchases"] = _manager(hass).data.get("purchases", [])  # appended by infinitix/prices/set_many
     clean["prices"] = _manager(hass).data.get("prices", {})  # edited by any user via infinitix/prices/*
     await _manager(hass).async_replace(clean)
@@ -175,7 +206,7 @@ async def ws_save_config(hass, connection, msg) -> None:
         vol.Required("draft"): dict,
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_save_wizard(hass, connection, msg) -> None:
     """Persist wizard progress only (does not touch the live dashboard)."""
@@ -196,7 +227,7 @@ async def ws_save_wizard(hass, connection, msg) -> None:
         vol.Required("entity_ids"): [str],
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_dismiss_new(hass, connection, msg) -> None:
     """Remember that these entities were offered, so they are not suggested again."""
@@ -213,7 +244,7 @@ async def ws_dismiss_new(hass, connection, msg) -> None:
         vol.Optional("include_structure", default=True): bool,
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_export(hass, connection, msg) -> None:
     inventory = collect_inventory(hass, connection.user)
@@ -228,7 +259,7 @@ def ws_export(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/import_plan", vol.Required("document"): dict}
 )
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_import_plan(hass, connection, msg) -> None:
     error = validate_export(msg["document"])
@@ -259,7 +290,7 @@ def ws_import_plan(hass, connection, msg) -> None:
         vol.Optional("import_structure", default=True): bool,
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_import_apply(hass, connection, msg) -> None:
     error = validate_export(msg["document"])
@@ -284,7 +315,7 @@ async def ws_import_apply(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/subscribe_registry"})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_subscribe_registry(hass, connection, msg) -> None:
     """Notify the panel when areas/devices/entities change (no payload data)."""
@@ -311,7 +342,7 @@ def ws_subscribe_registry(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/camera/discover"})
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_camera_discover(hass, connection, msg) -> None:
     """Find ONVIF cameras on the network (read-only WS-Discovery)."""
@@ -335,7 +366,7 @@ async def ws_camera_discover(hass, connection, msg) -> None:
         vol.Optional("password", default=""): str,
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_camera_add(hass, connection, msg) -> None:
     """Add an ONVIF camera via Home Assistant's own ONVIF config flow.
@@ -354,7 +385,7 @@ async def ws_camera_add(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/camera/brands"})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_camera_brands(hass, connection, msg) -> None:
     connection.send_result(msg["id"], {"brands": catalogue(hass)})
@@ -374,7 +405,7 @@ def ws_camera_brands(hass, connection, msg) -> None:
         vol.Optional("camera_id", default=""): str,
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_camera_brand_add(hass, connection, msg) -> None:
     """Add a camera by brand; the password is handed to HA's own flow and never kept here."""
@@ -399,7 +430,7 @@ def _scenario_view(hass: HomeAssistant) -> dict[str, Any]:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/scenarios/list"})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_scenarios_list(hass, connection, msg) -> None:
     """Scenarios with their next trigger time and which HA time sources exist."""
@@ -409,7 +440,7 @@ def ws_scenarios_list(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/scenarios/save", vol.Required("scenarios"): list}
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_scenarios_save(hass, connection, msg) -> None:
     manager = _manager(hass)
@@ -433,7 +464,7 @@ async def ws_scenarios_save(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/scenarios/run", vol.Required("scenario_id"): str}
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_scenarios_run(hass, connection, msg) -> None:
     """Run a scenario's actions now (ignores day/Shabbat conditions: explicit admin action)."""
@@ -450,7 +481,7 @@ async def ws_scenarios_run(hass, connection, msg) -> None:
 
 # ------------------------------------------------------------------ pairing (Matter / Zigbee)
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/pairing/status"})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_pairing_status(hass, connection, msg) -> None:
     connection.send_result(msg["id"], pairing.async_status(hass))
@@ -464,7 +495,7 @@ def ws_pairing_status(hass, connection, msg) -> None:
         vol.Optional("base_topic", default="zigbee2mqtt"): str,
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_pairing_permit(hass, connection, msg) -> None:
     try:
@@ -489,7 +520,7 @@ def _media_call(fn):
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/media/list"})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_media_list(hass, connection, msg) -> None:
     connection.send_result(msg["id"], media.async_list(hass))
@@ -498,7 +529,7 @@ def ws_media_list(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/media/start", vol.Required("domain"): str, vol.Optional("host", default=""): str}
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_media_start(hass, connection, msg) -> None:
     async def go(h, m):
@@ -509,7 +540,7 @@ async def ws_media_start(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/media/continue", vol.Required("flow_id"): str, vol.Optional("data", default=dict): dict}
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_media_continue(hass, connection, msg) -> None:
     async def go(h, m):
@@ -518,7 +549,7 @@ async def ws_media_continue(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/media/abort", vol.Required("flow_id"): str})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_media_abort(hass, connection, msg) -> None:
     try:
@@ -603,7 +634,7 @@ def ws_shopping_subscribe(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/shopping/notify_services"})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_shopping_notify_services(hass, connection, msg) -> None:
     """`notify.*` services that exist now (phones appear here as notify.mobile_app_<device>)."""
@@ -644,7 +675,7 @@ async def ws_prices_set(hass, connection, msg) -> None:
         vol.Optional("store", default=""): vol.All(str, vol.Length(max=60)),
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_prices_set_many(hass, connection, msg) -> None:
     """Save the reviewed receipt lines."""
@@ -665,7 +696,7 @@ def ws_purchases_list(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/purchases/delete", vol.Required("purchase_id"): str})
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_purchases_delete(hass, connection, msg) -> None:
     manager = _manager(hass)
@@ -679,7 +710,7 @@ async def ws_purchases_delete(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/receipt/status"})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_receipt_status(hass, connection, msg) -> None:
     """Can this home scan receipts?  AI Task entities that can generate data + the media folder id."""
@@ -700,7 +731,7 @@ def ws_receipt_status(hass, connection, msg) -> None:
         vol.Optional("entity_id"): str,
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_receipt_scan(hass, connection, msg) -> None:
     try:
@@ -713,7 +744,7 @@ async def ws_receipt_scan(hass, connection, msg) -> None:
 
 # ------------------------------------------------------------------ security push notifications
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/push/test"})
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_push_test(hass, connection, msg) -> None:
     """Send a test message to the selected notify services (an explicit admin action)."""
@@ -729,7 +760,7 @@ async def ws_push_test(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/push/log"})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_push_log(hass, connection, msg) -> None:
     notifier = hass.data[DOMAIN].get("push")
@@ -744,7 +775,7 @@ def ws_push_log(hass, connection, msg) -> None:
         vol.Optional("area_id"): vol.Any(str, None),
     }
 )
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_pairing_update_device(hass, connection, msg) -> None:
     """Name a newly paired device and assign its room (area)."""
@@ -758,14 +789,14 @@ def ws_pairing_update_device(hass, connection, msg) -> None:
 
 # ------------------------------------------------------------------ alarm systems (Risco / PIMA / Paradox), admin only
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/alarm/status"})
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_alarm_status(hass, connection, msg) -> None:
     connection.send_result(msg["id"], await alarms.async_status(hass))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/alarm/start", vol.Required("brand"): str})
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_alarm_start(hass, connection, msg) -> None:
     try:
@@ -777,7 +808,7 @@ async def ws_alarm_start(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/alarm/continue", vol.Required("flow_id"): str, vol.Optional("data", default=dict): dict}
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_alarm_continue(hass, connection, msg) -> None:
     try:
@@ -787,7 +818,7 @@ async def ws_alarm_continue(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/alarm/abort", vol.Required("flow_id"): str})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_alarm_abort(hass, connection, msg) -> None:
     try:
@@ -804,7 +835,7 @@ def ws_alarm_abort(hass, connection, msg) -> None:
 async def ws_music_status(hass, connection, msg) -> None:
     """Admin: full status.  Anyone else: only the media players they may read and their own choice."""
     mine = _manager(hass).data.get("music_accounts", {}).get(connection.user.id)
-    if connection.user.is_admin:
+    if _is_manager(hass, connection):
         status = await music.async_status(hass)
         status["players"] = [p["entity_id"] for p in music._players(hass)]
     else:
@@ -815,7 +846,7 @@ async def ws_music_status(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/music/mass/start"})
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_music_mass_start(hass, connection, msg) -> None:
     try:
@@ -827,7 +858,7 @@ async def ws_music_mass_start(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/music/mass/continue", vol.Required("flow_id"): str, vol.Optional("data", default=dict): dict}
 )
-@websocket_api.require_admin
+@_require_tech
 @websocket_api.async_response
 async def ws_music_mass_continue(hass, connection, msg) -> None:
     try:
@@ -837,7 +868,7 @@ async def ws_music_mass_continue(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/music/mass/abort", vol.Required("flow_id"): str})
-@websocket_api.require_admin
+@_require_tech
 @callback
 def ws_music_mass_abort(hass, connection, msg) -> None:
     try:
@@ -869,10 +900,10 @@ async def ws_music_my_player(hass, connection, msg) -> None:
 
 # ---- per-user phone notifications (each person manages their own phones; an admin manages everyone) ----
 
-def _notify_target(connection, msg) -> str | None:
+def _notify_target(hass, connection, msg) -> str | None:
     """The user being managed: oneself, or (admin only) someone else. None when not allowed."""
     uid = msg.get("user_id") or connection.user.id
-    if uid != connection.user.id and not connection.user.is_admin:
+    if uid != connection.user.id and not _is_manager(hass, connection):
         return None
     return uid
 
@@ -894,7 +925,7 @@ async def ws_user_notify_get(hass, connection, msg) -> None:
     manager = _manager(hass)
     me = await _notify_row(hass, manager, connection.user)
     users = []
-    if connection.user.is_admin:
+    if _is_manager(hass, connection):
         for user in await hass.auth.async_get_users():
             if user.is_active and not user.system_generated and user.id != connection.user.id:
                 users.append(await _notify_row(hass, manager, user))
@@ -912,7 +943,7 @@ async def ws_user_notify_get(hass, connection, msg) -> None:
 )
 @websocket_api.async_response
 async def ws_user_notify_set(hass, connection, msg) -> None:
-    uid = _notify_target(connection, msg)
+    uid = _notify_target(hass, connection, msg)
     if uid is None:
         connection.send_error(msg["id"], "unauthorized", "only an administrator can change another person's notifications")
         return
@@ -937,7 +968,7 @@ async def ws_user_notify_set(hass, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_user_notify_test(hass, connection, msg) -> None:
     """Send a test message to the phones of one person (oneself, or anyone for an admin)."""
-    uid = _notify_target(connection, msg)
+    uid = _notify_target(hass, connection, msg)
     if uid is None:
         connection.send_error(msg["id"], "unauthorized", "only an administrator can test another person's phones")
         return
@@ -950,3 +981,81 @@ async def ws_user_notify_test(hass, connection, msg) -> None:
     lang = _manager(hass).data.get("home", {}).get("language", "he")
     results = await user_notify.async_send(hass, phones, {"title": "INFINITIX", "message": _T.get(lang, _T["en"])["test"]})
     connection.send_result(msg["id"], {"results": results})
+
+
+# ---- technician login ----------------------------------------------------------------------------------------
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/technician/status"})
+@callback
+def ws_tech_status(hass, connection, msg) -> None:
+    data = _manager(hass).data
+    connection.send_result(msg["id"], {
+        "admin": connection.user.is_admin,
+        "has_password": technician.has_password(data),
+        "unlocked": connection.user.is_admin and technician.allowed(hass, data, connection.user.id, refresh=False),
+    })
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/technician/login", vol.Required("password"): vol.All(str, vol.Length(max=technician.MAX_LEN))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_tech_login(hass, connection, msg) -> None:
+    data, uid = _manager(hass).data, connection.user.id
+    if not technician.has_password(data):
+        connection.send_result(msg["id"], {"unlocked": True})
+        return
+    left = technician.lockout_left(hass, uid)
+    if left:
+        connection.send_error(msg["id"], "locked_out", str(left))
+        return
+    ok = await hass.async_add_executor_job(technician.check_password, msg["password"], data["technician"])
+    if not ok:
+        lock_for = technician.register_failure(hass, uid)
+        connection.send_error(msg["id"], "locked_out" if lock_for else "wrong_password", str(lock_for or ""))
+        return
+    technician.unlock(hass, uid)
+    connection.send_result(msg["id"], {"unlocked": True, "minutes": technician.UNLOCK_SECONDS // 60})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/technician/lock"})
+@callback
+def ws_tech_lock(hass, connection, msg) -> None:
+    technician.lock(hass, connection.user.id)
+    connection.send_result(msg["id"], {})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/technician/set",
+        vol.Optional("password"): vol.All(str, vol.Length(max=technician.MAX_LEN)),  # omitted = remove the password
+        vol.Optional("current_password"): vol.All(str, vol.Length(max=technician.MAX_LEN)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_tech_set(hass, connection, msg) -> None:
+    """Set, change or remove the technician password (administrators only; changing needs the current one)."""
+    manager, uid = _manager(hass), connection.user.id
+    new = msg.get("password")
+    if new is not None and len(new) < technician.MIN_LEN:
+        connection.send_error(msg["id"], "too_short", str(technician.MIN_LEN))
+        return
+    if technician.has_password(manager.data):
+        left = technician.lockout_left(hass, uid)
+        if left:
+            connection.send_error(msg["id"], "locked_out", str(left))
+            return
+        ok = "current_password" in msg and await hass.async_add_executor_job(technician.check_password, msg["current_password"], manager.data["technician"])
+        if not ok:
+            lock_for = technician.register_failure(hass, uid)
+            connection.send_error(msg["id"], "locked_out" if lock_for else "wrong_password", str(lock_for or ""))
+            return
+    if new is None:
+        manager.data["technician"] = {}
+        technician.lock(hass, uid)
+    else:
+        record = await hass.async_add_executor_job(technician.hash_password, new)
+        manager.data["technician"] = {**record, "set_at": dt_util.utcnow().isoformat()}
+        technician.unlock(hass, uid)
+    await manager.async_save()
+    connection.send_result(msg["id"], {"has_password": new is not None})

@@ -131,6 +131,10 @@ async function finish(app) {
   try {
     const r = await app.callWS({ type: "infinitix/save_config", config: w });
     app._cfg = r.config;
+    if (wz.tpw && wz.tpw.length >= 6 && wz.tpw === wz.tpw2) {
+      try { await app.callWS({ type: "infinitix/technician/set", password: wz.tpw }); app._tech = { admin: true, has_password: true, unlocked: true }; app.toast(app.t("tl_wiz_saved")); }
+      catch { app.toast(app.t("tl_wiz_fail"), true); }
+    }
     app._wiz = null;
     app._edit = false;
     app._view = { name: "home" };
@@ -170,7 +174,11 @@ function stepHome(app, wz) {
     <div class="field"><span class="label">${esc(t("lang_title"))}</span>
       <div class="choice-grid">${LANGUAGES.map(([code, label]) => choice("w-lang", code, h.language, label, "", `lang="${code}" dir="${code === "he" ? "rtl" : "ltr"}"`)).join("")}</div></div>
     <div class="field"><span class="label">${esc(t("screen_type"))}</span><div class="choice-grid">
-      ${choice("w-screen", "mobile", h.screen, t("screen_mobile"))}${choice("w-screen", "tablet", h.screen, t("screen_tablet"))}${choice("w-screen", "desktop", h.screen, t("screen_desktop"))}</div></div></div>`;
+      ${choice("w-screen", "mobile", h.screen, t("screen_mobile"))}${choice("w-screen", "tablet", h.screen, t("screen_tablet"))}${choice("w-screen", "desktop", h.screen, t("screen_desktop"))}</div></div>
+    <div class="field"><span class="label">${esc(t("tl_wiz_title"))}</span><p class="muted small">${esc(t("tl_wiz_note"))}</p>
+      <input class="input" type="password" autocomplete="new-password" minlength="6" maxlength="128" data-field="wz.tpw" placeholder="${esc(t("tl_wiz_pw"))}" value="${esc(wz.tpw || "")}" style="margin-block-end:8px">
+      <input class="input" type="password" autocomplete="new-password" maxlength="128" data-field="wz.tpw2" placeholder="${esc(t("tl_wiz_pw2"))}" value="${esc(wz.tpw2 || "")}">
+      ${wz.tpw && wz.tpw.length < 6 ? `<p class="note">${esc(t("tl_short", { n: 6 }))}</p>` : wz.tpw2 && wz.tpw !== wz.tpw2 ? `<p class="note">${esc(t("tl_mismatch"))}</p>` : ""}</div></div>`;
 }
 
 const stepPairing = (app) => renderPairing(app);
@@ -289,6 +297,10 @@ export function wizardField(app, field, el) {
   const wz = app._wiz, w = wz.work;
   if (field.startsWith("pk.")) return setField(app, field, el);
   if (field.startsWith("c.")) return cameraField(app, field, el);
+  if (field === "wz.tpw" || field === "wz.tpw2") { // kept in memory only: never in the saved draft, never in the config
+    wz[field.slice(3)] = el.value;
+    return;
+  }
   if (field === "wz.favq") {
     wz.favq = el.value;
     app._app.querySelector("#fav-list").innerHTML = favListHTML(app, wz);

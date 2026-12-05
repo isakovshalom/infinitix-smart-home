@@ -425,6 +425,10 @@ def validate_config(raw: Any) -> dict[str, Any]:
     out["seen_entities"] = [_entity_id(e) for e in seen]
     out["scenarios"] = validate_scenarios(raw.get("scenarios"))
     out["shopping"] = validate_shopping(raw.get("shopping"))
+    tech = raw.get("technician") or {}
+    if tech and not (isinstance(tech, dict) and re.fullmatch(r"[0-9a-f]{32}", str(tech.get("salt", ""))) and re.fullmatch(r"[0-9a-f]{64}", str(tech.get("hash", "")))):
+        raise ConfigError("invalid technician record")
+    out["technician"] = {"salt": tech["salt"], "hash": tech["hash"], "set_at": _text(tech.get("set_at"), 40) or ""} if tech else {}
     out["prices"] = validate_prices(raw.get("prices"))
     out["purchases"] = validate_purchases(raw.get("purchases"))
     out["push"] = validate_push(raw.get("push"))

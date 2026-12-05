@@ -1,0 +1,95 @@
+"""Technician login: a password in front of the dashboard's management screens.
+
+What it is: INFINITIX's management pages (settings, entities, cameras, scenarios, alarm, music accounts ...) are
+only for Home Assistant administrators.  When an administrator has set a technician password, those pages and
+the dashboard's management API stay locked until it is entered; the unlock lasts 30 minutes of activity.
+
+What it is NOT: it does not change Home Assistant's own permissions.  An administrator can still use Home
+Assistant itself (its settings, API and long-lived tokens).  The password protects the INFINITIX dashboard against
+accidental changes and against household members who are not technicians; it is not a security boundary against a
+determined administrator.  The password is stored only as a salted PBKDF2-SHA256 hash, never returned to the
+browser, never written to the wizard draft and never logged.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import time
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+
+MIN_LEN, MAX_LEN = 6, 128
+ITERATIONS = 260_000
+UNLOCK_SECONDS = 30 * 60
+MAX_FAILS = 5
+LOCKOUT_SECONDS = 5 * 60
+
+
+def hash_password(password: str, salt: bytes | None = None) -> dict[str, str]:
+    salt = salt or os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS)
+    return {"salt": salt.hex(), "hash": digest.hex()}
+
+
+def check_password(password: str, stored: dict[str, Any]) -> bool:
+    try:
+        salt = bytes.fromhex(stored["salt"])
+        want = bytes.fromhex(stored["hash"])
+    except (KeyError, ValueError, TypeError):
+        return False
+    return hmac.compare_digest(hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS), want)
+
+
+def has_password(data: dict[str, Any]) -> bool:
+    t = data.get("technician") or {}
+    return bool(t.get("hash") and t.get("salt"))
+
+
+def _state(hass: HomeAssistant) -> dict[str, dict]:
+    return hass.data.setdefault("infinitix_technician", {"unlocked": {}, "fails": {}})
+
+
+def is_unlocked(hass: HomeAssistant, user_id: str, refresh: bool = True) -> bool:
+    st = _state(hass)
+    until = st["unlocked"].get(user_id, 0)
+    if until <= time.monotonic():
+        st["unlocked"].pop(user_id, None)
+        return False
+    if refresh:
+        st["unlocked"][user_id] = time.monotonic() + UNLOCK_SECONDS
+    return True
+
+
+def allowed(hass: HomeAssistant, data: dict[str, Any], user_id: str, refresh: bool = True) -> bool:
+    """May this (administrator) use the management screens right now?"""
+    return not has_password(data) or is_unlocked(hass, user_id, refresh)
+
+
+def unlock(hass: HomeAssistant, user_id: str) -> None:
+    st = _state(hass)
+    st["unlocked"][user_id] = time.monotonic() + UNLOCK_SECONDS
+    st["fails"].pop(user_id, None)
+
+
+def lock(hass: HomeAssistant, user_id: str) -> None:
+    _state(hass)["unlocked"].pop(user_id, None)
+
+
+def lockout_left(hass: HomeAssistant, user_id: str) -> int:
+    """Seconds still locked out after too many wrong passwords (0 = may try)."""
+    left = _state(hass)["fails"].get(user_id, (0, 0.0))[1] - time.monotonic()
+    return int(left) + 1 if left > 0 else 0
+
+
+def register_failure(hass: HomeAssistant, user_id: str) -> int:
+    fails = _state(hass)["fails"]
+    count, until = fails.get(user_id, (0, 0.0))
+    count += 1
+    if count >= MAX_FAILS:
+        fails[user_id] = (0, time.monotonic() + LOCKOUT_SECONDS)
+        return LOCKOUT_SECONDS
+    fails[user_id] = (count, until)
+    return 0

@@ -18,7 +18,10 @@ if (params.get("done") !== "0") { // the wizard is skipped by default; add ?done
   stored.home.name = "הבית של דנה";
   for (const id of ["light.living_main", "cover.living_blind", "climate.living_ac", "lock.front_door"]) if (stored.entities[id]) stored.entities[id].favorite = true;
 }
-const IS_ADMIN = location.hash !== "#member"; // #member shows what a household member sees
+const IS_ADMIN = location.hash !== "#member";
+// #tech = the administrator has set a technician password (demo password: tech1234) and starts locked
+const TECH = { has: location.hash === "#tech", unlocked: location.hash !== "#tech", pw: "tech1234" };
+const techErr = (code, message = "") => Object.assign(new Error(message || code), { code }); // #member shows what a household member sees
 addEventListener("hashchange", () => location.reload());
 const CATS = ["alarm", "camera", "smoke", "leak", "door", "shopping"];
 const RULE = () => ({ mode: "always", from: "22:00", to: "07:00", days: [0, 1, 2, 3, 4, 5, 6], cooldown: 0 });
@@ -103,7 +106,14 @@ function makeHass() {
     async callWS(msg) {
       await delay(60);
       switch (msg.type) {
-        case "infinitix/get_config": return { config: clone(stored), is_admin: IS_ADMIN, options: {} };
+        case "infinitix/get_config": { const mgr = IS_ADMIN && (!TECH.has || TECH.unlocked); return { config: clone(stored), is_admin: mgr, tech: { admin: IS_ADMIN, has_password: TECH.has, unlocked: mgr }, options: {} }; }
+        case "infinitix/technician/login": if (msg.password !== TECH.pw) throw techErr("wrong_password"); TECH.unlocked = true; return { unlocked: true };
+        case "infinitix/technician/lock": TECH.unlocked = false; return {};
+        case "infinitix/technician/set":
+          if (TECH.has && msg.current_password !== TECH.pw) throw techErr("wrong_password");
+          if (msg.password == null) { TECH.has = false; return { has_password: false }; }
+          if (msg.password.length < 6) throw techErr("too_short", "6");
+          TECH.has = true; TECH.pw = msg.password; TECH.unlocked = true; return { has_password: true };
         case "infinitix/get_inventory": return clone(fx.inventory);
         case "infinitix/scan": return { inventory: clone(fx.inventory), proposal: clone(fx.proposal), new_entities: stored.wizard.completed ? ["switch.garden_pump"] : [], missing_entities: [] };
         case "infinitix/save_wizard": stored.wizard = { ...stored.wizard, step: msg.step, draft: msg.draft }; return {};

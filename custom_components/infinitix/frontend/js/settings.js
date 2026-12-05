@@ -1,5 +1,6 @@
 // Settings (admin), "manage entities" editor, export / import with re-mapping.
 
+import { techPasswordPanel } from "./techlogin.js";
 import { resetScenarios } from "./scenarios.js";
 import { esc, clone } from "./util.js";
 import { LANGUAGES } from "./i18n.js";
@@ -11,7 +12,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.9.6";
+const FRONTEND_VERSION = "0.9.7";
 
 export async function openSettings(app) {
   app._view = { name: "settings" };
@@ -50,7 +51,8 @@ export function renderSettings(app) {
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("s_tablet"))}</h2>
       <label class="row"><input type="checkbox" class="chk" data-act="s-hidenav" ${c.tablet.hide_nav ? "checked" : ""}> ${esc(t("hide_nav"))}</label>
       <p class="muted small">${esc(t("sidebar_hint"))}</p>
-      <button class="btn" data-act="exit-admin">${esc(t("exit_admin"))}</button></div>
+      <button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button></div>
+    ${techPasswordPanel(app)}
 
     ${renderPush(app)}
     ${renderShopNotify(app)}
