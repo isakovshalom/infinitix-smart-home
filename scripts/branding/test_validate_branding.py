@@ -21,6 +21,9 @@ class ValidateBrandingTest(unittest.TestCase):
         plugin = self.tmp / vb.PLUGIN_FILE
         plugin.parent.mkdir(parents=True)
         shutil.copy(REPO / vb.PLUGIN_FILE, plugin)
+        for source in vb.UPSTREAM_STRINGS:
+            (self.tmp / source).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(REPO / source, self.tmp / source)
         self.json_path = self.tmp / "branding" / "infinitix" / "branding.json"
         self.data = json.loads(self.json_path.read_text())
 
@@ -126,6 +129,17 @@ class ValidateBrandingTest(unittest.TestCase):
         self._assert_error(report, "push.relayUrl is empty")
         self.data["push"]["relayUrl"] = "https://push.infinitix.co.il/api/sendPush/android/v1"
         self.assertEqual([], self._validate(release=True).errors)
+
+    def test_upstream_string_without_override_is_rejected(self) -> None:
+        rebrand = self.tmp / "branding" / "infinitix" / "res" / "values" / "strings_rebrand.xml"
+        lines = [l for l in rebrand.read_text().splitlines() if 'name="biometric_title"' not in l]
+        rebrand.write_text("\n".join(lines))
+        self._assert_error(self._validate(), "'biometric_title' names Home Assistant and has no brand override")
+
+    def test_override_naming_home_assistant_is_rejected(self) -> None:
+        rebrand = self.tmp / "branding" / "infinitix" / "res" / "values" / "strings_rebrand.xml"
+        rebrand.write_text(rebrand.read_text().replace("INFINITIX is locked", "Home Assistant is locked"))
+        self._assert_error(self._validate(), "brand string 'biometric_title' names Home Assistant")
 
     def test_invalid_brand_folder_name_is_rejected(self) -> None:
         self._assert_error(vb.validate(self.tmp, "Bad-Brand"), "not a valid brand id")

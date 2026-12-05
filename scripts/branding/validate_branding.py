@@ -165,6 +165,30 @@ def _check_firebase_mock(data: dict, brand_dir: Path, report: Report) -> None:
             report.error(f"mock-google-services.json has no client for {app_id}{suffix}")
 
 
+UPSTREAM_STRINGS = ("common/src/main/res/values/strings.xml", "common/src/main/res/values/strings_changelog.xml")
+UPSTREAM_BRAND_RE = re.compile(r"Home(?: |\\u00A0)Assistant|Open Home Foundation")
+STRING_TAG_RE = re.compile(r'<string name="([^"]+)"[^>]*>(.*?)</string>', re.S)
+
+
+def _check_no_upstream_branding(root: Path, brand_dir: Path, report: Report) -> None:
+    """Every upstream string naming Home Assistant must be overridden, and no override may name it."""
+    overlay: dict[str, str] = {}
+    for xml_file in sorted((brand_dir / "res").glob("values*/*.xml")):
+        if xml_file.parent.name == "values":
+            overlay.update(dict(STRING_TAG_RE.findall(xml_file.read_text(encoding="utf-8"))))
+    for name, text in overlay.items():
+        if UPSTREAM_BRAND_RE.search(text):
+            report.error(f"brand string '{name}' names Home Assistant / Open Home Foundation")
+    for source in UPSTREAM_STRINGS:
+        path = root / source
+        if not path.is_file():
+            continue
+        for name, text in STRING_TAG_RE.findall(path.read_text(encoding="utf-8")):
+            if UPSTREAM_BRAND_RE.search(text) and name not in overlay:
+                report.error(f"upstream string '{name}' names Home Assistant and has no brand override "
+                             "(run scripts/branding/rebrand_strings.py)")
+
+
 def _placeholders(data: object, prefix: str = "") -> list[str]:
     if isinstance(data, dict):
         return [p for k, v in data.items() for p in _placeholders(v, f"{prefix}{k}.")]
@@ -199,6 +223,7 @@ def validate(root: Path, brand: str, release: bool = False) -> Report:
     _check_colors(data, brand_dir, report)
     _check_resources(data, brand_dir, report)
     _check_firebase_mock(data, brand_dir, report)
+    _check_no_upstream_branding(root, brand_dir, report)
     _check_release(data, report, release)
     return report
 

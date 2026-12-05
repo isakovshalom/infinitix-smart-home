@@ -12,6 +12,9 @@ internal const val BRAND_PLACEHOLDER_MARKER = "PLACEHOLDER"
 /** Brand id of a build that is not white-labelled (`-PwhiteLabelBrand=none`). */
 const val UPSTREAM_BRAND_ID = "none"
 
+/** `true` when this build carries a white-label brand, which replaces all upstream project branding. */
+val isWhiteLabelBuild: Boolean = BuildConfig.BRAND_ID != UPSTREAM_BRAND_ID
+
 /**
  * Read-only description of the white-label brand this app was built for.
  *

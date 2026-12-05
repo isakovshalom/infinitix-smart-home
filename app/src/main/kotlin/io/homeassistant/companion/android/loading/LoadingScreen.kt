@@ -53,6 +53,7 @@ import io.homeassistant.companion.android.common.compose.theme.HAThemeForPreview
 import io.homeassistant.companion.android.common.compose.theme.LocalHAColorScheme
 import io.homeassistant.companion.android.common.util.SdkVersion
 import io.homeassistant.companion.android.util.compose.HAPreviews
+import io.homeassistant.companion.android.whitelabel.isWhiteLabelBuild
 
 /**
  * Size of the launch screen icon so the logo matches the system splash screen:
@@ -149,8 +150,10 @@ fun LoadingScreen(modifier: Modifier = Modifier, showBrand: Boolean = false) {
             bottomPadding = brandBottomPadding,
         )
 
-        LoadingIcon(offset = if (showBrand) iconOffset(maxHeight, brandHeight) else 0.dp)
-        if (showBrand) {
+        // INFINITIX fork: white-label builds show only their own logo, without the upstream project branding.
+        val showProjectBrand = showBrand && !isWhiteLabelBuild
+        LoadingIcon(offset = if (showProjectBrand) iconOffset(maxHeight, brandHeight) else 0.dp)
+        if (showProjectBrand) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -237,6 +240,8 @@ private fun LoadingIcon(offset: Dp, modifier: Modifier = Modifier) {
             .graphicsLayer { translationY = -animatedOffset.value.toPx() }
             .drawWithContent {
                 drawContent()
+                // INFINITIX fork: the pulsing dots match the upstream logo only; a brand logo has its own shape.
+                if (isWhiteLabelBuild) return@drawWithContent
                 val scale = size.width / LOGO_VIEWPORT
                 LOGO_DOTS.forEachIndexed { index, dot ->
                     drawCircle(
