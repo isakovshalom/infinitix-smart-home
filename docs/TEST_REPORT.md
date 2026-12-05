@@ -24,6 +24,18 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.9.8 (2026-12-05) – floating "on now" window, system log, "Technician admin" label
+1. The ☰ entry that opened Home Assistant's admin is now called **"Technician admin"** (shown only after technician login; it still opens Home Assistant's /config).
+2. **"Now at home" card is tappable** and opens a floating window with only the devices that are on, each with its normal controls (toggle, brightness, A/C, covers ...),
+   grouped by room. Something switched off stays until the window is reopened (no jumping under the finger); something newly switched on appears at once. Esc / ✕ / tap outside closes.
+3. **System log** (card under "now at home", opens a floating window): the last 24 h of what happened at home, e.g. "Kitchen lights turned off · Kitchen", by day, with filters
+   (lights, A/C, security, media, shutters). It reads Home Assistant's own logbook through `logbook/get_events` (restricted to entities on the dashboard); INFINITIX stores nothing.
+   If the Logbook / recorder component is off, the window says so instead of showing an empty list.
+
+**Verified:** demo harness in Chromium (window opens from the card, 7 control cards, Esc closes also after a re-render, log shows 9 rows with day headers, filter works, no console errors);
+the `logbook/get_events` command name and parameters read from the installed Home Assistant 2026.11.1 source.
+**Not verified:** the log against a real Home Assistant recorder (the demo uses invented events, so the wording of real state changes, e.g. alarm states, is untested); controls inside the window on a real tablet.
+
 ## 0.9.7 (2026-12-05) – desktop layout, technician login, "now at home"
 1. **Desktop layout fixed.** The 0.9.6 rule that forced one grid size on every screen is gone. On desktop and wide tablets the home page is now two
    columns: a side column (now at home, quick scenarios, shortcuts, music) and the main column (rooms, favorites, scenes); on a phone it stays one

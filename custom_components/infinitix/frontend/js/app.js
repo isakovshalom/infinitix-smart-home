@@ -23,6 +23,7 @@ import { renderMyNotify, myNotifyAct } from "./mynotify.js";
 import { musicAct } from "./music.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
+import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
 import { renderCamerasPage, camerasAct, cameraField, resetCameras } from "./cameras.js";
@@ -61,7 +62,9 @@ export class InfinitixPanel extends HTMLElement {
     this._app.addEventListener("input", (e) => this._onInput(e));
     this._overlay.addEventListener("click", (e) => this._onOverlay(e));
     this.shadowRoot.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
+      if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); }
+      else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
+      else if ((e.key === "Enter" || e.key === " ") && e.target?.matches?.("[data-whatson]")) { e.preventDefault(); this._sheet = "on"; this.render(); }
       else if (e.key === "Escape" && this._modal) this.closeModal();
       else if (e.key === "Enter" && !e.shiftKey && e.target?.id === "sh-in") { e.preventDefault(); this._app.querySelector('[data-act="sh-add"]')?.click(); }
     });
@@ -83,12 +86,14 @@ export class InfinitixPanel extends HTMLElement {
     this._langAttrs(); // attributes must not be set in the constructor (custom element rules)
     this._onResize = () => { clearTimeout(this._rz); this._rz = setTimeout(() => { if (!this._loading && this._curMode && this._mode() !== this._curMode) this.render(); }, 150); };
     window.addEventListener("resize", this._onResize);
+    this._onDocKey = (e) => { if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); } }; // focus may have left the window after a re-render
+    document.addEventListener("keydown", this._onDocKey);
     this._clock = setInterval(() => this._tick(), 20000);
     this._camTimer = setInterval(() => this._refreshCameras(), 10000);
   }
   disconnectedCallback() {
     clearInterval(this._clock); clearInterval(this._camTimer);
-    window.removeEventListener("resize", this._onResize); clearTimeout(this._rz);
+    window.removeEventListener("resize", this._onResize); document.removeEventListener("keydown", this._onDocKey); clearTimeout(this._rz);
     try { this._unsubRegistry?.(); } catch { /* ignore */ }
     try { this._unsubShop?.(); } catch { /* ignore */ }
     this._unsubShop = null;
@@ -306,14 +311,14 @@ export class InfinitixPanel extends HTMLElement {
         <div class="rail-date" data-date>${esc(formatDate(now, this.lang))}${cfg.home.name ? ` · ${esc(cfg.home.name)}` : ""}</div>
         ${weatherHTML(this, cfg)}
         <nav class="rail-nav">${homeTab}${roomTabs}</nav><div class="rail-admin">${menu}</div></aside>
-        <main class="content layout-rail">${content}</main></div>${floating}${drawerHTML(this)}`;
+        <main class="content layout-rail">${content}</main></div>${floating}${drawerHTML(this)}${sheetHTML(this)}`;
     }
     if (phone) { // phone: slim top bar, navigation at the thumb at the bottom
       const bar = `<nav class="bottombar" aria-label="${esc(t("rooms"))}">${menu}${nav.replace('<nav class="nav"', '<div class="nav"').replace("</nav>", "</div>")}</nav>`;
-      return `${banner}<header class="topbar">${brand}</header><main class="content layout-${esc(layout)}">${content}</main>${bar}${drawerHTML(this)}`;
+      return `${banner}<header class="topbar">${brand}</header><main class="content layout-${esc(layout)}">${content}</main>${bar}${drawerHTML(this)}${sheetHTML(this)}`;
     }
     const top = hideNav ? "" : `<header class="topbar">${menu}${brand}${nav}${admin}</header>`;
-    return `${banner}${top}<main class="content layout-${esc(layout)}">${content}</main>${floating}${drawerHTML(this)}`;
+    return `${banner}${top}<main class="content layout-${esc(layout)}">${content}</main>${floating}${drawerHTML(this)}${sheetHTML(this)}`;
   }
 
   _stageHead(cfg) {
@@ -356,6 +361,7 @@ export class InfinitixPanel extends HTMLElement {
     }
     const mb = this._app.querySelector("ha-menu-button");
     if (mb) { mb.hass = this._hass; mb.narrow = this._narrow; }
+    fillSheet(this);
     this._postRender?.();
     this._postRender = null;
   }
@@ -377,6 +383,7 @@ export class InfinitixPanel extends HTMLElement {
       this._refreshCard(el, st);
     }
     refreshWhatsOn(this, this._viewCfg() || this._cfg);
+    if (this._sheet === "on" && onKey(this).split(",").some((e) => e && !(this._sheetKey || "").split(",").includes(e)) && !(active && this._app.querySelector(".sheet")?.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) && !this._drag) this.render();
     this._app.querySelectorAll("[data-room-temp]").forEach((n) => { n.textContent = roomTempText(this, this._viewCfg() || this._cfg, n.dataset.roomTemp); });
     const w = this._app.querySelector("[data-weather]");
     if (w) { const tpl = document.createElement("template"); tpl.innerHTML = weatherHTML(this, this._viewCfg() || this._cfg); if (tpl.content.firstElementChild) w.replaceWith(tpl.content.firstElementChild); }
@@ -413,8 +420,13 @@ export class InfinitixPanel extends HTMLElement {
     });
   }
 
+  _refreshSheet() {
+    if (this._sheet === "log") this.render();
+    else if (this._view.name === "home") { const n = this._app.querySelector("[data-lgcard] .muted"); if (n) n.textContent = lastEventText(this) || this.t("lg_sub"); }
+  }
   _tick() {
     const now = new Date();
+    if (this._sheet === "log" || this._view.name === "home") loadLog(this, true);
     const set = (sel, text) => { const n = this._app.querySelector(sel); if (n) n.textContent = text; };
     set("[data-clock]", formatClock(now, this._lang));
     const first = (this._hass?.user?.name || "").split(" ")[0];
@@ -452,6 +464,7 @@ export class InfinitixPanel extends HTMLElement {
   _dispatch(el) {
     const act = el.dataset.act;
     if (el.closest?.(".drawer") && act !== "dm-open") this._drawer = false; // choosing an entry closes the menu
+    if (act.startsWith("sx-")) return sheetAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);
     if (act === "wo-more") return whatsOnAct(this, act);
     if (act.startsWith("c-")) return camerasAct(this, act, el);

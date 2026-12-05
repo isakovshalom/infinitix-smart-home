@@ -107,6 +107,10 @@ function makeHass() {
       await delay(60);
       switch (msg.type) {
         case "infinitix/get_config": { const mgr = IS_ADMIN && (!TECH.has || TECH.unlocked); return { config: clone(stored), is_admin: mgr, tech: { admin: IS_ADMIN, has_password: TECH.has, unlocked: mgr }, options: {} }; }
+        case "logbook/get_events": { // demo only: invented history for the first few entities
+          const ids = (msg.entity_ids || []).slice(0, 9), now = Date.now() / 1000, sts = ["on", "off", "on", "off", "on", "off", "on", "off", "on"];
+          return ids.map((eid, i) => ({ when: now - (i + 1) * 1450 - (i > 6 ? 86400 : 0), entity_id: eid, state: eid.startsWith("lock.") ? "locked" : eid.startsWith("cover.") ? "open" : eid.startsWith("climate.") ? "cool" : eid.startsWith("media_player.") ? "playing" : sts[i] }));
+        }
         case "infinitix/technician/login": if (msg.password !== TECH.pw) throw techErr("wrong_password"); TECH.unlocked = true; return { unlocked: true };
         case "infinitix/technician/lock": TECH.unlocked = false; return {};
         case "infinitix/technician/set":

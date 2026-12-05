@@ -59,13 +59,14 @@ export function whatsOnHTML(app, cfg) {
   const total = list.reduce((n, r) => n + r.parts.reduce((m, p) => m + p.count, 0), 0);
   const open = app._woAll ? list : list.slice(0, MAX_ROOMS);
   const body = list.length
-    ? `<ul class="wo-list">${open.map(({ room, parts }) => `<li><button class="wo-room" data-act="open-room" data-room="${esc(room.id)}" aria-label="${esc(roomName(room, t))}">
+    ? `<ul class="wo-list">${open.map(({ room, parts }) => `<li><div class="wo-room">
         <span class="wo-name">${esc(roomName(room, t))}</span>
-        <span class="wo-chips">${parts.map((p) => `<span class="wo-chip wo-${p.kind}"><span aria-hidden="true">${ICON[p.kind]}</span>${esc(partText(t, p))}</span>`).join("")}</span></button></li>`).join("")}</ul>
+        <span class="wo-chips">${parts.map((p) => `<span class="wo-chip wo-${p.kind}"><span aria-hidden="true">${ICON[p.kind]}</span>${esc(partText(t, p))}</span>`).join("")}</span></div></li>`).join("")}</ul>
       ${list.length > MAX_ROOMS ? `<button class="linkbtn" data-act="wo-more">${esc(app._woAll ? t("wo_less") : t("wo_more", { n: list.length - MAX_ROOMS }))}</button>` : ""}`
     : `<p class="wo-calm"><span aria-hidden="true">✓</span> ${esc(t("wo_none"))}</p>`;
-  return `<section class="panel wo" data-whatson aria-label="${esc(t("wo_title"))}">
-    <div class="row spread"><h2 style="margin:0">${esc(t("wo_title"))}</h2>${total ? `<span class="badge">${esc(t("wo_count", { n: total }))}</span>` : ""}</div>${body}</section>`;
+  return `<section class="panel wo" data-whatson data-act="sx-on" role="button" tabindex="0" aria-label="${esc(t("wo_title"))}">
+    <div class="row spread"><h2 style="margin:0">${esc(t("wo_title"))}</h2>${total ? `<span class="badge">${esc(t("wo_count", { n: total }))}</span>` : ""}</div>${body}
+    ${total ? `<p class="muted small wo-hint">${esc(t("wo_tap"))}</p>` : ""}</section>`;
 }
 
 /** Live refresh from _onHass: swap the card when its content changed. */
