@@ -6,6 +6,7 @@ import "../infinitix-panel.js";
 const fx = await (await fetch(new URL("./fixture.json", import.meta.url))).json();
 const clone = (o) => JSON.parse(JSON.stringify(o));
 let states = clone(fx.states);
+states["todo.qnyvt_lshbt"] = { entity_id: "todo.qnyvt_lshbt", state: "0", attributes: { friendly_name: "קניות לשבת" } };
 const params = new URLSearchParams(location.search);
 let stored = {
   home: { name: "", language: "he", screen: "tablet" }, mode: "auto",
@@ -30,10 +31,15 @@ const people = {
   yossi: { user_id: "u-yossi", name: "יוסי כהן", phones: [{ service: "notify.mobile_app_iphone_yossi", name: "iPhone של יוסי" }], categories: { alarm: true, camera: false, smoke: true, leak: true, door: false, shopping: true } },
   noa: { user_id: "u-noa", name: "נועה כהן", phones: [], categories: { alarm: false, camera: false, smoke: false, leak: false, door: false, shopping: true } },
 };
-let todo = [
+let todo0 = [
   { uid: "1", summary: "חלב 3%", status: "needs_action" }, { uid: "2", summary: "לחם אחיד", status: "needs_action" },
   { uid: "3", summary: "עגבניות", status: "needs_action" }, { uid: "4", summary: "אורז", status: "completed" },
 ];
+const todos = { "todo.shopping_list": todo0, "todo.qnyvt_lshbt": [] };
+const tdo = (eid) => (todos[eid || "todo.shopping_list"] ||= []);
+let LISTS = { connected: ["todo.shopping_list", "todo.qnyvt_lshbt"], default: "todo.shopping_list", names: { "todo.shopping_list": "Shopping list", "todo.qnyvt_lshbt": "קניות לשבת" } };
+const listsView = () => ({ managed: true, lists: LISTS.connected.map((e) => ({ registry_id: "rid-" + e, entity_id: e, name: LISTS.names[e], available: true, resolved: true, moved: false })), default: "rid-" + LISTS.default, default_entity: LISTS.default, issue: null,
+  available: Object.keys(LISTS.names).map((e) => ({ entity_id: e, registry_id: "rid-" + e, name: LISTS.names[e], platform: "local_todo", connected: LISTS.connected.includes(e), available: true })) });
 let prices = {
   "חלב 3%": { name: "חלב 3%", price: 6.9, at: "2026-12-04T10:00:00Z", store: "שופרסל", history: [{ at: "2026-11-20T10:00:00Z", price: 6.5, store: "שופרסל" }, { at: "2026-12-04T10:00:00Z", price: 6.9, store: "שופרסל" }] },
   "עגבניות": { name: "עגבניות", price: 9.9, at: "2026-12-04T10:00:00Z", store: "שופרסל", history: [{ at: "2026-12-04T10:00:00Z", price: 9.9, store: "שופרסל" }] },
@@ -86,9 +92,9 @@ const SERVICES = {
     setState(eid, { state: "disarmed" });
   },
   async volume_set(d, eid) { setState(eid, { attributes: { volume_level: d.volume_level } }); },
-  async add_item(d) { for (const line of String(d.item).split("\n")) if (line.trim()) todo.push({ uid: String(Date.now() + Math.random()), summary: line.trim(), status: "needs_action" }); },
-  async remove_item(d) { const k = [].concat(d.item); todo = todo.filter((i) => !k.includes(i.uid) && !k.includes(i.summary)); },
-  async update_item(d) { const it = todo.find((i) => i.uid === d.item || i.summary === d.item); if (it && d.status) it.status = d.status; },
+  async add_item(d, eid) { const todo = tdo(eid); for (const line of String(d.item).split("\n")) if (line.trim()) todo.push({ uid: String(Date.now() + Math.random()), summary: line.trim(), status: "needs_action" }); },
+  async remove_item(d, eid) { const k = [].concat(d.item); todos[eid || "todo.shopping_list"] = tdo(eid).filter((i) => !k.includes(i.uid) && !k.includes(i.summary)); },
+  async update_item(d, eid) { const it = tdo(eid).find((i) => i.uid === d.item || i.summary === d.item); if (it && d.status) it.status = d.status; },
   async media_play_pause(d, eid) { setState(eid, { state: states[eid].state === "playing" ? "paused" : "playing" }); },
 };
 
@@ -97,9 +103,9 @@ function makeHass() {
     __demo: true, fetchWithAuth: async () => ({ ok: true, status: 200, json: async () => ({ media_content_id: "media-source://media_source/local/demo.jpg" }) }), states, language: "he", user: { name: "דנה כהן", is_admin: IS_ADMIN },
     config: { unit_system: { temperature: "°C" } }, themes: { darkMode: matchMedia("(prefers-color-scheme: dark)").matches },
     hassUrl: (p) => p,
-    async callService(domain, service, data) {
+    async callService(domain, service, data, target) {
       await delay(150);
-      const eid = data.entity_id;
+      const eid = data.entity_id || target?.entity_id;
       if (domain === "todo") { await SERVICES[service]?.(data, eid); return; }
       if (eid === "light.hallway_unavailable") throw new Error("Entity unavailable");
       const fn = SERVICES[service];
@@ -138,7 +144,13 @@ function makeHass() {
           if (!row.phones.length) throw Object.assign(new Error("no phone with the Home Assistant app is registered for this user"), { code: "no_phone" });
           return { results: Object.fromEntries(row.phones.map((p) => [p.service, "ok"])) };
         }
-        case "todo/item/list": return { items: clone(todo) };
+        case "todo/item/list": return { items: clone(tdo(msg.entity_id)) };
+        case "infinitix/lists/get": return listsView();
+        case "infinitix/lists/create": { const slug = "todo.new_" + Object.keys(LISTS.names).length; LISTS.names[slug] = msg.name; states[slug] = { entity_id: slug, state: "0", attributes: { friendly_name: msg.name } }; if (msg.connect) LISTS.connected.push(slug); return { ...listsView(), result: { entity_id: slug, registry_id: "rid-" + slug, name: msg.name } }; }
+        case "infinitix/lists/connect": if (!LISTS.connected.includes(msg.entity_id)) LISTS.connected.push(msg.entity_id); if (msg.make_default) LISTS.default = msg.entity_id; return listsView();
+        case "infinitix/lists/set_default": LISTS.default = msg.key.replace("rid-", ""); return listsView();
+        case "infinitix/lists/disconnect": LISTS.connected = LISTS.connected.filter((e) => "rid-" + e !== msg.key); if ("rid-" + LISTS.default === msg.key) LISTS.default = LISTS.connected[0]; return listsView();
+        case "infinitix/lists/rename": LISTS.names[msg.entity_id] = msg.name; if (states[msg.entity_id]) states[msg.entity_id].attributes.friendly_name = msg.name; return listsView();
         case "infinitix/purchases/list": return { purchases: clone(purchases) };
         case "infinitix/purchases/delete": purchases = purchases.filter((p) => p.id !== msg.purchase_id); return {};
         case "infinitix/prices/set_many": {

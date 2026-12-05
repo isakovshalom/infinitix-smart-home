@@ -23,6 +23,7 @@ import { renderMyNotify, myNotifyAct } from "./mynotify.js";
 import { musicAct } from "./music.js";
 import { smartAct, refreshShopWidget } from "./shopsmart.js";
 import { importAct } from "./shopimport.js";
+import { listsAct, loadLists, unwatch } from "./lists.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
@@ -89,6 +90,8 @@ export class InfinitixPanel extends HTMLElement {
     this._langAttrs(); // attributes must not be set in the constructor (custom element rules)
     this._onResize = () => { clearTimeout(this._rz); this._rz = setTimeout(() => { if (!this._loading && this._curMode && this._mode() !== this._curMode) this.render(); }, 150); };
     window.addEventListener("resize", this._onResize);
+    this._onVis = () => { if (!document.hidden && this._cfg && !this._loading) loadLists(this, true); }; // back from Home Assistant's own pages: refresh the lists
+    document.addEventListener("visibilitychange", this._onVis);
     this._onDocKey = (e) => { if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); } }; // focus may have left the window after a re-render
     document.addEventListener("keydown", this._onDocKey);
     this._clock = setInterval(() => this._tick(), 20000);
@@ -96,7 +99,7 @@ export class InfinitixPanel extends HTMLElement {
   }
   disconnectedCallback() {
     clearInterval(this._clock); clearInterval(this._camTimer);
-    window.removeEventListener("resize", this._onResize); document.removeEventListener("keydown", this._onDocKey); clearTimeout(this._rz);
+    window.removeEventListener("resize", this._onResize); document.removeEventListener("keydown", this._onDocKey); document.removeEventListener("visibilitychange", this._onVis); clearTimeout(this._rz);
     try { this._unsubRegistry?.(); } catch { /* ignore */ }
     try { this._unsubShop?.(); } catch { /* ignore */ }
     this._unsubShop = null;
@@ -187,6 +190,7 @@ export class InfinitixPanel extends HTMLElement {
       this._cfg = r.config; this._isAdmin = r.is_admin; this._options = r.options; this._tech = r.tech || { admin: r.is_admin, has_password: false, unlocked: r.is_admin };
       this.setLang(this._ownLang() || this._cfg.home.language);
       await this._loadInventory();
+      loadLists(this);
       this._loading = false;
       if (!this._cfg.wizard.completed && this._isAdmin) { startWizard(this); }
       else this.render();
@@ -387,6 +391,7 @@ export class InfinitixPanel extends HTMLElement {
     }
     refreshWhatsOn(this, this._viewCfg() || this._cfg);
     refreshShopWidget(this);
+    if (this._view.name !== "shopping") unwatch(this, "page");
     if (this._sheet === "on" && onKey(this).split(",").some((e) => e && !(this._sheetKey || "").split(",").includes(e)) && !(active && this._app.querySelector(".sheet")?.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) && !this._drag) this.render();
     this._app.querySelectorAll("[data-room-temp]").forEach((n) => { n.textContent = roomTempText(this, this._viewCfg() || this._cfg, n.dataset.roomTemp); });
     const w = this._app.querySelector("[data-weather]");
@@ -471,6 +476,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("sx-")) return sheetAct(this, act, el);
     if (act.startsWith("sm-")) return smartAct(this, act, el);
     if (act.startsWith("im-")) return importAct(this, act, el);
+    if (act.startsWith("ls-")) return listsAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);
     if (act === "wo-more") return whatsOnAct(this, act);
     if (act.startsWith("c-")) return camerasAct(this, act, el);

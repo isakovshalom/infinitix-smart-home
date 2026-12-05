@@ -4,12 +4,16 @@
 
 import { esc } from "./util.js";
 import { sectionOf, baseName, money } from "./shopping.js";
+import { connected, defaultEid, listIssue, nameOfList } from "./lists.js";
 import { UNITS, buildDictionary, parseShoppingText, summaryOf, unitLabel, validateProposed } from "./shoptext.js";
 
 const HIGH = 0.8, MEDIUM = 0.6;
 const UNIT_KEYS = Object.keys(UNITS);
 let seq = 0;
 const tid = () => `i${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+/** Destination of a new import: the default list (empty when it is missing, so the user must choose). */
+const initialTarget = (app) => (listIssue(app) ? "" : defaultEid(app) || app._shop?.eid || "");
 
 const S = (app) => (app._imp ||= { open: false, items: [], kind: null, image: null, meta: null, busy: false, error: null, listening: false, status: null, menu: false, text: "" });
 
@@ -25,7 +29,7 @@ function dictionary(app) {
 // ------------------------------------------------------------------ entry points
 export function startFromText(app, text, source) {
   const m = S(app), { items } = parseShoppingText(text, dictionary(app), { source });
-  Object.assign(m, { open: true, kind: source, image: null, meta: null, error: items.length ? null : app.t("im_nothing"), text, items: items.map(prepare) });
+  Object.assign(m, { open: true, kind: source, image: null, meta: null, error: items.length ? null : app.t("im_nothing"), text, items: items.map(prepare), target: initialTarget(app), report: null });
   app.render();
 }
 
@@ -60,7 +64,7 @@ async function loadStatus(app) {
 async function scanImage(app, file, hint) {
   const m = S(app), { t } = app;
   m.busy = true; m.error = null; m.menu = false; if (m.image?.url) URL.revokeObjectURL(m.image.url);
-  m.image = { url: URL.createObjectURL(file) }; m.open = true; m.items = []; m.kind = "image"; app.render();
+  m.image = { url: URL.createObjectURL(file) }; m.open = true; m.items = []; m.kind = "image"; m.target = initialTarget(app); m.report = null; app.render();
   let mediaId = null;
   try {
     const ext = ({ "image/png": "png", "image/webp": "webp", "image/heic": "heic" })[file.type] || "jpg";
@@ -102,7 +106,7 @@ const ICON = { high: "●●●", mid: "●●○", low: "●○○" };
 
 export function importMenuHTML(app) {
   const m = S(app), { t } = app;
-  if (!app._isAdmin) return "";
+  if (!app._isAdmin) return `<div class="panel im-menu"><button class="btn" disabled>📷 ${esc(t("im_scan"))}</button><p class="muted small">${esc(t("im_admin_only"))}</p></div>`;
   loadStatus(app);
   const ok = m.status?.ai_entities?.length;
   return `<div class="panel im-menu"><button class="btn primary" data-act="im-menu" aria-expanded="${m.menu}">📷 ${esc(t("im_scan"))}</button>
@@ -128,11 +132,26 @@ export function importReviewHTML(app) {
     ${m.busy ? `<p class="muted" role="status">${esc(t("rc_busy"))}</p>` : ""}${m.error ? `<p class="note" role="alert">${esc(m.error)}</p>` : ""}
     <div class="im-grid ${img ? "with-img" : ""}">${img}<div class="im-list">${rows}
       <button class="btn" data-act="im-addrow">+ ${esc(t("im_add_missing"))}</button></div></div>
+    ${targetHTML(app, m)}
+    ${m.report ? reportHTML(app, m.report) : ""}
     <p class="muted small">${esc(t("im_confirm_note"))}</p>
     <div class="row" style="flex-wrap:wrap;margin-block-start:10px">
       <button class="btn" data-act="im-all">${esc(t("im_select_all"))}</button><button class="btn" data-act="im-none">${esc(t("im_clear"))}</button>
-      <button class="btn primary" data-act="im-add" ${sel && !m.busy ? "" : "disabled"}>${esc(t("im_add_selected", { n: sel }))}</button>
+      <button class="btn primary" data-act="im-add" ${sel && !m.busy && m.target ? "" : "disabled"}>${esc(t("im_add_selected", { n: sel }))}</button>
       ${m.meta?.receipt ? `<button class="btn" data-act="im-history" ${m.items.some((i) => i.on && i.price > 0) && !m.busy ? "" : "disabled"}>${esc(t("im_save_history"))}</button>` : ""}</div></div>`;
+}
+
+function targetHTML(app, m) {
+  const { t } = app, lists = connected(app), issue = listIssue(app);
+  if (!lists.length) return `<p class="muted small">${esc(t("im_target"))}: <b>${esc(nameOfList(app, m.target))}</b></p>`;
+  return `<div class="field"><label class="label" for="im-target">${esc(t("im_target"))}</label>
+    ${issue ? `<p class="note" role="alert">⚠ ${esc(t("im_target_issue"))}</p>` : ""}
+    <select id="im-target" data-act="im-target">${m.target ? "" : `<option value="" selected>${esc(t("im_pick_list"))}</option>`}${lists.map((l) => `<option value="${esc(l.entity_id)}" ${l.entity_id === m.target ? "selected" : ""} ${l.available ? "" : "disabled"}>${esc(l.name)}${l.available ? "" : " ⚠"}</option>`).join("")}</select></div>`;
+}
+function reportHTML(app, r) {
+  const { t } = app;
+  return `<div class="note" role="status"><b>${esc(t("im_report", { n: r.ok.length, k: r.failed.length }))}</b>
+    ${r.ok.length ? `<div>✓ ${esc(r.ok.join(", "))}</div>` : ""}${r.failed.length ? `<div>✗ ${esc(r.failed.map((f) => f.name).join(", "))} — ${esc(t("im_retry_hint"))}</div>` : ""}</div>`;
 }
 
 function rowHTML(app, it, i) {
@@ -141,11 +160,12 @@ function rowHTML(app, it, i) {
   const q = it.question ? `<div class="im-q" role="group" aria-label="${esc(t("im_question"))}"><p>${esc(t("im_q_compound", { w: it.question.text }))}</p>
       ${it.question.options.map((o, k) => `<button class="btn" data-act="im-answer" data-k="${k}">${esc(o.label)}</button>`).join("")}</div>` : "";
   return `<div class="im-row im-${lv} ${it.on ? "sel" : ""}" data-i="${i}">
-    <input type="checkbox" class="chk" data-act="im-sel" ${it.on ? "checked" : ""} aria-label="${esc(it.name || t("im_new_item"))}">
+    <input type="checkbox" class="chk" data-act="im-sel" ${it.on ? "checked" : ""} ${it._added ? "disabled" : ""} aria-label="${esc(it.name || t("im_new_item"))}">
     <input class="input im-n" type="text" maxlength="100" value="${esc(it.name)}" aria-label="${esc(t("rc_name"))}">
     <input class="input im-q-in" type="number" min="0.25" max="1000" step="any" inputmode="decimal" dir="ltr" value="${it.quantity}" aria-label="${esc(t("im_qty"))}">
     <select class="im-u" aria-label="${esc(t("im_unit"))}">${unitSel}</select>
     ${it.price ? `<span class="muted small" dir="ltr">${esc(money(app, it.price))}</span>` : ""}
+    ${it._added ? `<span class="badge ok">✓ ${esc(t("im_added_tag"))}</span>` : it._err ? `<span class="badge warn" title="${esc(it._err)}">✗ ${esc(t("im_failed_tag"))}</span>` : ""}
     <span class="im-conf ${lv}" title="${esc(t("im_conf_hint"))}">${ICON[lv]} ${esc(t(`im_conf_${lv}`))}</span>
     <span class="im-acts"><button class="iconbtn" data-act="im-split" title="${esc(t("im_split"))}" aria-label="${esc(t("im_split"))}">⑂</button>
       ${i < app._imp.items.length - 1 ? `<button class="iconbtn" data-act="im-merge" title="${esc(t("im_merge"))}" aria-label="${esc(t("im_merge"))}">⊕</button>` : ""}
@@ -169,6 +189,7 @@ export async function importAct(app, act, el) {
   if (act === "im-mic") return listen(app);
   if (act === "im-text") { const v = app._app.querySelector("#sh-in")?.value || ""; if (!v.trim()) return app.toast(t("im_empty_text"), true); app._app.querySelector("#sh-in").value = ""; return startFromText(app, v, "manual"); }
   if (act === "im-file") { const f = el.files?.[0]; return f ? scanImage(app, f, el.dataset.hint) : undefined; }
+  if (act === "im-target") { readDom(app); m.target = el.value; return app.render(); }
   if (act === "im-cancel") { if (m.image?.url) URL.revokeObjectURL(m.image.url); Object.assign(m, { open: false, items: [], image: null, meta: null, error: null }); return app.render(); }
   readDom(app);
   const idx = Number(el.closest?.(".im-row")?.dataset.i);
@@ -217,14 +238,21 @@ async function commit(app, historyOnly) {
       const r = await app.callWS({ type: "infinitix/prices/set_many", items: lines, store: m.meta?.store || "" });
       s.prices = r.prices; app._pr = null; app.toast(t("rc_saved", { n: lines.length }));
     } else {
-      const have = new Set((s.items || []).filter((x) => x.status === "needs_action").map((x) => baseName(x.summary).toLowerCase()));
-      let added = 0, skipped = 0;
-      for (const { v } of picked) {
-        if (have.has(v.name.toLowerCase())) { skipped++; continue; }
-        await app._hass.callService("todo", "add_item", { item: summaryOf(v) }, { entity_id: s.eid });
-        have.add(v.name.toLowerCase()); added++;
+      const eid = m.target;
+      if (!eid) { m.busy = false; return app.toast(t("im_pick_list"), true); }
+      // what is already open in THE TARGET list (not necessarily the page's list)
+      const cur = (await app.callWS({ type: "todo/item/list", entity_id: eid })).items || [];
+      const have = new Set(cur.filter((x) => x.status === "needs_action").map((x) => baseName(x.summary).toLowerCase()));
+      const ok = [], failed = []; let skipped = 0;
+      for (const p of picked) {
+        const { i, v } = p;
+        if (i._added) continue;                                    // confirmed earlier: never added twice on retry
+        if (have.has(v.name.toLowerCase())) { skipped++; i._added = true; i.on = false; continue; }
+        try { await app._hass.callService("todo", "add_item", { item: summaryOf(v) }, { entity_id: eid }); i._added = true; i.on = false; i._err = null; have.add(v.name.toLowerCase()); ok.push(v.name); }
+        catch (e) { i._err = e?.message || String(e); failed.push({ name: v.name, error: i._err }); }
       }
-      app.toast(skipped ? t("im_added_skip", { n: added, k: skipped }) : t("im_added", { n: added }));
+      m.report = { ok: [...(m.report?.ok || []), ...ok], failed, skipped };
+      app.toast(failed.length ? t("im_partial", { n: ok.length, k: failed.length }) : skipped ? t("im_added_skip", { n: ok.length, k: skipped }) : t("im_added", { n: ok.length }));
     }
     // learn what the user corrected, so the next dictation / photo is parsed better
     const aliases = picked.flatMap(({ i, v }) => {
@@ -234,7 +262,7 @@ async function commit(app, historyOnly) {
       return out;
     });
     if (aliases.length) { try { const r = await app.callWS({ type: "infinitix/shopping/learn", aliases }); app._cfg.shopping_aliases = r.aliases; } catch { /* learning is optional */ } }
-    if (!historyOnly) { if (m.image?.url) URL.revokeObjectURL(m.image.url); Object.assign(m, { open: false, items: [], image: null, meta: null, error: null }); const { reloadShopping } = await import("./shopping.js"); m.busy = false; return reloadShopping(app); }
+    if (!historyOnly && !m.report.failed.length) { if (m.image?.url) URL.revokeObjectURL(m.image.url); Object.assign(m, { open: false, items: [], image: null, meta: null, error: null, report: null }); m.busy = false; const { reloadShopping } = await import("./shopping.js"); return app._shop?.eid === m.target ? reloadShopping(app) : app.render(); }
   } catch (err) { m.error = err?.message || String(err); }
   m.busy = false; app.render();
 }

@@ -6,6 +6,7 @@
 // Purchase-history suggestions are NOT implemented.
 
 import { esc, locale } from "./util.js";
+import { connected, watchList, listIssue, defaultEid } from "./lists.js";
 import { smartPanelsHTML, shoppingModeHTML } from "./shopsmart.js";
 import { importMenuHTML, importReviewHTML, micButton, smartTextButton } from "./shopimport.js";
 
@@ -20,6 +21,7 @@ export const baseName = (s) => String(s).replace(/\s*\([^)]*\)\s*$/, "").trim();
 const keyOf = (name) => baseName(name).toLowerCase().replace(/\s+/g, " ").slice(0, 100);
 const state = (app) => app._shop;
 export const openShopping = (app, eid) => { app._shop = fresh(eid); app._go({ name: "shopping" }); };
+export { defaultEid };
 
 export const reloadShopping = (app) => load(app);
 
@@ -48,10 +50,23 @@ function priceCell(app, s, i) {
   return `<button class="shop-price ${p ? "" : "none"}" data-act="sh-price" aria-label="${esc(t("sh_price_set"))}">${p ? `${esc(money(app, p.price))}<span class="muted small"> ${esc(when)}${p.store ? ` · ${esc(p.store)}` : ""}</span>` : `+ ${esc(t("sh_price_ph"))}`}</button>`;
 }
 
+/** Items pushed by Home Assistant (any change, also edits that keep the number of items). */
+function onItems(app, items) {
+  const s = state(app);
+  if (!s) return;
+  s.items = items; s.loaded = true;
+  if (app._view.name !== "shopping") return;
+  const input = app._app.querySelector("#sh-in"), keep = input?.value, focus = app.shadowRoot.activeElement === input;
+  if (s.priceEdit || app.shadowRoot.activeElement?.closest?.(".im-review")) return; // do not disturb typing
+  app.render();
+  const n = app._app.querySelector("#sh-in"); if (n && keep) { n.value = keep; if (focus) n.focus(); }
+}
+
 export function renderShoppingPage(app) {
   const s = state(app), { t } = app;
   if (!s) return "";
   if (!s.loaded) load(app);
+  watchList(app, "page", s.eid, (items) => onItems(app, items));
   const open = s.items.filter((i) => i.status === "needs_action"), done = s.items.filter((i) => i.status === "completed");
   const name = app._hass.states[s.eid]?.attributes?.friendly_name || s.eid;
   const row = (i) => `<div class="shop-item ${i.status === "completed" ? "done" : ""}" data-uid="${esc(i.uid)}">
@@ -63,11 +78,15 @@ export function renderShoppingPage(app) {
     for (const i of open) (by[sectionOf(baseName(i.summary))] ||= []).push(i);
     groups = ORDER.filter((k) => by[k]).map((k) => `<h3 class="shop-sec">${esc(t(`shop_sec_${k}`))}</h3>${by[k].map(row).join("")}`).join("");
   } else groups = open.map(row).join("");
+  const lists = connected(app), issue = listIssue(app);
+  const switcher = lists.length > 1 ? `<div class="field"><label class="label" for="sh-list">${esc(t("ls_current"))}</label><select id="sh-list" data-act="sh-list">${lists.map((l) => `<option value="${esc(l.entity_id)}" ${l.entity_id === s.eid ? "selected" : ""}>${esc(l.name)}${l.available ? "" : " ⚠"}</option>`).join("")}</select></div>` : "";
+  const issueNote = issue ? `<p class="note" role="alert">⚠ ${esc(t(issue === "missing" ? "ls_issue_missing" : "ls_issue_unavail"))}${app._isAdmin ? ` <button class="btn" data-act="s-lists">${esc(t("ls_fix"))}</button>` : ""}</p>` : "";
   return `<div class="page"><div class="row spread"><h1>${esc(name)}</h1><span class="row"><button class="btn" data-act="ph-open">${esc(t("ph_title"))}</button><button class="btn" data-act="sh-back">${esc(t("back"))}</button></span></div>
     ${smartPanelsHTML(app, s)}
     <div class="panel"><div class="row"><textarea id="sh-in" class="input" rows="2" style="flex:1 1 220px;padding-block:8px" placeholder="${esc(t("shop_add_ph"))}" aria-label="${esc(t("shop_add_ph"))}" maxlength="500"></textarea>
       ${micButton(app)}${smartTextButton(app)}<button class="btn primary" data-act="sh-add">${esc(t("add"))}</button></div><p class="muted small">${esc(t("shop_add_hint"))}</p>
       <label class="row"><input type="checkbox" class="chk" data-act="sh-group" ${s.group ? "checked" : ""}> ${esc(t("shop_group"))}</label></div>
+    ${switcher}${issueNote}
     ${s.error ? `<p class="note" role="alert">${esc(s.error)}</p>` : ""}
     ${importMenuHTML(app)}${importReviewHTML(app)}
     <div class="panel">${open.length ? groups : `<p class="muted">${esc(t(s.loaded ? "shop_empty" : "busy"))}</p>`}</div>
@@ -197,6 +216,7 @@ export async function shoppingAct(app, act, el) {
     } catch (err) { app.toast(`${t("failed")}: ${err?.message || err}`, true); }
     return app.render();
   }
+  if (act === "sh-list") { app._shop = fresh(el.value); app._pr = null; return load(app); }
   if (act === "sh-back") return app._go({ name: "home" });
   if (act === "sh-group") { s.group = el.checked; return app.render(); }
   const uid = el.closest("[data-uid]")?.dataset.uid;

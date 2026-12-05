@@ -3,6 +3,7 @@
 // An administrator also sees everyone else and can set their choices (e.g. a child's phone).
 // Also the shortcut to the shopping list, which no longer depends on a dashboard card.
 
+import { L, defaultEid } from "./lists.js";
 import { esc } from "./util.js";
 
 const CATS = ["alarm", "camera", "smoke", "leak", "door", "shopping"];
@@ -11,6 +12,8 @@ const st = (app) => (app._mn ||= fresh());
 
 /** The shopping list: a todo entity chosen as "shopping" card, else todo.shopping_list. */
 export function shoppingEid(app) {
+  const managed = L(app).data?.managed;
+  if (managed) return defaultEid(app) && app._hass.states[defaultEid(app)] ? defaultEid(app) : null; // chosen in Settings → Shopping lists
   const ents = app._cfg?.entities || {};
   for (const [eid, p] of Object.entries(ents)) if (eid.startsWith("todo.") && p.card === "shopping" && !p.hidden && app._hass.states[eid]) return eid;
   return app._hass.states["todo.shopping_list"] ? "todo.shopping_list" : null;

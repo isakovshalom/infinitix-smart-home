@@ -24,6 +24,7 @@ from typing import Any
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
+from . import lists
 from .user_notify import async_send, recipients
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,6 +89,8 @@ class ShoppingWatcher:
     def is_shopping(self, entity_id: str) -> bool:
         if not entity_id.startswith("todo."):
             return False
+        if lists.overview(self.hass, self._manager.data)["managed"]:  # the administrator chose the lists in Settings
+            return entity_id in lists.connected_entity_ids(self.hass, self._manager.data)
         pref = self._manager.data.get("entities", {}).get(entity_id)
         if pref is not None:
             return pref.get("card") == "shopping" and not pref.get("hidden")

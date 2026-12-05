@@ -288,6 +288,21 @@ def validate_aliases(raw: Any) -> list[dict[str, str]]:
     return list(out.values())
 
 
+def validate_shopping_lists(raw: Any) -> dict[str, Any]:
+    """Which to-do lists INFINITIX shows (references by registry id + entity id) and the default one."""
+    from .lists import MAX_LISTS, valid_ref
+
+    if raw is None:
+        return {"connected": [], "default": None}
+    conn = raw.get("connected", []) if isinstance(raw, dict) else None
+    if not isinstance(conn, list) or len(conn) > MAX_LISTS or not all(valid_ref(r) for r in conn):
+        raise ConfigError("shopping_lists.connected must be a list of {id, entity_id}")
+    default = raw.get("default")
+    if default is not None and not (isinstance(default, str) and 0 < len(default) <= 80):
+        raise ConfigError("shopping_lists.default must be a string or empty")
+    return {"connected": [{"id": r.get("id"), "entity_id": r["entity_id"]} for r in conn], "default": default}
+
+
 _NOTIFY_RE = re.compile(r"^notify\.[a-z0-9_]{1,80}$")
 
 
@@ -450,6 +465,7 @@ def validate_config(raw: Any) -> dict[str, Any]:
     out["scenarios"] = validate_scenarios(raw.get("scenarios"))
     out["shopping"] = validate_shopping(raw.get("shopping"))
     out["shopping_aliases"] = validate_aliases(raw.get("shopping_aliases"))
+    out["shopping_lists"] = validate_shopping_lists(raw.get("shopping_lists"))
     tech = raw.get("technician") or {}
     if tech and not (isinstance(tech, dict) and re.fullmatch(r"[0-9a-f]{32}", str(tech.get("salt", ""))) and re.fullmatch(r"[0-9a-f]{64}", str(tech.get("hash", "")))):
         raise ConfigError("invalid technician record")

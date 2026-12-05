@@ -275,6 +275,8 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .im-row.im-low { border-inline-start-color: var(--ix-danger); background: color-mix(in srgb, var(--ix-danger) 8%, transparent); }
 .im-conf { font-size: var(--ix-fs-sm); white-space: nowrap; } .im-acts { display: flex; gap: 2px; margin-inline-start: auto; }
 .im-q { flex: 1 1 100%; padding: 8px; border-radius: var(--ix-radius-sm); background: var(--ix-on); } .im-q p { margin: 0 0 8px; } .im-q .btn { margin-inline-end: 8px; }
+.ls-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-block-end: 1px solid var(--ix-border); }
+.ls-name { min-width: 0; flex: 1 1 200px; }
 .wo { padding: var(--ix-sp-4); cursor: pointer; }
 .wo:hover, .wo:focus-visible { border-color: var(--ix-accent); }
 .wo-hint { margin: var(--ix-sp-2) 0 0; }

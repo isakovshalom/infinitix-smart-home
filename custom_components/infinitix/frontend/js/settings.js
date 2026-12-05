@@ -7,12 +7,13 @@ import { LANGUAGES } from "./i18n.js";
 import { resetCameras } from "./cameras.js";
 import { downloadHandover } from "./handover.js";
 import { renderShopNotify } from "./shopping.js";
+import { renderListsPanel } from "./lists.js";
 import { renderPush } from "./push.js";
 import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from "./picker.js";
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.10.0";
+const FRONTEND_VERSION = "0.10.1";
 
 export async function openSettings(app) {
   app._view = { name: "settings" };
@@ -55,6 +56,7 @@ export function renderSettings(app) {
     ${techPasswordPanel(app)}
 
     ${renderPush(app)}
+    ${renderListsPanel(app)}
     ${renderShopNotify(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("manage_entities"))}</h2>
       <div class="row"><button class="btn primary" data-act="s-manage">${esc(t("manage_entities"))}</button>
@@ -164,6 +166,7 @@ export async function settingsAct(app, act, el) {
     case "s-pairing": return app._go({ name: "pairing" });
     case "s-media": return app._go({ name: "media" });
     case "s-mynotify": return app._go({ name: "mynotify" });
+    case "s-lists": return app._go({ name: "settings" });
     case "s-alarm": return app._go({ name: "alarm" });
     case "s-scenarios": resetScenarios(app); return app._go({ name: "scenarios" });
     case "s-handover": return downloadHandover(app);

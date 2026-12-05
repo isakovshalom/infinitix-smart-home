@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import asyncio
+
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
@@ -40,7 +42,7 @@ from .discovery import (
     propose_config,
 )
 from .portability import apply_import, export_config, plan_import, validate_export
-from . import alarms, media, music, pairing, technician, user_notify
+from . import alarms, lists, media, music, pairing, technician, user_notify
 from .validation import MAX_ALIASES, ConfigError, validate_aliases, validate_config, validate_scenarios, validate_user_notify
 
 
@@ -97,6 +99,13 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_music_my_player,
         ws_push_log,
         ws_user_notify_get,
+        ws_lists_get,
+        ws_lists_connect,
+        ws_lists_disconnect,
+        ws_lists_set_default,
+        ws_lists_create,
+        ws_lists_rename,
+        ws_lists_reconnect,
         ws_shopping_learn,
         ws_shopping_forget,
         ws_tech_status,
@@ -194,6 +203,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["scenarios"] = _manager(hass).data.get("scenarios", [])
     clean["music_accounts"] = _manager(hass).data.get("music_accounts", {})  # each user sets theirs via infinitix/music/my_player
     clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
+    clean["shopping_lists"] = _manager(hass).data.get("shopping_lists", {"connected": [], "default": None})  # edited only via infinitix/lists/*
     clean["shopping_aliases"] = _manager(hass).data.get("shopping_aliases", [])  # edited only via infinitix/shopping/learn|forget
     clean["technician"] = _manager(hass).data.get("technician", {})  # edited only via infinitix/technician/*
     clean["purchases"] = _manager(hass).data.get("purchases", [])  # appended by infinitix/prices/set_many
@@ -1099,3 +1109,84 @@ async def ws_shopping_forget(hass, connection, msg) -> None:
     manager.data["shopping_aliases"] = keep
     await manager.async_save()
     connection.send_result(msg["id"], {"aliases": keep})
+
+
+# ---- shopping lists (Home Assistant to-do lists) ---------------------------------------------------------------
+def _list_error(connection, msg, err: lists.ListError) -> None:
+    connection.send_error(msg["id"], err.code, err.detail)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/lists/get"})
+@callback
+def ws_lists_get(hass, connection, msg) -> None:
+    """Connected lists + default (any signed-in user); the administrator also gets every list HA offers."""
+    data = _manager(hass).data
+    out = lists.overview(hass, data)
+    if _is_manager(hass, connection):
+        out["available"] = lists.discover(hass, data)
+    connection.send_result(msg["id"], out)
+
+
+async def _lists_change(hass, connection, msg, action) -> None:
+    manager = _manager(hass)
+    try:
+        extra = action(manager.data)
+        if asyncio.iscoroutine(extra):
+            extra = await extra
+    except lists.ListError as err:
+        _list_error(connection, msg, err)
+        return
+    await manager.async_save()
+    out = lists.overview(hass, manager.data)
+    out["available"] = lists.discover(hass, manager.data)
+    out["result"] = extra if isinstance(extra, dict) else None
+    connection.send_result(msg["id"], out)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/lists/connect", vol.Required("entity_id"): str, vol.Optional("make_default", default=False): bool})
+@_require_tech
+@websocket_api.async_response
+async def ws_lists_connect(hass, connection, msg) -> None:
+    await _lists_change(hass, connection, msg, lambda d: lists.connect(hass, d, msg["entity_id"], msg["make_default"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/lists/disconnect", vol.Required("key"): str})
+@_require_tech
+@websocket_api.async_response
+async def ws_lists_disconnect(hass, connection, msg) -> None:
+    """Remove from INFINITIX only; the list and its items stay in Home Assistant."""
+    await _lists_change(hass, connection, msg, lambda d: lists.disconnect(hass, d, msg["key"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/lists/set_default", vol.Required("key"): str})
+@_require_tech
+@websocket_api.async_response
+async def ws_lists_set_default(hass, connection, msg) -> None:
+    await _lists_change(hass, connection, msg, lambda d: lists.set_default(hass, d, msg["key"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/lists/reconnect", vol.Required("key"): str, vol.Required("entity_id"): str})
+@_require_tech
+@websocket_api.async_response
+async def ws_lists_reconnect(hass, connection, msg) -> None:
+    await _lists_change(hass, connection, msg, lambda d: lists.reconnect(hass, d, msg["key"], msg["entity_id"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/lists/create", vol.Required("name"): str, vol.Optional("connect", default=True): bool, vol.Optional("make_default", default=False): bool})
+@_require_tech
+@websocket_api.async_response
+async def ws_lists_create(hass, connection, msg) -> None:
+    """Create a real Local To-do list through Home Assistant's own flow; connect it when asked."""
+    async def action(data):
+        made = await lists.async_create(hass, msg["name"])
+        if msg["connect"]:
+            lists.connect(hass, data, made["entity_id"], msg["make_default"])
+        return made
+    await _lists_change(hass, connection, msg, action)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/lists/rename", vol.Required("entity_id"): str, vol.Required("name"): str})
+@_require_tech
+@websocket_api.async_response
+async def ws_lists_rename(hass, connection, msg) -> None:
+    await _lists_change(hass, connection, msg, lambda d: lists.rename(hass, msg["entity_id"], msg["name"]))

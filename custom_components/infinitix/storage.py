@@ -56,6 +56,7 @@ def default_config() -> dict[str, Any]:
         "scenarios": [],
         "shopping": {"push_services": []},
         "shopping_aliases": [],
+        "shopping_lists": {"connected": [], "default": None},
         "prices": {},
         "purchases": [],
         "technician": {},

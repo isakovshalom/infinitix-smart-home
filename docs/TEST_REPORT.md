@@ -24,6 +24,27 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.10.1 (2026-12-05) – Shopping Lists settings (Home Assistant `todo.*` as the source of truth)
+Settings → System Settings → Shopping Lists (admin + technician unlock). Backend `lists.py`, websocket `infinitix/lists/*`, frontend `lists.js`.
+- Discover existing `todo.*` lists, connect/disconnect (app-only: the HA list and its items are never touched), default list, create a real **Local To-do** list through HA's own `local_todo` config flow, rename, reconnect when an entity cannot be resolved. References are stored by **entity-registry id** (plus the last entity id) so renames/entity-id changes survive.
+- Entry flows (manual, Hebrew voice/text, photo/gallery/receipt) write to the selected list; the review screen has a target-list selector preselected to the default; partial batch failure reports added vs failed and retries only the failed items; items are refreshed from HA via `todo/item/subscribe` (also same-count edits).
+- Not changed: the Hebrew parser, receipt history, voice/AI-Task setup. Members can read the list overview but every mutation is admin + technician only.
+
+**Verified on a REAL Home Assistant 2026.11.1 instance** (live, through the real INFINITIX panel in Chromium, plus websocket calls):
+1. Created "קניות לשבת" in the UI -> HA created `todo.qnyvt_lshbt`; friendly name in HA = "קניות לשבת"; it appears in INFINITIX and in HA's own to-do entities.
+2. Made it the default; dictated text "עגבניות מלפפונים" through smart text -> **exactly two items** (עגבניות, מלפפונים) in HA (`todo.get_items`) and in the INFINITIX list.
+3. Created a second list, chose it in the review target selector, added items -> they landed only in that list; the default list was untouched.
+4. Renamed that list from settings -> HA friendly name changed, items identical in both interfaces; INFINITIX switcher/title show the new name.
+5. Edit made outside the app (HA `todo.update_item` rename, same item count) -> INFINITIX updated within ~2.5 s.
+6. Non-admin HA user `dana`: `lists/get` works; create / set_default / rename / disconnect -> `unauthorized`.
+7. Deleting the default list's config entry -> overview reports `unavailable`; reconnect to another list works. This found a bug (reconnecting onto an already connected list produced a duplicate); fixed and re-verified live.
+8. pytest: **109 passed** (+9 in `tests/test_shopping_lists.py`, +19 node parser tests inside pytest). Unit tests ran on the installed test HA version only.
+
+**NOT verified (needs testing on your system)**
+- Importing from a photo with a real AI model: the test instance has no AI Task entity, so the *photo recognition* itself was not run; the shared review/target-list/partial-failure code path was exercised with typed text and with the demo harness (mocked AI) only. Receipt/camera scanning shows only to admins and only when HA has an `ai_task` entity (HA 2025.8+); otherwise the button explains why.
+- Real phone camera/microphone, other HA versions, HA instances where `local_todo` is not installed (the app then reports the flow error; the native-flow fallback is untested), multi-user simultaneous editing.
+- Browser console on the live HA shows two errors from HA's own bundle (`frontend_latest/app.*.js`), not from INFINITIX.
+
 ## 0.10.0 (2026-12-05) – smart Hebrew entry (voice / text) and image import for the shopping list
 Built on the existing to-do list. All recognised input (voice, "smart parse" of typed text, photos) becomes a list of *proposed items* (name, quantity, unit, category, source,
 confidence, original text, requires-review) that is validated and shown in one review screen; **nothing is saved before the user confirms**. Uncertain items start unselected.

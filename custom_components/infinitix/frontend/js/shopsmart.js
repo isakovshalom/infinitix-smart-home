@@ -10,6 +10,7 @@
 import { esc, locale } from "./util.js";
 import { ORDER, sectionOf, baseName, money, splitItems } from "./shopping.js";
 import { shoppingEid } from "./mynotify.js";
+import { watchList, listIssue } from "./lists.js";
 
 const keyOf = (n) => baseName(n).toLowerCase().replace(/\s+/g, " ").slice(0, 100);
 const DAY = 864e5;
@@ -131,15 +132,18 @@ async function loadW(app) {
     w.items = (await app.callWS({ type: "todo/item/list", entity_id: eid })).items || [];
     w.prices = (await app.callWS({ type: "infinitix/prices/list" })).prices || {};
     w.key = app._hass.states[eid]?.state;
+    watchList(app, "widget", eid, (items) => { w.items = items; refreshShopWidget(app, true); }); // also edits that keep the same count
   } catch { w.items ||= []; }
   w.busy = false;
   refreshShopWidget(app, true);
 }
 
 export function shopWidgetHTML(app) {
-  const eid = shoppingEid(app);
+  const eid = shoppingEid(app), issue = listIssue(app);
+  if (issue && !app._wiz) return `<section class="panel sm-w" data-shopw><h2 style="margin:0">🛒 ${esc(app.t("mn_shop"))}</h2><p class="note" role="alert">⚠ ${esc(app.t(issue === "missing" ? "ls_issue_missing" : "ls_issue_unavail"))}</p>${app._isAdmin ? `<button class="btn" data-act="open-settings">${esc(app.t("ls_fix"))}</button>` : ""}</section>`;
   if (!eid || app._wiz) return "";
   const w = W(app), { t } = app;
+  if (w.eid !== eid) { w.eid = eid; w.items = null; }
   if (w.items === null) { loadW(app); return `<section class="panel sm-w" data-shopw><h2 style="margin:0">🛒 ${esc(t("mn_shop"))}</h2><p class="muted">…</p></section>`; }
   const open = openItems(w.items), pr = progress(w.items), est = estimate(w.items, w.prices);
   const latest = open.slice(-3).reverse();
