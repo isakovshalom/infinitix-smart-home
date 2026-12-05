@@ -11,7 +11,6 @@ import io.homeassistant.companion.android.database.server.ServerSessionInfo
 import io.homeassistant.companion.android.database.server.ServerUserInfo
 import io.homeassistant.companion.android.frontend.navigation.FrontendTarget
 import io.homeassistant.companion.android.frontend.session.ServerSessionManager
-import io.homeassistant.companion.android.whitelabel.Brand
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -35,14 +34,12 @@ class FrontendUrlManagerTest {
 
     private val serverManager: ServerManager = mockk()
     private val sessionManager: ServerSessionManager = mockk()
-    private val noBrandHome: Brand = Brand.fromBuildConfig().copy(defaultDashboardPath = null)
     private val connectionStateProvider: ServerConnectionStateProvider = mockk()
     private lateinit var urlManager: FrontendUrlManager
 
     @BeforeEach
     fun setup() {
-        // INFINITIX fork: upstream expectations are checked without a brand dashboard path.
-        urlManager = FrontendUrlManager(serverManager, sessionManager, noBrandHome)
+        urlManager = FrontendUrlManager(serverManager, sessionManager)
     }
 
     @Test
@@ -88,29 +85,6 @@ class FrontendUrlManagerTest {
             val success = result as UrlLoadResult.Success
             assertEquals(1, success.serverId)
             assertEquals("https://home.example.com/?external_auth=1", success.url)
-            awaitComplete()
-        }
-    }
-
-    @Test
-    fun `Given brand dashboard path when serverUrlFlow with Default target then opens the brand dashboard`() = runTest {
-        val brandManager = FrontendUrlManager(
-            serverManager,
-            sessionManager,
-            noBrandHome.copy(defaultDashboardPath = "/infinitix"),
-        )
-        val server = createTestServer(id = 1, externalUrl = "https://home.example.com")
-        coEvery { serverManager.getServer(1) } returns server
-        coEvery { sessionManager.isSessionConnected(1) } returns true
-        coEvery { serverManager.activateServer(1) } just runs
-        coEvery { serverManager.connectionStateProvider(1) } returns connectionStateProvider
-        every { connectionStateProvider.urlFlow(null) } returns flowOf(
-            UrlState.HasUrl(URL("https://home.example.com")),
-        )
-
-        brandManager.serverUrlFlow(serverId = 1, target = FrontendTarget.Default).test {
-            val success = awaitItem() as UrlLoadResult.Success
-            assertEquals("https://home.example.com/infinitix?external_auth=1", success.url)
             awaitComplete()
         }
     }

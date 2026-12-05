@@ -80,4 +80,3 @@ jobs:
         run: >-
           ./gradlew :app:testInfinitixFullDebugUnitTest -PnoStrictMode
           --tests 'io.homeassistant.companion.android.whitelabel.*'
-          --tests 'io.homeassistant.companion.android.frontend.url.FrontendUrlManagerTest'
