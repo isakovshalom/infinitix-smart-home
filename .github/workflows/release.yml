@@ -1,0 +1,56 @@
+# Publishes a GitHub Release automatically whenever the version in manifest.json changes on main.
+# Tag = v<version>, notes = that version's section of docs/TEST_REPORT.md, asset = the integration as a ZIP.
+# A version that already has a release is skipped, so ordinary commits do nothing.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "custom_components/infinitix/manifest.json"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: v
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('custom_components/infinitix/manifest.json'))['version'])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Build the ZIP and the notes
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          version="${{ steps.v.outputs.version }}"
+          mkdir dist
+          (cd custom_components && zip -qr "../dist/infinitix-smart-home-$version.zip" infinitix -x "*/__pycache__/*")
+          # notes: the "## <version>" section of docs/TEST_REPORT.md (up to the next "## "), else a short default
+          python3 - "$version" > dist/notes.md <<'PY'
+          import re, sys
+          v = sys.argv[1]
+          text = open("docs/TEST_REPORT.md", encoding="utf-8").read()
+          m = re.search(r"^## " + re.escape(v) + r"\b.*?(?=^## |\Z)", text, re.S | re.M)
+          body = m.group(0).split("\n", 1)[1].strip() if m else "No notes for this version."
+          print(body)
+          print("\n---\nInstall: copy the `infinitix` folder from the ZIP into `config/custom_components/`, restart Home Assistant, hard-refresh the browser (Ctrl+F5). Or use HACS with this repository.")
+          PY
+
+      - name: Create the release
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          version="${{ steps.v.outputs.version }}"
+          gh release create "v$version" "dist/infinitix-smart-home-$version.zip" \
+            --target "${{ github.sha }}" --title "INFINITIX Smart Home $version" --notes-file dist/notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
