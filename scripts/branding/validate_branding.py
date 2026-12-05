@@ -174,11 +174,12 @@ def _check_no_upstream_branding(root: Path, brand_dir: Path, report: Report) -> 
     """Every upstream string naming Home Assistant must be overridden, and no override may name it."""
     overlay: dict[str, str] = {}
     for xml_file in sorted((brand_dir / "res").glob("values*/*.xml")):
+        strings = dict(STRING_TAG_RE.findall(xml_file.read_text(encoding="utf-8")))
+        for name, text in strings.items():
+            if UPSTREAM_BRAND_RE.search(text):
+                report.error(f"brand string '{name}' ({xml_file.parent.name}) names Home Assistant / Open Home Foundation")
         if xml_file.parent.name == "values":
-            overlay.update(dict(STRING_TAG_RE.findall(xml_file.read_text(encoding="utf-8"))))
-    for name, text in overlay.items():
-        if UPSTREAM_BRAND_RE.search(text):
-            report.error(f"brand string '{name}' names Home Assistant / Open Home Foundation")
+            overlay.update(strings)
     for source in UPSTREAM_STRINGS:
         path = root / source
         if not path.is_file():

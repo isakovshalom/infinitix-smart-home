@@ -124,6 +124,8 @@ def main() -> int:
         "drawable/ic_launcher_monochrome_round.xml": vector(paths, box, ADAPTIVE_SIZE, SAFE_ZONE, "#FFFFFFFF"),
         "drawable/app_icon_launch.xml": vector(paths, box, LAUNCH_SIZE, LAUNCH_SIZE * 0.9, accent),
         "drawable/ic_stat_ic_notification.xml": vector(paths, box, NOTIFICATION_SIZE, NOTIFICATION_ART, "#FFFFFFFF"),
+        # Server icon in settings and the pulsing logo of the server-discovery screen (tinted there).
+        "drawable/ic_stat_ic_notification_blue.xml": vector(paths, box, NOTIFICATION_SIZE, NOTIFICATION_ART, colors["primary"]),
         # Onboarding screens (welcome, server discovery, connection) show this upstream logo.
         "drawable/ic_home_assistant_branding.xml": vector(paths, box, ONBOARDING_SIZE, ONBOARDING_ART, accent),
         # Android 12+ system splash: 112 dp logo on the 288 dp canvas drawn by the system.
@@ -132,6 +134,12 @@ def main() -> int:
         "mipmap-anydpi-v26/ic_launcher_round.xml": adaptive("ic_launcher_foreground_round", "ic_launcher_monochrome_round"),
         "mipmap-anydpi-v26/ic_assist_launcher.xml": adaptive("ic_launcher_foreground", "ic_launcher_monochrome"),
     }
+    # Server-discovery ring of dots: upstream artwork, recoloured from the upstream blue/yellow to the brand.
+    dots = (root / "app/src/main/res/drawable/dots.xml").read_text()
+    files["drawable/dots.xml"] = HEADER.replace("the INFINITIX X symbol", "app/src/main/res/drawable/dots.xml") + (
+        dots.replace("#18BCF2", accent).replace("#FF18BCF2", "#FF" + accent[1:])
+        .replace("#FFFFD502", "#FF" + colors["primary"][1:])
+    )
     for rel, text in files.items():
         out = res / rel
         out.parent.mkdir(parents=True, exist_ok=True)

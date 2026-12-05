@@ -139,7 +139,7 @@ class ValidateBrandingTest(unittest.TestCase):
     def test_override_naming_home_assistant_is_rejected(self) -> None:
         rebrand = self.tmp / "branding" / "infinitix" / "res" / "values" / "strings_rebrand.xml"
         rebrand.write_text(rebrand.read_text().replace("INFINITIX is locked", "Home Assistant is locked"))
-        self._assert_error(self._validate(), "brand string 'biometric_title' names Home Assistant")
+        self._assert_error(self._validate(), "brand string 'biometric_title' (values) names Home Assistant")
 
     def test_invalid_brand_folder_name_is_rejected(self) -> None:
         self._assert_error(vb.validate(self.tmp, "Bad-Brand"), "not a valid brand id")

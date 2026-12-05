@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INFINITIX Pro languages (INFINITIX fork). Overrides the upstream list; read by Settings > Language
+     and by Android 13+ per-app language settings. "iw" is Android's resource code for Hebrew. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="iw"/>
+    <locale android:name="ru"/>
+    <locale android:name="en"/>
+</locale-config>

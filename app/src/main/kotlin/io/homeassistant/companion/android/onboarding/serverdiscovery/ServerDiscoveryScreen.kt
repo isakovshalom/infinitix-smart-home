@@ -1,3 +1,5 @@
+// Modified by INFINITIX (2026): brand color for the server-discovery logo circle in white-label builds.
+
 package io.homeassistant.companion.android.onboarding.serverdiscovery
 
 import android.Manifest
@@ -60,6 +62,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -93,6 +96,7 @@ import io.homeassistant.companion.android.common.compose.theme.MaxButtonWidth
 import io.homeassistant.companion.android.common.data.HomeAssistantVersion
 import io.homeassistant.companion.android.common.util.SdkVersion
 import io.homeassistant.companion.android.util.compose.HAPreviews
+import io.homeassistant.companion.android.whitelabel.isWhiteLabelBuild
 import java.net.URL
 import kotlinx.coroutines.launch
 
@@ -427,7 +431,11 @@ private fun AnimatedIcon() {
                 .size(80.dp)
                 .scale(pulse)
                 .align(Alignment.Center)
-                .background(HABrandColors.Blue, CircleShape),
+                // INFINITIX fork: white-label builds use their brand color instead of the upstream brand blue.
+                .background(
+                    if (isWhiteLabelBuild) colorResource(R.color.brand_primary) else HABrandColors.Blue,
+                    CircleShape,
+                ),
         ) {
             Icon(
                 imageVector = ImageVector.vectorResource(commonR.drawable.ic_stat_ic_notification_blue),
