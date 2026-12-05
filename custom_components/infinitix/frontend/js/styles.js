@@ -285,6 +285,13 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .lg-card-ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--ix-on); color: var(--ix-accent); font-size: 1.3rem; flex: none; }
 .lg-card-t { display: flex; flex-direction: column; min-width: 0; } .lg-card-t .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet { position: fixed; z-index: 32; inset-block: 5vh; inset-inline: 0; margin-inline: auto; width: min(760px, 94vw); max-height: 90vh; overflow: auto; background: var(--ix-surface); color: var(--ix-text); border-radius: var(--ix-radius-lg); box-shadow: var(--ix-shadow); padding: var(--ix-sp-5); height: fit-content; }
+.pm-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ix-sp-3); padding-block: var(--ix-sp-3); border-block-end: 1px solid var(--ix-border); }
+.pm-checks { display: flex; flex-wrap: wrap; gap: var(--ix-sp-2) var(--ix-sp-4); align-items: center; }
+.pm-chk { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+.vc-fab { position: fixed; z-index: 30; inset-block-end: 20px; inset-inline-end: 20px; width: 56px; height: 56px; border-radius: 50%; border: 0; font-size: 24px; background: var(--ix-accent); color: var(--ix-accent-contrast); box-shadow: var(--ix-shadow); cursor: pointer; }
+.vc-fab:focus-visible { outline: 3px solid var(--ix-text); outline-offset: 3px; }
+.vc-sheet { position: fixed; z-index: 31; inset-block-end: 88px; inset-inline-end: 20px; width: min(420px, calc(100vw - 32px)); background: var(--ix-surface); color: var(--ix-text); border-radius: var(--ix-radius-lg); box-shadow: var(--ix-shadow); padding: var(--ix-sp-4); }
+.vc-reply { margin-block: 8px 0; }
 .sheet-body { margin-block-start: var(--ix-sp-4); }
 .sheet .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
 .sx-room { font-size: var(--ix-fs-md, 1rem); margin: var(--ix-sp-4) 0 var(--ix-sp-2); color: var(--ix-muted); }

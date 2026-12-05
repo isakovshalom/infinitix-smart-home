@@ -24,6 +24,28 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.11.0 (2026-12-06) – normal users can scan receipts, user permissions, voice command, money hidden from normal users
+**Root cause of "no receipt scanning" (my regression, found by re-reading the code):** since 0.9.7 the receipt status and scan commands required administrator **and** the technician login, and Home Assistant's own media upload (`/api/media_source/local_source/upload`) is administrator-only. So a normal user could never scan, and an administrator with a technician password set (locked) saw "no AI Task" even when AI Task was configured.
+- **Scan for normal users:** new view `POST /api/infinitix/receipt/scan` (`receipt_view.py`). Any signed-in user with the `scan` permission sends the photo to INFINITIX; the server writes a temporary file in HA's media folder, lets the configured AI Task read it, **deletes the file**, and returns the proposed lines. Limits: 12 MB, JPEG/PNG/WebP/HEIC, two scans at a time. `receipt/status` and `prices/set_many` need only the `scan` permission, not admin/technician.
+- **User permissions** (`permissions.py`, Settings → System Settings → "הרשאות משתמשים"): per HA user and a default for normal users: `scan` (default on), `finance` = prices, budget, estimate, monthly spend, receipt history (default **off**), `voice` (default on). Administrators always have all. Enforced on the server: `get_config` omits prices/purchases/budget, `prices/list` and `purchases/list` return empty with `hidden: true`, `prices/set` is refused, the UI hides the same things.
+- **Voice command on the main dashboard:** Settings → "פקודה קולית": on/off and the HA conversation agent (Assist or e.g. OpenAI). A floating 🎤 button on the home screen opens a box; speech uses the browser's recogniser (he/en/ru), typing is the fallback; the text goes to HA `conversation/process` as the signed-in user.
+- **Demo:** the banner now says explicitly that devices, lists, past purchases, suggestions (the "eggs" example) and photo reading are all simulated; the real installation starts empty (suggestions appear only after enough saved receipts).
+
+**Verified on a REAL Home Assistant 2026.11.1** (real INFINITIX panel in Chromium, plus HTTP/websocket calls):
+1. HA's own media upload as the normal user `dana`: **401**. INFINITIX scan as `dana`: **200**; without a token: 401.
+2. As `dana` in the panel: scan buttons visible; photo -> review screen with the receipt lines -> added to the default list (low-confidence line stayed unselected by design); the temporary file is gone afterwards (media folder empty).
+3. As `dana`: no price buttons, no estimate/budget, no receipt-history entry; `purchases/list` returns `hidden`.
+4. As admin: user table lists Dana; granting "finance" is saved and shown; reset restores the default; `dana` cannot call `permissions/set` or `voice/set` (unauthorized).
+5. Voice: enabling the setting; the dashboard command "מה השעה" is answered by HA's own Assist agent in Hebrew; as `dana` too.
+6. pytest: **115 passed** (+6 in `tests/test_permissions.py` incl. the upload view with a fake AI service and a non-admin client; older tests updated for the new policy).
+
+**Limits – read before relying on it**
+- **The AI answer in the real-HA scan test was simulated:** the test instance has only a throwaway test "AI Task" entity that returns fixed lines and does not look at the image. Real recognition quality depends on your AI provider/model and was NOT tested.
+- OpenAI as the conversation agent was NOT tested (no key here); only HA's built-in Assist agent was. The agent list comes from HA, so an installed OpenAI agent should appear, but this is unverified.
+- Browser speech recognition depends on the browser (Chrome/Edge yes; Firefox and some in-app webviews no -> typing fallback). Not tested on a phone.
+- Permissions govern INFINITIX only. They do not stop a user from reading HA's to-do list or talking to Assist directly in Home Assistant itself (that is HA's own permission system).
+- "פינוח" in your message was read as the money information in the shopping list (prices, budget, spending); it is hidden from normal users by default and can be granted per user. If you meant something else, tell me.
+
 ## 0.10.1 (2026-12-05) – Shopping Lists settings (Home Assistant `todo.*` as the source of truth)
 Settings → System Settings → Shopping Lists (admin + technician unlock). Backend `lists.py`, websocket `infinitix/lists/*`, frontend `lists.js`.
 - Discover existing `todo.*` lists, connect/disconnect (app-only: the HA list and its items are never touched), default list, create a real **Local To-do** list through HA's own `local_todo` config flow, rename, reconnect when an entity cannot be resolved. References are stored by **entity-registry id** (plus the last entity id) so renames/entity-id changes survive.

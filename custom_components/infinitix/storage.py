@@ -57,6 +57,8 @@ def default_config() -> dict[str, Any]:
         "shopping": {"push_services": []},
         "shopping_aliases": [],
         "shopping_lists": {"connected": [], "default": None},
+        "permissions": {"defaults": {"scan": True, "finance": False, "voice": True}, "users": {}},
+        "voice_command": {"enabled": False, "agent_id": None},
         "prices": {},
         "purchases": [],
         "technician": {},

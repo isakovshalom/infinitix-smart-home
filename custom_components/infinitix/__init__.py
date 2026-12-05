@@ -27,6 +27,7 @@ from .scenarios import JEWISH_DOMAIN, ScenarioRunner
 from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
+from .receipt_view import ReceiptScanView
 from .websocket_api import async_register_commands
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
         )
         async_register_commands(hass)
+        hass.http.register_view(ReceiptScanView())
         domain_data["static_registered"] = True
     return True
 

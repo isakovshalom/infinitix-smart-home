@@ -24,6 +24,8 @@ import { musicAct } from "./music.js";
 import { smartAct, refreshShopWidget } from "./shopsmart.js";
 import { importAct } from "./shopimport.js";
 import { listsAct, loadLists, unwatch } from "./lists.js";
+import { permsAct } from "./perms.js";
+import { voiceAct, voiceHTML } from "./voice.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
@@ -37,7 +39,7 @@ export class InfinitixPanel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._hass = null; this._cfg = null; this._inv = { areas: [], entities: [] }; this._invMap = new Map();
-    this._view = { name: "home" }; this._edit = false; this._isAdmin = false; this._loading = true; this._error = null;
+    this._view = { name: "home" }; this._edit = false; this._isAdmin = false; this._perms = { scan: true, finance: false, voice: true }; this._loading = true; this._error = null;
     this._narrow = false; this._navShown = false; this._lazy = []; this._token = 0; this._modal = null;
     this._wiz = null; this._manage = null; this._import = null; this._suggest = null; this._newSet = new Set();
     this._drag = null; this._viewKey = ""; this._lang = "he"; this.t = makeT("he");
@@ -69,6 +71,7 @@ export class InfinitixPanel extends HTMLElement {
       else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
       else if ((e.key === "Enter" || e.key === " ") && e.target?.matches?.("[data-whatson]")) { e.preventDefault(); this._sheet = "on"; this.render(); }
       else if (e.key === "Escape" && this._modal) this.closeModal();
+      else if (e.key === "Enter" && e.target?.id === "vc-in") { e.preventDefault(); this._app.querySelector('[data-act="vc-send"]')?.click(); }
       else if (e.key === "Enter" && e.target?.id === "sw-in") { e.preventDefault(); this._app.querySelector('[data-act="sm-wadd"]')?.click(); }
       else if (e.key === "Enter" && !e.shiftKey && e.target?.id === "sh-in") { e.preventDefault(); this._app.querySelector('[data-act="sh-add"]')?.click(); }
     });
@@ -108,6 +111,9 @@ export class InfinitixPanel extends HTMLElement {
   // ------------------------------------------------------------ small API for modules
   get lang() { return this._lang; }
   get dir() { return RTL_LANGS.includes(this._lang) ? "rtl" : "ltr"; }
+  /** May this user use an INFINITIX feature (scan / finance / voice)?  The server enforces it too; this only hides the buttons. */
+  can(key) { return !!(this._perms && this._perms[key]); }
+
   setLang(l) {
     this._lang = LANGUAGES.some(([k]) => k === l) ? l : "he";
     this.t = makeT(this._lang);
@@ -187,7 +193,7 @@ export class InfinitixPanel extends HTMLElement {
     this.render();
     try {
       const r = await this.callWS({ type: "infinitix/get_config" });
-      this._cfg = r.config; this._isAdmin = r.is_admin; this._options = r.options; this._tech = r.tech || { admin: r.is_admin, has_password: false, unlocked: r.is_admin };
+      this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || { admin: r.is_admin, has_password: false, unlocked: r.is_admin };
       this.setLang(this._ownLang() || this._cfg.home.language);
       await this._loadInventory();
       loadLists(this);
@@ -208,7 +214,7 @@ export class InfinitixPanel extends HTMLElement {
   /** Re-read the configuration and permissions (after the technician logs in or out, or the password changes). */
   async _reloadConfig() {
     const r = await this.callWS({ type: "infinitix/get_config" });
-    this._cfg = r.config; this._isAdmin = r.is_admin; this._options = r.options; this._tech = r.tech || this._tech;
+    this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || this._tech;
     if (this._isAdmin) { try { await this._loadInventory(); } catch { /* ignore */ } }
     this.render();
   }
@@ -318,14 +324,14 @@ export class InfinitixPanel extends HTMLElement {
         <div class="rail-date" data-date>${esc(formatDate(now, this.lang))}${cfg.home.name ? ` · ${esc(cfg.home.name)}` : ""}</div>
         ${weatherHTML(this, cfg)}
         <nav class="rail-nav">${homeTab}${roomTabs}</nav><div class="rail-admin">${menu}</div></aside>
-        <main class="content layout-rail">${content}</main></div>${floating}${drawerHTML(this)}${sheetHTML(this)}`;
+        <main class="content layout-rail">${content}</main></div>${floating}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
     }
     if (phone) { // phone: slim top bar, navigation at the thumb at the bottom
       const bar = `<nav class="bottombar" aria-label="${esc(t("rooms"))}">${menu}${nav.replace('<nav class="nav"', '<div class="nav"').replace("</nav>", "</div>")}</nav>`;
-      return `${banner}<header class="topbar">${brand}</header><main class="content layout-${esc(layout)}">${content}</main>${bar}${drawerHTML(this)}${sheetHTML(this)}`;
+      return `${banner}<header class="topbar">${brand}</header><main class="content layout-${esc(layout)}">${content}</main>${bar}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
     }
     const top = hideNav ? "" : `<header class="topbar">${menu}${brand}${nav}${admin}</header>`;
-    return `${banner}${top}<main class="content layout-${esc(layout)}">${content}</main>${floating}${drawerHTML(this)}${sheetHTML(this)}`;
+    return `${banner}${top}<main class="content layout-${esc(layout)}">${content}</main>${floating}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
   }
 
   _stageHead(cfg) {
@@ -477,6 +483,8 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("sm-")) return smartAct(this, act, el);
     if (act.startsWith("im-")) return importAct(this, act, el);
     if (act.startsWith("ls-")) return listsAct(this, act, el);
+    if (act.startsWith("pm-")) return permsAct(this, act, el);
+    if (act.startsWith("vc-")) return voiceAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);
     if (act === "wo-more") return whatsOnAct(this, act);
     if (act.startsWith("c-")) return camerasAct(this, act, el);

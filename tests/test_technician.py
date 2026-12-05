@@ -43,11 +43,11 @@ async def test_full_flow(hass, hass_ws_client, hass_read_only_access_token):
     r = await _call(admin, 6, type="infinitix/get_config")
     assert r["result"]["is_admin"] is False and r["result"]["tech"] == {"admin": True, "has_password": True, "unlocked": False}
     assert "push" not in r["result"]["config"]  # a locked technician sees what a member sees
-    assert (await _call(admin, 7, type="infinitix/prices/set_many", items=[], store=""))["error"]["code"] == "technician_locked"
+    assert (await _call(admin, 7, type="infinitix/purchases/delete", purchase_id="x"))["error"]["code"] == "technician_locked"
 
     assert (await _call(admin, 8, type="infinitix/technician/login", password="wrong"))["error"]["code"] == "wrong_password"
     assert (await _call(admin, 9, type="infinitix/technician/login", password="correct horse"))["result"]["unlocked"] is True
-    assert (await _call(admin, 10, type="infinitix/prices/set_many", items=[], store=""))["success"] is True
+    assert (await _call(admin, 10, type="infinitix/purchases/delete", purchase_id="x"))["error"]["code"] == "not_found"
 
     # changing needs the current password even while unlocked
     assert (await _call(admin, 11, type="infinitix/technician/set", password="another one"))["error"]["code"] == "wrong_password"

@@ -33,7 +33,7 @@ from homeassistant.helpers import (
 
 from .camera_brands import async_add_brand, catalogue, detect_brand
 from .cameras import CameraError, async_add_camera, async_discover
-from . import receipts
+from . import permissions, receipts
 from .const import DOMAIN
 from .discovery import (
     collect_inventory,
@@ -70,6 +70,25 @@ def _require_tech(func):
     return wrapper
 
 
+def _require_perm(key: str):
+    """Allow administrators and any signed-in user who has the INFINITIX permission `key` (set in System Settings)."""
+
+    def deco(func):
+        @wraps(func)
+        def wrapper(hass, connection, msg):
+            if not permissions.allowed(_manager(hass).data, connection.user, key):
+                raise Unauthorized()
+            return func(hass, connection, msg)
+
+        return wrapper
+
+    return deco
+
+
+def _can(hass: HomeAssistant, connection, key: str) -> bool:
+    return permissions.allowed(_manager(hass).data, connection.user, key)
+
+
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
     for command in (
@@ -100,6 +119,10 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_push_log,
         ws_user_notify_get,
         ws_lists_get,
+        ws_permissions_get,
+        ws_permissions_set,
+        ws_voice_get,
+        ws_voice_set,
         ws_lists_connect,
         ws_lists_disconnect,
         ws_lists_set_default,
@@ -150,11 +173,18 @@ def ws_get_config(hass, connection, msg) -> None:
     if not mgr:  # members and a locked technician never see other people's music choices or phone service names
         data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases")}
     data = {k: v for k, v in data.items() if k != "technician"}  # the hash never leaves the server
+    perms = permissions.effective(_manager(hass).data, connection.user)
+    if not perms["finance"]:  # money information is not sent to users who may not see it
+        data = {k: v for k, v in data.items() if k not in ("prices", "purchases")}
+        data["shopping"] = {**(data.get("shopping") or {}), "budget": None}
+    if not mgr:
+        data = {k: v for k, v in data.items() if k != "permissions"}
     connection.send_result(
         msg["id"],
         {
             "config": data,
             "is_admin": mgr,
+            "perms": perms,
             "tech": {"admin": connection.user.is_admin, "has_password": technician.has_password(_manager(hass).data), "unlocked": mgr},
             "options": hass.data[DOMAIN]["options"],
         },
@@ -204,6 +234,8 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["music_accounts"] = _manager(hass).data.get("music_accounts", {})  # each user sets theirs via infinitix/music/my_player
     clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
     clean["shopping_lists"] = _manager(hass).data.get("shopping_lists", {"connected": [], "default": None})  # edited only via infinitix/lists/*
+    clean["permissions"] = _manager(hass).data.get("permissions", permissions.valid(None))  # edited only via infinitix/permissions/*
+    clean["voice_command"] = _manager(hass).data.get("voice_command", {"enabled": False, "agent_id": None})  # edited only via infinitix/voice/*
     clean["shopping_aliases"] = _manager(hass).data.get("shopping_aliases", [])  # edited only via infinitix/shopping/learn|forget
     clean["technician"] = _manager(hass).data.get("technician", {})  # edited only via infinitix/technician/*
     clean["purchases"] = _manager(hass).data.get("purchases", [])  # appended by infinitix/prices/set_many
@@ -661,7 +693,8 @@ def ws_shopping_notify_services(hass, connection, msg) -> None:
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/prices/list"})
 @callback
 def ws_prices_list(hass, connection, msg) -> None:
-    connection.send_result(msg["id"], {"prices": _manager(hass).data.get("prices", {})})
+    prices = _manager(hass).data.get("prices", {}) if _can(hass, connection, "finance") else {}  # users without the money permission get none
+    connection.send_result(msg["id"], {"prices": prices, "hidden": not _can(hass, connection, "finance")})
 
 
 @websocket_api.websocket_command(
@@ -674,7 +707,9 @@ def ws_prices_list(hass, connection, msg) -> None:
 )
 @websocket_api.async_response
 async def ws_prices_set(hass, connection, msg) -> None:
-    """Set (or clear, with null) the last paid price of a product.  Any signed-in user."""
+    """Set (or clear, with null) the last paid price of a product.  Users with the money permission."""
+    if not _can(hass, connection, "finance"):
+        raise Unauthorized()
     manager = _manager(hass)
     receipts.set_price(manager.data.setdefault("prices", {}), msg["name"], msg["price"], dt_util.utcnow().isoformat(), msg["store"])
     await manager.async_save()
@@ -688,7 +723,7 @@ async def ws_prices_set(hass, connection, msg) -> None:
         vol.Optional("store", default=""): vol.All(str, vol.Length(max=60)),
     }
 )
-@_require_tech
+@_require_perm("scan")
 @websocket_api.async_response
 async def ws_prices_set_many(hass, connection, msg) -> None:
     """Save the reviewed receipt lines."""
@@ -698,14 +733,16 @@ async def ws_prices_set_many(hass, connection, msg) -> None:
         receipts.set_price(manager.data.setdefault("prices", {}), item["name"], item["price"], at, msg["store"])
     purchase = receipts.add_purchase(manager.data.setdefault("purchases", []), items, msg["store"], at, connection.user.name or "") if items else None
     await manager.async_save()
-    connection.send_result(msg["id"], {"prices": manager.data["prices"], "purchase": purchase})
+    show = _can(hass, connection, "finance")  # a user who may scan but not see money gets no prices / totals back
+    connection.send_result(msg["id"], {"prices": manager.data["prices"] if show else {}, "purchase": purchase if show else None, "saved": len(items)})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/purchases/list"})
 @callback
 def ws_purchases_list(hass, connection, msg) -> None:
-    """Receipt history, newest first (any signed-in user)."""
-    connection.send_result(msg["id"], {"purchases": list(reversed(_manager(hass).data.get("purchases", [])))})
+    """Receipt history, newest first (users with the money permission)."""
+    show = _can(hass, connection, "finance")
+    connection.send_result(msg["id"], {"purchases": list(reversed(_manager(hass).data.get("purchases", []))) if show else [], "hidden": not show})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/purchases/delete", vol.Required("purchase_id"): str})
@@ -723,15 +760,18 @@ async def ws_purchases_delete(hass, connection, msg) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/receipt/status"})
-@_require_tech
+@_require_perm("scan")
 @callback
 def ws_receipt_status(hass, connection, msg) -> None:
-    """Can this home scan receipts?  AI Task entities that can generate data + the media folder id."""
+    """Can this user scan photos now?  Needs the `scan` permission, an AI Task entity and a media folder."""
+    ai = receipts.ai_entities(hass)
     connection.send_result(
         msg["id"],
         {
-            "ai_entities": receipts.ai_entities(hass),
-            "media_dir": next(iter(hass.config.media_dirs), None),
+            "available": bool(ai) and bool(hass.config.media_dirs),
+            "has_ai": bool(ai),
+            "has_media_dir": bool(hass.config.media_dirs),
+            "ai_entities": ai if connection.user.is_admin else [],
             "currency": hass.config.currency,
         },
     )
@@ -1190,3 +1230,84 @@ async def ws_lists_create(hass, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_lists_rename(hass, connection, msg) -> None:
     await _lists_change(hass, connection, msg, lambda d: lists.rename(hass, msg["entity_id"], msg["name"]))
+
+
+# ------------------------------------------------------------------ app permissions for Home Assistant users (0.11.0)
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/permissions/get"})
+@websocket_api.async_response
+async def ws_permissions_get(hass, connection, msg) -> None:
+    """Own permissions (any user); the manager also gets the user table."""
+    data = _manager(hass).data
+    out: dict[str, Any] = {"mine": permissions.effective(data, connection.user), "keys": list(permissions.KEYS)}
+    if _is_manager(hass, connection):
+        cfg = data.get("permissions") or permissions.valid(None)
+        out["defaults"] = {**permissions.DEFAULTS, **cfg.get("defaults", {})}
+        out["users"] = [
+            {"id": u.id, "name": u.name, "is_admin": u.is_admin, "active": u.is_active, "overrides": (cfg.get("users") or {}).get(u.id, {}),
+             "effective": permissions.effective(data, u)}
+            for u in sorted([x for x in await hass.auth.async_get_users() if not x.system_generated], key=lambda x: (x.name or "").casefold())
+        ]
+    connection.send_result(msg["id"], out)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/permissions/set",
+        vol.Optional("defaults"): dict,
+        vol.Optional("user_id"): vol.All(str, vol.Length(min=1, max=64)),
+        vol.Optional("perms"): vol.Any(None, dict),  # None: back to the default
+    }
+)
+@_require_tech
+@websocket_api.async_response
+async def ws_permissions_set(hass, connection, msg) -> None:
+    manager = _manager(hass)
+    cfg = manager.data.setdefault("permissions", permissions.valid(None))
+    try:
+        if "defaults" in msg:
+            cfg = permissions.valid({"defaults": {**cfg.get("defaults", {}), **msg["defaults"]}, "users": cfg.get("users", {})})
+        if "user_id" in msg:
+            if "perms" not in msg:
+                raise ValueError("perms is required with user_id")
+            if await hass.auth.async_get_user(msg["user_id"]) is None:
+                raise ValueError("no such user")
+            users = dict(cfg.get("users", {}))
+            if msg["perms"]:
+                users[msg["user_id"]] = msg["perms"]
+            else:
+                users.pop(msg["user_id"], None)
+            cfg = permissions.valid({"defaults": cfg.get("defaults", {}), "users": users})
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_permissions", str(err))
+        return
+    manager.data["permissions"] = cfg
+    await manager.async_save()
+    connection.send_result(msg["id"], {"defaults": cfg["defaults"], "users": cfg["users"]})
+
+
+# ------------------------------------------------------------------ voice command on the main dashboard (0.11.0)
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/get"})
+@callback
+def ws_voice_get(hass, connection, msg) -> None:
+    """Is the voice command on, which agent answers, and may this user use it."""
+    cfg = _manager(hass).data.get("voice_command") or {"enabled": False, "agent_id": None}
+    connection.send_result(msg["id"], {**cfg, "allowed": _can(hass, connection, "voice")})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "infinitix/voice/set", vol.Required("enabled"): bool, vol.Optional("agent_id"): vol.Any(None, str)}
+)
+@_require_tech
+@websocket_api.async_response
+async def ws_voice_set(hass, connection, msg) -> None:
+    from .validation import validate_voice_command
+
+    try:
+        cfg = validate_voice_command({"enabled": msg["enabled"], "agent_id": msg.get("agent_id")})
+    except ConfigError as err:
+        connection.send_error(msg["id"], "invalid_config", str(err))
+        return
+    manager = _manager(hass)
+    manager.data["voice_command"] = cfg
+    await manager.async_save()
+    connection.send_result(msg["id"], cfg)

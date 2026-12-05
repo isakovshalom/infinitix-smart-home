@@ -22,6 +22,9 @@ if (params.get("done") !== "0") { // the wizard is skipped by default; add ?done
 const IS_ADMIN = location.hash !== "#member";
 // #tech = the administrator has set a technician password (demo password: tech1234) and starts locked
 const TECH = { has: location.hash === "#tech", unlocked: location.hash !== "#tech", pw: "tech1234" };
+const PERMS = { defaults: { scan: true, finance: false, voice: true }, users: { u2: {} } };   // demo user table for the permissions panel
+const VOICE = { enabled: true, agent_id: null };
+const FIN = () => IS_ADMIN || window.__fin === true;
 const techErr = (code, message = "") => Object.assign(new Error(message || code), { code }); // #member shows what a household member sees
 addEventListener("hashchange", () => location.reload());
 const CATS = ["alarm", "camera", "smoke", "leak", "door", "shopping"];
@@ -100,7 +103,7 @@ const SERVICES = {
 
 function makeHass() {
   return {
-    __demo: true, fetchWithAuth: async () => ({ ok: true, status: 200, json: async () => ({ media_content_id: "media-source://media_source/local/demo.jpg" }) }), states, language: "he", user: { name: "דנה כהן", is_admin: IS_ADMIN },
+    __demo: true, fetchWithAuth: async (url) => ({ ok: true, status: 200, json: async () => (String(url).includes("/api/infinitix/receipt/scan") ? { image_type: "printed_list", store: "", date: "", total: null, items: [{ name: "חלב", quantity: 2, unit: "בקבוק", price: null, confidence: 0.95 }, { name: "ביצים", quantity: 1, unit: "", price: null, confidence: 0.7 }, { name: "xq7z לא קריא", quantity: null, unit: "", price: null, confidence: 0.3 }] } : {}) }), states, language: "he", user: { name: "דנה כהן", is_admin: IS_ADMIN },
     config: { unit_system: { temperature: "°C" } }, themes: { darkMode: matchMedia("(prefers-color-scheme: dark)").matches },
     hassUrl: (p) => p,
     async callService(domain, service, data, target) {
@@ -115,7 +118,8 @@ function makeHass() {
     async callWS(msg) {
       await delay(60);
       switch (msg.type) {
-        case "infinitix/get_config": { const mgr = IS_ADMIN && (!TECH.has || TECH.unlocked); return { config: clone(stored), is_admin: mgr, tech: { admin: IS_ADMIN, has_password: TECH.has, unlocked: mgr }, options: {} }; }
+        case "infinitix/get_config": { const mgr = IS_ADMIN && (!TECH.has || TECH.unlocked); const cfgOut = clone(stored); if (!FIN()) { delete cfgOut.prices; delete cfgOut.purchases; cfgOut.shopping = { ...(cfgOut.shopping || {}), budget: null }; }
+          return { config: cfgOut, is_admin: mgr, perms: { scan: true, finance: FIN(), voice: true }, tech: { admin: IS_ADMIN, has_password: TECH.has, unlocked: mgr }, options: {} }; }
         case "logbook/get_events": { // demo only: invented history for the first few entities
           const ids = (msg.entity_ids || []).slice(0, 9), now = Date.now() / 1000, sts = ["on", "off", "on", "off", "on", "off", "on", "off", "on"];
           return ids.map((eid, i) => ({ when: now - (i + 1) * 1450 - (i > 6 ? 86400 : 0), entity_id: eid, state: eid.startsWith("lock.") ? "locked" : eid.startsWith("cover.") ? "open" : eid.startsWith("climate.") ? "cool" : eid.startsWith("media_player.") ? "playing" : sts[i] }));
@@ -151,7 +155,7 @@ function makeHass() {
         case "infinitix/lists/set_default": LISTS.default = msg.key.replace("rid-", ""); return listsView();
         case "infinitix/lists/disconnect": LISTS.connected = LISTS.connected.filter((e) => "rid-" + e !== msg.key); if ("rid-" + LISTS.default === msg.key) LISTS.default = LISTS.connected[0]; return listsView();
         case "infinitix/lists/rename": LISTS.names[msg.entity_id] = msg.name; if (states[msg.entity_id]) states[msg.entity_id].attributes.friendly_name = msg.name; return listsView();
-        case "infinitix/purchases/list": return { purchases: clone(purchases) };
+        case "infinitix/purchases/list": return { purchases: FIN() ? clone(purchases) : [], hidden: !FIN() };
         case "infinitix/purchases/delete": purchases = purchases.filter((p) => p.id !== msg.purchase_id); return {};
         case "infinitix/prices/set_many": {
           const items = msg.items.filter((i) => i.name && i.price > 0), at = new Date().toISOString();
@@ -159,9 +163,17 @@ function makeHass() {
           const purchase = { id: String(Date.now()), at, store: msg.store, who: "דנה כהן", total: items.reduce((a, i) => a + i.price, 0), items };
           purchases.unshift(purchase); return { prices: clone(prices), purchase };
         }
-        case "infinitix/prices/list": return { prices: clone(prices) };
+        case "infinitix/prices/list": return { prices: FIN() ? clone(prices) : {}, hidden: !FIN() };
         case "infinitix/prices/set": if (msg.price == null) delete prices[msg.name]; else prices[msg.name] = { price: msg.price, store: "" }; return { prices: clone(prices) };
-        case "infinitix/receipt/status": return { ai_entities: [{ entity_id: "ai_task.demo", name: "Demo AI" }], media_dir: "local", error: null };
+        case "infinitix/receipt/status": return { available: true, has_ai: true, has_media_dir: true, ai_entities: IS_ADMIN ? [{ entity_id: "ai_task.demo", name: "Demo AI" }] : [] };
+        case "infinitix/permissions/get": return IS_ADMIN ? { mine: { scan: true, finance: true, voice: true }, keys: ["scan", "finance", "voice"], defaults: PERMS.defaults, users: [
+          { id: "u1", name: "דנה כהן", is_admin: true, active: true, overrides: {}, effective: { scan: true, finance: true, voice: true } },
+          ...[["u2", "יוסי כהן"], ["u3", "נועה כהן"]].map(([id, name]) => ({ id, name, is_admin: false, active: true, overrides: PERMS.users[id] || {}, effective: { ...PERMS.defaults, ...(PERMS.users[id] || {}) } }))] } : { mine: { scan: true, finance: false, voice: true }, keys: ["scan", "finance", "voice"] };
+        case "infinitix/permissions/set": { if (msg.defaults) Object.assign(PERMS.defaults, msg.defaults); if (msg.user_id) { if (msg.perms) PERMS.users[msg.user_id] = msg.perms; else delete PERMS.users[msg.user_id]; } return { defaults: PERMS.defaults, users: PERMS.users }; }
+        case "infinitix/voice/get": return { ...VOICE, allowed: true };
+        case "infinitix/voice/set": Object.assign(VOICE, { enabled: msg.enabled, agent_id: msg.agent_id ?? null }); return clone(VOICE);
+        case "conversation/agent/list": return { agents: [{ id: "conversation.home_assistant", name: "Home Assistant" }, { id: "conversation.openai_demo", name: "OpenAI (דמו)" }] };
+        case "conversation/process": return { conversation_id: "demo", response: { speech: { plain: { speech: `(דמו) קיבלתי: ${msg.text}` } } } };
         case "infinitix/receipt/scan": return msg.smart ? { image_type: "printed_list", store: "", date: "", total: null, items: [{ name: "חלב", quantity: 2, unit: "בקבוק", price: null, confidence: 0.95 }, { name: "ביצים", quantity: 1, unit: "", price: null, confidence: 0.7 }, { name: "xq7z לא קריא", quantity: null, unit: "", price: null, confidence: 0.3 }] } : { store: "", items: [] };
         case "infinitix/shopping/learn": { const cur = (window.__aliases ||= []); for (const a of msg.aliases) { const k = cur.findIndex((x) => x.alias === a.alias); k >= 0 ? (cur[k] = a) : cur.push(a); } return { aliases: cur }; }
         case "media_source/local_source/remove": return {};

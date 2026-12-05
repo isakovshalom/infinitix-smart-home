@@ -211,15 +211,18 @@ async def test_scan_save_creates_visible_history(hass, hass_ws_client, hass_read
     assert r["purchase"]["total"] == 15.9 and len(r["purchase"]["items"]) == 2
     member = await hass_ws_client(hass, hass_read_only_access_token)
     await member.send_json({"id": 1, "type": "infinitix/purchases/list"})
-    got = (await member.receive_json())["result"]["purchases"]
+    hidden = (await member.receive_json())["result"]
+    assert hidden == {"purchases": [], "hidden": True}  # 0.11.0: a normal user has no money permission by default
+    await admin.send_json({"id": 9, "type": "infinitix/purchases/list"})
+    got = (await admin.receive_json())["result"]["purchases"]
     assert got[0]["store"] == "שופרסל" and got[0]["items"][0]["name"] == "חלב"
     await member.send_json({"id": 2, "type": "infinitix/purchases/delete", "purchase_id": got[0]["id"]})
     assert (await member.receive_json())["error"]["code"] == "unauthorized"
     await member.send_json({"id": 3, "type": "infinitix/get_config"})
     assert "purchases" not in (await member.receive_json())["result"]["config"]
-    await admin.send_json({"id": 2, "type": "infinitix/purchases/delete", "purchase_id": got[0]["id"]})
+    await admin.send_json({"id": 10, "type": "infinitix/purchases/delete", "purchase_id": got[0]["id"]})
     assert (await admin.receive_json())["success"] is True
-    await admin.send_json({"id": 3, "type": "infinitix/purchases/delete", "purchase_id": "nope"})
+    await admin.send_json({"id": 11, "type": "infinitix/purchases/delete", "purchase_id": "nope"})
     assert (await admin.receive_json())["error"]["code"] == "not_found"
-    await admin.send_json({"id": 4, "type": "infinitix/purchases/list"})
+    await admin.send_json({"id": 12, "type": "infinitix/purchases/list"})
     assert (await admin.receive_json())["result"]["purchases"] == []

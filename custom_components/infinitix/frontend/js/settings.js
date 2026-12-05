@@ -8,12 +8,14 @@ import { resetCameras } from "./cameras.js";
 import { downloadHandover } from "./handover.js";
 import { renderShopNotify } from "./shopping.js";
 import { renderListsPanel } from "./lists.js";
+import { renderPermsPanel } from "./perms.js";
+import { renderVoicePanel } from "./voice.js";
 import { renderPush } from "./push.js";
 import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from "./picker.js";
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.10.1";
+const FRONTEND_VERSION = "0.11.0";
 
 export async function openSettings(app) {
   app._view = { name: "settings" };
@@ -57,6 +59,8 @@ export function renderSettings(app) {
 
     ${renderPush(app)}
     ${renderListsPanel(app)}
+    ${renderPermsPanel(app)}
+    ${renderVoicePanel(app)}
     ${renderShopNotify(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("manage_entities"))}</h2>
       <div class="row"><button class="btn primary" data-act="s-manage">${esc(t("manage_entities"))}</button>

@@ -43,6 +43,7 @@ export function money(app, n) {
 }
 
 function priceCell(app, s, i) {
+  if (!app.can("finance")) return "";   // no money information for users without the permission
   const { t } = app, p = s.prices[keyOf(i.summary)];
   if (s.priceEdit === i.uid) return `<span class="shop-pedit"><input id="sh-pin" class="input" type="number" min="0.01" step="any" inputmode="decimal" dir="ltr" value="${p ? p.price : ""}" placeholder="${esc(t("sh_price_ph"))}" aria-label="${esc(t("sh_price_ph"))}" style="width:96px">
     <button class="btn primary" data-act="sh-price-save">${esc(t("save"))}</button><button class="btn" data-act="sh-price-cancel">${esc(t("cancel"))}</button></span>`;
@@ -81,7 +82,7 @@ export function renderShoppingPage(app) {
   const lists = connected(app), issue = listIssue(app);
   const switcher = lists.length > 1 ? `<div class="field"><label class="label" for="sh-list">${esc(t("ls_current"))}</label><select id="sh-list" data-act="sh-list">${lists.map((l) => `<option value="${esc(l.entity_id)}" ${l.entity_id === s.eid ? "selected" : ""}>${esc(l.name)}${l.available ? "" : " ⚠"}</option>`).join("")}</select></div>` : "";
   const issueNote = issue ? `<p class="note" role="alert">⚠ ${esc(t(issue === "missing" ? "ls_issue_missing" : "ls_issue_unavail"))}${app._isAdmin ? ` <button class="btn" data-act="s-lists">${esc(t("ls_fix"))}</button>` : ""}</p>` : "";
-  return `<div class="page"><div class="row spread"><h1>${esc(name)}</h1><span class="row"><button class="btn" data-act="ph-open">${esc(t("ph_title"))}</button><button class="btn" data-act="sh-back">${esc(t("back"))}</button></span></div>
+  return `<div class="page"><div class="row spread"><h1>${esc(name)}</h1><span class="row">${app.can("finance") ? `<button class="btn" data-act="ph-open">${esc(t("ph_title"))}</button>` : ""}<button class="btn" data-act="sh-back">${esc(t("back"))}</button></span></div>
     ${smartPanelsHTML(app, s)}
     <div class="panel"><div class="row"><textarea id="sh-in" class="input" rows="2" style="flex:1 1 220px;padding-block:8px" placeholder="${esc(t("shop_add_ph"))}" aria-label="${esc(t("shop_add_ph"))}" maxlength="500"></textarea>
       ${micButton(app)}${smartTextButton(app)}<button class="btn primary" data-act="sh-add">${esc(t("add"))}</button></div><p class="muted small">${esc(t("shop_add_hint"))}</p>

@@ -57,7 +57,7 @@ async function loadStatus(app) {
   const m = S(app);
   if (m.status || m.statusLoading) return;
   m.statusLoading = true;
-  try { m.status = await app.callWS({ type: "infinitix/receipt/status" }); } catch (e) { m.status = { ai_entities: [], error: e?.message || String(e) }; }
+  try { m.status = await app.callWS({ type: "infinitix/receipt/status" }); } catch (e) { m.status = { available: false, has_ai: false, error: e?.message || String(e) }; }
   m.statusLoading = false; app.render();
 }
 
@@ -65,16 +65,14 @@ async function scanImage(app, file, hint) {
   const m = S(app), { t } = app;
   m.busy = true; m.error = null; m.menu = false; if (m.image?.url) URL.revokeObjectURL(m.image.url);
   m.image = { url: URL.createObjectURL(file) }; m.open = true; m.items = []; m.kind = "image"; m.target = initialTarget(app); m.report = null; app.render();
-  let mediaId = null;
   try {
-    const ext = ({ "image/png": "png", "image/webp": "webp", "image/heic": "heic" })[file.type] || "jpg";
+    // The photo goes to INFINITIX (not to HA's admin-only media upload); the server lets the AI Task read it and deletes it again.
     const form = new FormData();
-    form.append("media_content_id", `media-source://media_source/${m.status.media_dir}`);
-    form.append("file", new File([file], `infinitix-import-${Date.now()}.${ext}`, { type: file.type || "image/jpeg" }));
-    const up = await app._hass.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body: form });
-    if (!up.ok) throw new Error(`${t("rc_upload_failed")} (${up.status})`);
-    mediaId = (await up.json()).media_content_id;
-    const res = await app.callWS({ type: "infinitix/receipt/scan", smart: true, media_content_id: mediaId, entity_id: m.status.ai_entities[0]?.entity_id });
+    form.append("smart", "1");
+    form.append("file", new File([file], `import.${file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"}`, { type: file.type || "image/jpeg" }));
+    const up = await app._hass.fetchWithAuth("/api/infinitix/receipt/scan", { method: "POST", body: form });
+    const res = await up.json().catch(() => ({}));
+    if (!up.ok) throw new Error(res.error || res.message || `${t("rc_upload_failed")} (${up.status})`);
     const receipt = res.image_type === "receipt" || (hint === "receipt" && res.image_type === "unknown");
     const dict = dictionary(app);
     m.meta = { type: res.image_type, hint, store: res.store, date: res.date, total: res.total, receipt };
@@ -88,10 +86,7 @@ async function scanImage(app, file, hint) {
     });
     if (!m.items.length) m.error = t("im_nothing");
   } catch (err) { m.error = err?.message || String(err); }
-  finally {
-    if (mediaId) app.callWS({ type: "media_source/local_source/remove", media_content_id: mediaId }).catch(() => {}); // the photo is not kept
-    m.busy = false; app.render();
-  }
+  finally { m.busy = false; app.render(); }
 }
 function unitFromWritten(u) {
   const w = String(u || "").toLowerCase().replace(/["'״׳.]/g, "").trim();
@@ -106,15 +101,16 @@ const ICON = { high: "●●●", mid: "●●○", low: "●○○" };
 
 export function importMenuHTML(app) {
   const m = S(app), { t } = app;
-  if (!app._isAdmin) return `<div class="panel im-menu"><button class="btn" disabled>📷 ${esc(t("im_scan"))}</button><p class="muted small">${esc(t("im_admin_only"))}</p></div>`;
+  if (!app.can("scan")) return "";   // the administrator can switch scanning on per user in System Settings
   loadStatus(app);
-  const ok = m.status?.ai_entities?.length;
+  const st = m.status;
+  const note = !st ? "…" : st.available ? "" : !st.has_ai ? t(app._isAdmin ? "rc_need_ai" : "rc_need_ai_user") : !st.has_media_dir ? t("rc_need_media") : st.error || "";
   return `<div class="panel im-menu"><button class="btn primary" data-act="im-menu" aria-expanded="${m.menu}">📷 ${esc(t("im_scan"))}</button>
-    ${m.menu ? (ok ? `<div class="row" style="margin-block-start:8px;flex-wrap:wrap">
+    ${m.menu ? (st?.available ? `<div class="row" style="margin-block-start:8px;flex-wrap:wrap">
       <label class="btn">${esc(t("im_receipt"))}<input type="file" accept="image/*" capture="environment" data-act="im-file" data-hint="receipt" class="im-file"></label>
       <label class="btn">${esc(t("im_list"))}<input type="file" accept="image/*" capture="environment" data-act="im-file" data-hint="list" class="im-file"></label>
       <label class="btn">${esc(t("im_gallery"))}<input type="file" accept="image/*" data-act="im-file" data-hint="gallery" class="im-file"></label></div>
-      <p class="muted small">${esc(t("im_privacy_img"))}</p>` : `<p class="muted">${esc(m.status ? t("rc_need_ai") : "…")}</p>`) : ""}</div>`;
+      <p class="muted small">${esc(t("im_privacy_img"))}</p>` : `<p class="muted">${esc(note)}</p>`) : ""}</div>`;
 }
 
 export function importReviewHTML(app) {
@@ -185,7 +181,7 @@ function readDom(app) {
 
 export async function importAct(app, act, el) {
   const m = S(app), { t } = app;
-  if (act === "im-menu") { m.menu = !m.menu; return app.render(); }
+  if (act === "im-menu") { m.menu = !m.menu; if (m.menu) m.status = null; return app.render(); }
   if (act === "im-mic") return listen(app);
   if (act === "im-text") { const v = app._app.querySelector("#sh-in")?.value || ""; if (!v.trim()) return app.toast(t("im_empty_text"), true); app._app.querySelector("#sh-in").value = ""; return startFromText(app, v, "manual"); }
   if (act === "im-file") { const f = el.files?.[0]; return f ? scanImage(app, f, el.dataset.hint) : undefined; }

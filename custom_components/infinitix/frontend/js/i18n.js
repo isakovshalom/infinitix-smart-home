@@ -36,7 +36,7 @@ export const STRINGS = {
     live: "שידור חי", snapshot: "תמונה", stream_unsupported: "הדפדפן אינו תומך בשידור חי מסוג זה. מוצגת תמונה מתעדכנת.",
     stream_failed: "לא ניתן להפעיל שידור חי",
     busy: "מבצע…", ok: "בוצע", failed: "הפעולה נכשלה",
-    demo_banner: "מצב הדגמה – נתונים מדומים, לא מחובר ל-Home Assistant",
+    demo_banner: "מצב הדגמה – הכול מדומה: מכשירים, רשימות, קניות קודמות, הצעות (כמו \"ביצים\") וקריאת תמונות. התקנה אמיתית מתחילה ריקה ומתחברת ל-Home Assistant",
     preview_banner: "תצוגה מקדימה – לא מופעלים התקנים",
     // admin / setup
     setup_needed_user: "ההגדרה הראשונית טרם הושלמה. פנו למנהל המערכת.",
@@ -123,7 +123,7 @@ export const STRINGS = {
     live: "Live", snapshot: "Snapshot", stream_unsupported: "This browser can't play this live stream type. Showing a refreshing snapshot.",
     stream_failed: "Could not start live stream",
     busy: "Working…", ok: "Done", failed: "Action failed",
-    demo_banner: "DEMO MODE – simulated data, not connected to Home Assistant",
+    demo_banner: "DEMO MODE – everything is simulated: devices, lists, past purchases, suggestions (such as \"eggs\") and photo reading. A real installation starts empty and connects to Home Assistant",
     preview_banner: "Preview – no devices are operated",
     setup_needed_user: "Initial setup is not finished yet. Please ask the administrator.",
     admin_only: "This action is for administrators only.",

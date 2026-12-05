@@ -51,22 +51,28 @@ async def _setup(hass):
 async def test_prices_any_user_set_admin_many_and_general_save_keeps_them(hass, hass_ws_client, hass_read_only_access_token):
     await _setup(hass)
     user = await hass_ws_client(hass, hass_read_only_access_token)
-    await user.send_json({"id": 1, "type": "infinitix/prices/set", "name": "Milk", "price": 6.9})
-    assert (await user.receive_json())["result"]["prices"]["milk"]["price"] == 6.9
-    await user.send_json({"id": 2, "type": "infinitix/prices/set_many", "items": [{"name": "x", "price": 1}]})
-    assert (await user.receive_json())["error"]["code"] == "unauthorized"
-    await user.send_json({"id": 3, "type": "infinitix/prices/set", "name": "Milk", "price": 0})
-    assert not (await user.receive_json())["success"]  # out of range
     admin = await hass_ws_client(hass)
-    await admin.send_json({"id": 1, "type": "infinitix/prices/set_many", "store": "Shufersal", "items": [{"name": "Bread", "price": 12}, {"name": "bad", "price": -3}]})
+    await admin.send_json({"id": 90, "type": "infinitix/prices/set", "name": "Milk", "price": 6.9})
+    assert (await admin.receive_json())["result"]["prices"]["milk"]["price"] == 6.9
+    # 0.11.0: a normal user has no money permission by default: no prices in, none out
+    await user.send_json({"id": 1, "type": "infinitix/prices/set", "name": "Milk", "price": 7})
+    assert (await user.receive_json())["error"]["code"] == "unauthorized"
+    await user.send_json({"id": 2, "type": "infinitix/prices/list"})
+    assert (await user.receive_json())["result"] == {"prices": {}, "hidden": True}
+    # ... but the default "scan" permission lets them save a scanned receipt, and they are told nothing about the money
+    await user.send_json({"id": 3, "type": "infinitix/prices/set_many", "items": [{"name": "x", "price": 1}]})
+    assert (await user.receive_json())["result"] == {"prices": {}, "purchase": None, "saved": 1}
+    await admin.send_json({"id": 91, "type": "infinitix/prices/set", "name": "Milk", "price": 0})
+    assert not (await admin.receive_json())["success"]  # out of range
+    await admin.send_json({"id": 92, "type": "infinitix/prices/set_many", "store": "Shufersal", "items": [{"name": "Bread", "price": 12}, {"name": "bad", "price": -3}]})
     prices = (await admin.receive_json())["result"]["prices"]
-    assert set(prices) == {"milk", "bread"} and prices["bread"]["store"] == "Shufersal"
+    assert set(prices) == {"milk", "x", "bread"} and prices["bread"]["store"] == "Shufersal"
     # a general config save with a stale copy must not overwrite prices
     cfg = hass.data[DOMAIN]["manager"].data | {"prices": {}}
-    await admin.send_json({"id": 2, "type": "infinitix/save_config", "config": cfg})
+    await admin.send_json({"id": 93, "type": "infinitix/save_config", "config": cfg})
     assert (await admin.receive_json())["success"]
-    await admin.send_json({"id": 3, "type": "infinitix/prices/list"})
-    assert set((await admin.receive_json())["result"]["prices"]) == {"milk", "bread"}
+    await admin.send_json({"id": 94, "type": "infinitix/prices/list"})
+    assert set((await admin.receive_json())["result"]["prices"]) == {"milk", "x", "bread"}
 
 
 async def test_receipt_scan_with_fake_ai_task(hass, hass_ws_client, hass_read_only_access_token):
