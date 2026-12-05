@@ -19,8 +19,8 @@ def test_diff_and_message():
 
 
 def test_validate_and_migrate():
-    assert validate_shopping(None) == {"push_services": []}
-    assert validate_shopping({"push_services": ["notify.mobile_app_a", "notify.mobile_app_a"]}) == {"push_services": ["notify.mobile_app_a"]}
+    assert validate_shopping(None) == {"push_services": [], "budget": None}
+    assert validate_shopping({"push_services": ["notify.mobile_app_a", "notify.mobile_app_a"]}) == {"push_services": ["notify.mobile_app_a"], "budget": None}
     for bad in ({"push_services": ["light.x"]}, {"push_services": "notify.a"}, {"push_services": ["notify.A b"]}, "x"):
         with pytest.raises(ConfigError):
             validate_shopping(bad)
