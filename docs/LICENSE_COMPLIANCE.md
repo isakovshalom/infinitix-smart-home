@@ -24,7 +24,7 @@ Settings > Licenses (generated at build time by the AboutLibraries Gradle plugin
 
 ## After syncing with upstream
 
-Move the `upstream-base-*` tag to the new upstream commit (see the upstream sync guide), update the
-tag name in `.github/workflows/infinitix-build.yml`, then run the check again.
+Move the `upstream-base-*` tag to the new upstream commit (see the upstream sync guide), update
+`UPSTREAM_BASE` in `.github/workflows/infinitix-build.yml` to that commit, then run the check again.
 
 This document describes the engineering measures; it is not legal advice.
