@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    INFINITIX Pro string overrides (English, default locale).
+    Strings here replace same-named strings from :common for the `infinitix` flavor only.
+    Phase 2: application name. Phase 3 overrides the remaining user-visible "Home Assistant" strings.
+-->
+<resources>
+    <string name="app_name" translatable="false">INFINITIX Pro</string>
+</resources>

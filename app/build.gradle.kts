@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.homeassistant.android.application)
     alias(libs.plugins.homeassistant.android.flavor)
+    // INFINITIX fork addition, must come after the flavor plugin. -PwhiteLabelBrand=none restores upstream.
+    id("infinitix.android.brand")
     alias(libs.plugins.homeassistant.android.dependencies)
     alias(libs.plugins.kotlin.parcelize)
 }

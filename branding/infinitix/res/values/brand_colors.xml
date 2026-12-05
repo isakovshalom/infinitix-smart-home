@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    INFINITIX Pro design tokens.
+    Must stay in sync with branding/infinitix/branding.json "colors"
+    (checked by scripts/branding/validate_branding.py).
+    Overrides the neutral defaults in app/src/main/res/values/brand_tokens.xml.
+-->
+<!-- UnusedResources: tokens are consumed from Phase 3 (theme); remove the ignore then. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <color name="brand_primary">#1473E6</color>
+    <color name="brand_accent">#25C7F7</color>
+    <color name="brand_background_dark">#07111F</color>
+    <color name="brand_surface_dark">#111D2E</color>
+    <color name="brand_background_light">#F4F7FB</color>
+    <color name="brand_text_on_dark">#FFFFFF</color>
+    <color name="brand_text_secondary">#A8B3C5</color>
+</resources>

@@ -92,6 +92,11 @@ gradlePlugin {
             id = libs.plugins.homeassistant.android.common.get().pluginId
             implementationClass = "AndroidCommonConventionPlugin"
         }
+        // INFINITIX fork addition: white-label brand flavor (see WhiteLabelBrandConventionPlugin).
+        register("whiteLabelBrand") {
+            id = "infinitix.android.brand"
+            implementationClass = "WhiteLabelBrandConventionPlugin"
+        }
         register("androidCompose") {
             id = libs.plugins.homeassistant.android.compose.get().pluginId
             implementationClass = "AndroidComposeConventionPlugin"

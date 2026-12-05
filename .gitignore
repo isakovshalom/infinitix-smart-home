@@ -374,3 +374,10 @@ merged_results.sarif
 !.claude/skills
 !.claude/settings.json
 .cursor
+
+# INFINITIX fork: never commit signing material, real Firebase configs or Play credentials.
+# (google-services.json, *.jks and *.keystore are already ignored above.)
+keystore.properties
+signing.properties
+*.p12
+play-service-account*.json

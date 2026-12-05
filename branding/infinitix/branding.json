@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "brandId": "infinitix",
+  "identity": {
+    "appName": "INFINITIX Pro",
+    "companyName": "INFINITIX",
+    "applicationId": "com.infinitix.pro",
+    "attribution": "Powered by open-source Home Assistant technology"
+  },
+  "support": {
+    "email": "PLACEHOLDER_support@infinitix.co.il",
+    "phone": "PLACEHOLDER_+972-0-000-0000",
+    "website": "https://infinitix.co.il",
+    "privacyPolicyUrl": "https://PLACEHOLDER.infinitix.co.il/privacy",
+    "termsUrl": "https://PLACEHOLDER.infinitix.co.il/terms"
+  },
+  "server": {
+    "defaultServerUrl": "",
+    "defaultDashboardPath": "/infinitix/home"
+  },
+  "push": {
+    "relayUrl": "",
+    "rateLimitUrl": ""
+  },
+  "localization": {
+    "defaultLanguage": "he",
+    "supportedLanguages": ["he", "en"]
+  },
+  "colors": {
+    "primary": "#1473E6",
+    "accent": "#25C7F7",
+    "backgroundDark": "#07111F",
+    "surfaceDark": "#111D2E",
+    "backgroundLight": "#F4F7FB",
+    "textOnDark": "#FFFFFF",
+    "textSecondary": "#A8B3C5"
+  },
+  "features": {
+    "kioskMode": true,
+    "installerMode": true,
+    "qrProvisioning": true,
+    "appLock": true,
+    "serverDiscovery": true,
+    "manualServerEntry": true,
+    "nfc": true,
+    "widgets": true,
+    "assist": true
+  },
+  "assets": {
+    "primaryLogo": "logos/export/infinitix_pro_mark_on_dark.svg",
+    "primaryLogoOnLight": "logos/export/infinitix_pro_mark_on_light.svg",
+    "symbol": "logos/export/infinitix_x_symbol.svg",
+    "wordmarkOnLight": "logos/export/infinitix_wordmark_on_light.png",
+    "wordmarkOnDark": "logos/export/infinitix_wordmark_on_dark.png"
+  }
+}
