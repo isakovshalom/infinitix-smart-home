@@ -1,0 +1,22 @@
+INFINITIX Pro
+Copyright 2026 INFINITIX
+
+This product is a modified version of the Home Assistant Companion for Android
+(https://github.com/home-assistant/android), Copyright the Home Assistant
+Companion for Android contributors, licensed under the Apache License,
+Version 2.0. The full license text is in LICENSE.md and in the app under
+Settings > Licenses.
+
+INFINITIX's modifications and additions are also licensed under the Apache
+License, Version 2.0. Files of the original work that INFINITIX changed carry a
+"Modified by INFINITIX" notice and are listed in docs/MODIFIED_UPSTREAM_FILES.md.
+Files added by INFINITIX carry an "INFINITIX fork addition" notice or live under
+branding/, scripts/branding/, scripts/legal/ and docs/.
+
+This product is not affiliated with, endorsed by or sponsored by the Home
+Assistant project, Nabu Casa or the Open Home Foundation. Their names are used
+here only to describe the origin of the Work, as permitted by section 6 of the
+Apache License. No trademark rights are granted or claimed.
+
+Third-party libraries included in the app are listed, with their licenses, in
+the app under Settings > Licenses.

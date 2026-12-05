@@ -23,6 +23,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Apache License 2.0 compliance (section 4)
+        run: |
+          git fetch --depth=1 origin tag upstream-base-f0e71ae
+          python3 scripts/legal/check_apache_compliance.py --base upstream-base-f0e71ae
       - name: Validate branding/infinitix
         run: python3 scripts/branding/validate_branding.py --brand infinitix
       - name: Validator unit tests

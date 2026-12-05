@@ -1,3 +1,5 @@
+// Modified by INFINITIX (2026): registers the infinitix.android.brand convention plugin.
+
 import dev.detekt.gradle.Detekt
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jlleitschuh.gradle.ktlint.reporter.ReporterType

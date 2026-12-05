@@ -1,0 +1,15 @@
+{
+  "uniqueId": "io.homeassistant:home-assistant-companion-android",
+  "developers": [
+    {
+      "name": "Home Assistant Companion for Android contributors"
+    }
+  ],
+  "artifactVersion": "",
+  "description": "INFINITIX Pro is a modified version of the Home Assistant Companion for Android. Modifications Copyright 2026 INFINITIX, also licensed under the Apache License 2.0. Not affiliated with or endorsed by the Home Assistant project.",
+  "name": "Home Assistant Companion for Android (original work)",
+  "website": "https://github.com/home-assistant/android",
+  "licenses": [
+    "Apache-2.0"
+  ]
+}

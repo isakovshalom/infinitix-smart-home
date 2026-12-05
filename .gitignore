@@ -1,3 +1,4 @@
+# Modified by INFINITIX (2026): ignore rules for signing material and Play credentials added at the end.
 # Created by https://www.toptal.com/developers/gitignore/api/androidstudio,gradle,kotlin,macos,windows,linux,ruby,fastlane
 # Edit at https://www.toptal.com/developers/gitignore?templates=androidstudio,gradle,kotlin,macos,windows,linux,ruby,fastlane
 

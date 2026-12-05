@@ -1,3 +1,5 @@
+// Modified by INFINITIX (2026): hides the upstream project branding and logo dots in white-label builds.
+
 package io.homeassistant.companion.android.loading
 
 import android.annotation.SuppressLint

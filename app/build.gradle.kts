@@ -1,3 +1,5 @@
+// Modified by INFINITIX (2026): applies the infinitix.android.brand white-label plugin.
+
 plugins {
     alias(libs.plugins.homeassistant.android.application)
     alias(libs.plugins.homeassistant.android.flavor)
