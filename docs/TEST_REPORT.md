@@ -35,7 +35,7 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
    **home-page widget** (items left, last three added, progress %, estimate, quick-add, open list).
 3. The home-page shopping shortcut button was replaced by this widget.
 
-**Verified:** pytest **93 passed** (+4: budget validation); demo harness in Chromium: widget quick-add with Enter, suggestion shown and added, budget set → over-budget warning, Shopping Mode tick + undo + exit, Home Assistant drawer entry absent, no console errors.
+**Verified:** pytest **96 passed** (+7: budget validation); demo harness in Chromium: widget quick-add with Enter, suggestion shown and added, budget set → over-budget warning, Shopping Mode tick + undo + exit, Home Assistant drawer entry absent, no console errors.
 **Not verified:** voice input (needs a real microphone and browser), screen wake lock on a real phone, widget and mode on a running Home Assistant.
 **Not built from the brief (needs a different architecture, not an extension):** own database with households/roles/stores/product aliases, quantities/units/priority/images/notes per item, barcode scanning,
 offline queue with conflict handling, location-based and quiet-hours notifications, monthly-budget notifications, webhook API, a "list completed" event and a remaining-items sensor
