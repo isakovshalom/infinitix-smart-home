@@ -117,3 +117,65 @@ async def test_test_notification_reaches_only_that_users_phones(hass, hass_ws_cl
     await admin.send_json({"id": 2, "type": "infinitix/user_notify/test", "user_id": hass_read_only_user.id})
     assert (await admin.receive_json())["result"]["results"] == {"notify.mobile_app_dana_phone": "ok"}
     assert [n for n, _ in pushes] == ["Admin phone", "Dana phone"]
+
+
+# ---- rules: schedule / condition / pause (0.9.5) ----
+
+from datetime import datetime  # noqa: E402
+
+from custom_components.infinitix import user_notify as un  # noqa: E402
+
+
+def test_rule_validation():
+    ok = validate_user_notify({"u": {"categories": {"camera": True}, "rules": {"camera": {"mode": "schedule", "from": "23:00", "to": "06:30", "days": [5, 0, 0], "cooldown": 15}}}})
+    assert ok["u"]["rules"]["camera"]["days"] == [0, 5]
+    for bad in ({"mode": "x"}, {"from": "25:00"}, {"days": []}, {"days": [7]}, {"cooldown": 7}, "str"):
+        with pytest.raises(ConfigError):
+            validate_user_notify({"u": {"categories": {}, "rules": {"camera": bad}}})
+
+
+async def test_rule_allows_schedule_and_conditions(hass):
+    sun = datetime(2026, 12, 6, 23, 30)  # a Sunday evening
+    night = {**un.DEFAULT_RULE, "mode": "schedule", "from": "22:00", "to": "07:00", "days": [0]}  # only the night that starts on Sunday
+    assert un.rule_allows(hass, night, sun)
+    assert un.rule_allows(hass, night, datetime(2026, 12, 7, 6, 0))  # Monday 06:00 is still Sunday's night
+    assert not un.rule_allows(hass, night, datetime(2026, 12, 7, 23, 30))  # Monday night is not ticked
+    assert not un.rule_allows(hass, night, datetime(2026, 12, 6, 12, 0))
+    day = {**un.DEFAULT_RULE, "mode": "schedule", "from": "08:00", "to": "17:00"}
+    assert un.rule_allows(hass, day, datetime(2026, 12, 9, 8, 0)) and not un.rule_allows(hass, day, datetime(2026, 12, 9, 17, 0))
+    armed = {**un.DEFAULT_RULE, "mode": "armed"}
+    assert not un.rule_allows(hass, armed, sun)  # no panel at all -> not armed
+    hass.states.async_set("alarm_control_panel.home", "armed_away")
+    assert un.rule_allows(hass, armed, sun)
+    away = {**un.DEFAULT_RULE, "mode": "away"}
+    assert not un.rule_allows(hass, away, sun)  # no person entities -> unknown, not "away"
+    hass.states.async_set("person.a", "home")
+    hass.states.async_set("person.b", "not_home")
+    assert not un.rule_allows(hass, away, sun)
+    hass.states.async_set("person.a", "not_home")
+    assert un.rule_allows(hass, away, sun)
+
+
+async def test_recipients_apply_rules_cooldown_and_urgent(hass, hass_admin_user):
+    pushes = []
+    _phone(hass, hass_admin_user, "Admin phone", pushes)
+    data = {"user_notify": {hass_admin_user.id: {"categories": {"camera": True, "leak": True}, "rules": {
+        "camera": {"mode": "armed", "cooldown": 15}, "leak": {"mode": "armed", "cooldown": 15}}}}}
+    assert un.recipients(hass, data, "camera") == []  # condition not met
+    hass.states.async_set("alarm_control_panel.home", "armed_home")
+    assert un.recipients(hass, data, "camera") == ["notify.mobile_app_admin_phone"]
+    assert un.recipients(hass, data, "camera") == []  # paused for 15 minutes after the first one
+    hass.states.async_set("alarm_control_panel.home", "disarmed")
+    assert un.recipients(hass, data, "leak", urgent=True) == ["notify.mobile_app_admin_phone"]  # urgent ignores rules
+
+
+async def test_set_rules_via_websocket(hass, hass_ws_client, hass_admin_user):
+    await _setup(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "infinitix/user_notify/set", "categories": {"camera": True}, "rules": {"camera": {"mode": "schedule", "from": "23:00", "to": "06:00", "cooldown": 30}}})
+    r = (await ws.receive_json())["result"]
+    assert r["rules"]["camera"]["mode"] == "schedule" and r["rules"]["camera"]["cooldown"] == 30 and r["rules"]["alarm"]["mode"] == "always"
+    await ws.send_json({"id": 2, "type": "infinitix/user_notify/set", "rules": {"camera": {"from": "99:99"}}})
+    assert (await ws.receive_json())["success"] is False
+    await ws.send_json({"id": 3, "type": "infinitix/user_notify/get"})
+    assert (await ws.receive_json())["result"]["me"]["rules"]["camera"]["to"] == "06:00"

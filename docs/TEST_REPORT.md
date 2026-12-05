@@ -24,6 +24,18 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.9.5 (2026-12-05) – when alerts reach me: schedule, condition, pause
+- Removed the "open shopping list" box from "My phone notifications" (the list stays in the ☰ menu and on the home page).
+- For each ticked alert type, per person: **when** – always / only at certain hours and days (overnight windows supported) / only while the
+  alarm is armed / only when nobody is home (every `person` entity not_home) – and a **gap** (no limit, 1, 5, 15, 30, 60, 180 min).
+  Urgent alerts (alarm going off, smoke/gas, leak) ignore all of this. Rules are stored per user (`user_notify[uid].rules`, storage v10 unchanged:
+  additive key), validated on save.
+- Verified: pytest **82 passed** (+4: validation, schedule/armed/away logic incl. overnight windows, gap + urgent bypass, ws round-trip).
+  Live HA 2026.11.1 with a real `mobile_app` registration: camera motion while the panel is disarmed -> no push; while armed -> push to that
+  user's phone; a second motion inside the 5-minute gap -> none; invalid rule rejected (`invalid_format`); in the browser mode/time/gap persist
+  across reload; shopping box gone. Not verified: real phones, "away" with real person entities, the schedule against real clock time on a live
+  HA (covered by unit tests with fixed times).
+
 ## 0.9.4 (2026-12-05) – your logo in the side menu
 The side menu header shows the INFINITIX logo (`frontend/brand/infinitix-logo.png`, dark-theme variant `-dark.png`, taken from the repo's own files).
 If the image cannot be loaded the word INFINITIX is shown instead. Verified in Chromium (demo page): image loads (440 px wide), drawer renders.

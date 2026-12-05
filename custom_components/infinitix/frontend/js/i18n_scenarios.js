@@ -3,6 +3,7 @@
 
 export const SCENARIO_STRINGS = {
   he: {
+    mn_when: "מתי לשלוח:", mn_mode_always: "תמיד", mn_mode_schedule: "רק בשעות מסוימות", mn_mode_armed: "רק כשהאזעקה דרוכה", mn_mode_away: "רק כשאף אחד לא בבית", mn_from: "משעה", mn_to: "עד שעה", mn_days: "ימים", mn_day0: "א׳", mn_day1: "ב׳", mn_day2: "ג׳", mn_day3: "ד׳", mn_day4: "ה׳", mn_day5: "ו׳", mn_day6: "ש׳", mn_days_min: "צריך לבחור לפחות יום אחד.", mn_cool: "מרווח בין התראות:", mn_cool_0: "בלי הגבלה", mn_cool_n: "לא יותר מפעם ב-{n} דקות", mn_urgent: "התראות דחופות (אזעקה שהופעלה, עשן וגז, נזילה) נשלחות תמיד, בלי קשר לשעות, לתנאי או למרווח.",
     mn_by_cat: "לפי סוג התראה", mn_by_cat_d: "לכל סוג התראה סמנו מי מקבל אותה בטלפון. למשל: תנועה במצלמה ואזעקה להורים, והוספה לרשימת הקניות לכולם.", mn_me_name: "{n} (אני)", mn_n_phones: "{n} טלפונים", mn_no_phone_short: "אין טלפון רשום",
     dm_menu: "תפריט", dm_home: "ניווט", dm_me: "שלי", dm_manage: "ניהול הבית", dm_system: "מערכת", dm_ha: "פתיחת תפריט Home Assistant",
     mn_shop_short: "פותחים את הרשימה, מחירים וסריקת קבלה", mn_title_short: "הטלפונים שלי ואילו התראות לקבל",
@@ -73,6 +74,7 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "הופעל: {name}", sc_quick_failed: "ההפעלה נכשלה",
   },
   en: {
+    mn_when: "When to send:", mn_mode_always: "Always", mn_mode_schedule: "Only at certain times", mn_mode_armed: "Only while the alarm is armed", mn_mode_away: "Only when nobody is home", mn_from: "From", mn_to: "Until", mn_days: "Days", mn_day0: "Sun", mn_day1: "Mon", mn_day2: "Tue", mn_day3: "Wed", mn_day4: "Thu", mn_day5: "Fri", mn_day6: "Sat", mn_days_min: "Pick at least one day.", mn_cool: "Gap between alerts:", mn_cool_0: "No limit", mn_cool_n: "At most once every {n} minutes", mn_urgent: "Urgent alerts (alarm going off, smoke and gas, leak) are always sent, regardless of times, conditions or gap.",
     mn_by_cat: "By alert type", mn_by_cat_d: "For each alert type, tick who receives it on their phone. For example camera motion and alarm to the parents, shopping list additions to everyone.", mn_me_name: "{n} (me)", mn_n_phones: "{n} phone(s)", mn_no_phone_short: "no phone registered",
     dm_menu: "Menu", dm_home: "Navigate", dm_me: "Mine", dm_manage: "Manage the home", dm_system: "System", dm_ha: "Open the Home Assistant menu",
     mn_shop_short: "Open the list, prices and receipt scan", mn_title_short: "My phones and which alerts to get",
@@ -143,6 +145,7 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "Ran: {name}", sc_quick_failed: "Could not run it",
   },
   ru: {
+    mn_when: "Когда отправлять:", mn_mode_always: "Всегда", mn_mode_schedule: "Только в определённое время", mn_mode_armed: "Только при включённой охране", mn_mode_away: "Только когда никого нет дома", mn_from: "С", mn_to: "До", mn_days: "Дни", mn_day0: "Вс", mn_day1: "Пн", mn_day2: "Вт", mn_day3: "Ср", mn_day4: "Чт", mn_day5: "Пт", mn_day6: "Сб", mn_days_min: "Выберите хотя бы один день.", mn_cool: "Интервал между оповещениями:", mn_cool_0: "Без ограничений", mn_cool_n: "Не чаще раза в {n} мин.", mn_urgent: "Срочные оповещения (сработавшая тревога, дым и газ, протечка) отправляются всегда, независимо от времени, условий и интервала.",
     mn_by_cat: "По типу оповещения", mn_by_cat_d: "Для каждого типа оповещения отметьте, кто получает его на телефон. Например, движение камеры и тревога - родителям, добавления в список покупок - всем.", mn_me_name: "{n} (я)", mn_n_phones: "телефонов: {n}", mn_no_phone_short: "телефон не зарегистрирован",
     dm_menu: "Меню", dm_home: "Навигация", dm_me: "Моё", dm_manage: "Управление домом", dm_system: "Система", dm_ha: "Открыть меню Home Assistant",
     mn_shop_short: "Список, цены и сканирование чека", mn_title_short: "Мои телефоны и какие оповещения получать",

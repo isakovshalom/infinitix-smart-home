@@ -138,15 +138,16 @@ class SecurityNotifier:
         if hit is None:
             return
         cfg = self.settings
-        # shared devices chosen by the admin (Settings) plus each person's own phones that opted in to this category
-        shared = cfg.get("services", []) if cfg.get("categories", DEFAULT_CATEGORIES).get(hit[0], False) else []
-        personal = recipients(self.hass, self._manager.data, hit[0])
-        targets = sorted(set(shared) | set(personal))
-        if not targets:
-            return
+        urgent = hit[1] in URGENT or hit[0] in ("smoke", "leak")
         now = time.monotonic()
         if now - self._last.get(eid, -1e9) < cfg.get("cooldown", DEFAULT_COOLDOWN) and hit[1] != "alarm_triggered":
             return  # an alarm going off is never rate-limited
+        # shared devices chosen by the admin (Settings) plus each person's own phones that opted in and whose rule allows it now
+        shared = cfg.get("services", []) if cfg.get("categories", DEFAULT_CATEGORIES).get(hit[0], False) else []
+        personal = recipients(self.hass, self._manager.data, hit[0], urgent=urgent)
+        targets = sorted(set(shared) | set(personal))
+        if not targets:
+            return
         self._last[eid] = now
         self.hass.async_create_task(self._send(eid, hit, new, targets))
 

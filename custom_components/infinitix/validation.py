@@ -194,19 +194,38 @@ def validate_music_accounts(raw: Any) -> dict[str, str]:
 
 
 def validate_user_notify(raw: Any) -> dict[str, dict[str, Any]]:
-    """{HA user id: {"categories": {alarm, camera, smoke, leak, door, shopping: bool}}}."""
-    from .user_notify import CATEGORIES
+    """{HA user id: {"categories": {cat: bool}, "rules": {cat: {mode, from, to, days, cooldown}}}}."""
+    import re
+
+    from .user_notify import CATEGORIES, COOLDOWNS, DEFAULT_RULE, RULE_MODES
 
     if raw is None:
         return {}
     if not isinstance(raw, dict) or len(raw) > 200:
         raise ConfigError("user_notify must be an object with at most 200 entries")
+    hhmm = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
     out: dict[str, dict[str, Any]] = {}
     for user_id, conf in raw.items():
         cats = conf.get("categories", {}) if isinstance(conf, dict) else None
-        if not isinstance(user_id, str) or not 0 < len(user_id) <= 64 or not isinstance(cats, dict) or any(k not in CATEGORIES for k in cats):
-            raise ConfigError("user_notify entries must be user id -> {categories: {...}}")
-        out[user_id] = {"categories": {c: bool(cats.get(c, False)) for c in CATEGORIES}}
+        rules = conf.get("rules", {}) if isinstance(conf, dict) else None
+        if not isinstance(user_id, str) or not 0 < len(user_id) <= 64 or not isinstance(cats, dict) or not isinstance(rules, dict) or any(k not in CATEGORIES for k in [*cats, *rules]):
+            raise ConfigError("user_notify entries must be user id -> {categories: {...}, rules: {...}}")
+        clean_rules = {}
+        for cat, rule in rules.items():
+            if not isinstance(rule, dict):
+                raise ConfigError("a notification rule must be an object")
+            merged = {**DEFAULT_RULE, **rule}
+            days = merged["days"]
+            if (
+                merged["mode"] not in RULE_MODES
+                or not isinstance(merged["from"], str) or not hhmm.match(merged["from"])
+                or not isinstance(merged["to"], str) or not hhmm.match(merged["to"])
+                or not isinstance(days, list) or not days or any(isinstance(d, bool) or not isinstance(d, int) or not 0 <= d <= 6 for d in days)
+                or merged["cooldown"] not in COOLDOWNS
+            ):
+                raise ConfigError("invalid notification rule")
+            clean_rules[cat] = {"mode": merged["mode"], "from": merged["from"], "to": merged["to"], "days": sorted(set(days)), "cooldown": merged["cooldown"]}
+        out[user_id] = {"categories": {c: bool(cats.get(c, False)) for c in CATEGORIES}, "rules": clean_rules}
     return out
 
 

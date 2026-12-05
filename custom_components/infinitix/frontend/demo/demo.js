@@ -21,8 +21,9 @@ if (params.get("done") !== "0") { // the wizard is skipped by default; add ?done
 const IS_ADMIN = location.hash !== "#member"; // #member shows what a household member sees
 addEventListener("hashchange", () => location.reload());
 const CATS = ["alarm", "camera", "smoke", "leak", "door", "shopping"];
+const RULE = () => ({ mode: "always", from: "22:00", to: "07:00", days: [0, 1, 2, 3, 4, 5, 6], cooldown: 0 });
 const people = {
-  me: { user_id: "u-me", name: "דנה כהן", phones: [{ service: "notify.mobile_app_pixel_dana", name: "Pixel של דנה" }], categories: { alarm: true, camera: true, smoke: true, leak: true, door: false, shopping: true } },
+  me: { user_id: "u-me", name: "דנה כהן", phones: [{ service: "notify.mobile_app_pixel_dana", name: "Pixel של דנה" }], categories: { alarm: true, camera: true, smoke: true, leak: true, door: false, shopping: true }, rules: { camera: { ...RULE(), mode: "schedule", from: "23:00", to: "06:00", cooldown: 15 } } },
   yossi: { user_id: "u-yossi", name: "יוסי כהן", phones: [{ service: "notify.mobile_app_iphone_yossi", name: "iPhone של יוסי" }], categories: { alarm: true, camera: false, smoke: true, leak: true, door: false, shopping: true } },
   noa: { user_id: "u-noa", name: "נועה כהן", phones: [], categories: { alarm: false, camera: false, smoke: false, leak: false, door: false, shopping: true } },
 };
@@ -31,6 +32,7 @@ let todo = [
   { uid: "3", summary: "עגבניות", status: "needs_action" }, { uid: "4", summary: "אורז", status: "completed" },
 ];
 let prices = { "חלב 3%": { price: 6.9, store: "שופרסל" }, "עגבניות": { price: 9.9, store: "" } };
+for (const p of Object.values(people)) { const own = p.rules || {}; p.rules = {}; for (const c of CATS) p.rules[c] = { ...RULE(), ...(own[c] || {}) }; }
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const panel = document.createElement("infinitix-panel");
 document.body.append(panel);
@@ -103,7 +105,7 @@ function makeHass() {
           const row = msg.user_id ? Object.values(people).find((p) => p.user_id === msg.user_id) : people.me;
           if (!row) throw new Error("unknown user");
           if (msg.user_id && !IS_ADMIN) throw new Error("only an administrator can change another person's notifications");
-          Object.assign(row.categories, msg.categories); return { categories: clone(row.categories) };
+          Object.assign(row.categories, msg.categories || {}); for (const [c, r] of Object.entries(msg.rules || {})) row.rules[c] = { ...RULE(), ...r }; return { categories: clone(row.categories), rules: clone(row.rules) };
         }
         case "infinitix/user_notify/test": {
           const row = msg.user_id ? Object.values(people).find((p) => p.user_id === msg.user_id) : people.me;

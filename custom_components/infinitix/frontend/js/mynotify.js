@@ -31,6 +31,20 @@ async function load(app) {
   if (app._view.name === "mynotify") app.render();
 }
 
+const COOL = [0, 1, 5, 15, 30, 60, 180];
+const MODES = ["always", "schedule", "armed", "away"];
+
+/** Under a ticked alert type: when to send it (always / hours / only while armed / only when nobody is home) and a pause between alerts. */
+function rulesBlock(app, row, c) {
+  const { t } = app, uid = row.user_id, r = row.rules?.[c] || { mode: "always", from: "22:00", to: "07:00", days: [0, 1, 2, 3, 4, 5, 6], cooldown: 0 };
+  const attrs = (field) => `data-act="mn-rule" data-uid="${esc(uid)}" data-cat="${c}" data-field="${field}"`;
+  const schedule = r.mode === "schedule" ? `<div class="row" style="flex-wrap:wrap;gap:8px"><label>${esc(t("mn_from"))} <input type="time" ${attrs("from")} value="${esc(r.from)}"></label><label>${esc(t("mn_to"))} <input type="time" ${attrs("to")} value="${esc(r.to)}"></label></div>
+      <div class="row" style="flex-wrap:wrap;gap:4px" role="group" aria-label="${esc(t("mn_days"))}">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<label class="chip"><input type="checkbox" ${attrs("day")} data-day="${d}" ${r.days.includes(d) ? "checked" : ""}> ${esc(t(`mn_day${d}`))}</label>`).join("")}</div>` : "";
+  return `<div class="mn-rule" style="margin-inline-start:34px;margin-block-end:10px;display:grid;gap:6px">
+    <label>${esc(t("mn_when"))} <select ${attrs("mode")}>${MODES.map((m) => `<option value="${m}" ${r.mode === m ? "selected" : ""}>${esc(t(`mn_mode_${m}`))}</option>`).join("")}</select></label>${schedule}
+    <label>${esc(t("mn_cool"))} <select ${attrs("cooldown")}>${COOL.map((m) => `<option value="${m}" ${r.cooldown === m ? "selected" : ""}>${esc(m === 0 ? t("mn_cool_0") : t("mn_cool_n", { n: m }))}</option>`).join("")}</select></label></div>`;
+}
+
 function person(app, row, mine) {
   const { t } = app, s = st(app), uid = row.user_id, res = s.result[uid];
   const msg = res ? `<p class="${Object.values(res).every((v) => v === "ok") ? "muted" : "note"}" role="status">${esc(Object.values(res).every((v) => v === "ok") ? t("mn_test_ok", { n: Object.keys(res).length }) : t("mn_test_fail"))}${Object.entries(res).filter(([, v]) => v !== "ok").map(([k, v]) => `<br><span dir="ltr">${esc(k)}: ${esc(v)}</span>`).join("")}</p>` : "";
@@ -39,7 +53,8 @@ function person(app, row, mine) {
     ${row.phones.length ? `<ul class="plain">${row.phones.map((p) => `<li>📱 ${esc(p.name)} <span class="muted small" dir="ltr">${esc(p.service)}</span></li>`).join("")}</ul>` : `<p class="note">${esc(mine ? t("mn_no_phone") : t("mn_no_phone_other"))}</p>`}
     <h3>${esc(t("mn_cats"))}</h3>
     ${CATS.map((c) => `<label class="row" style="min-height:44px;align-items:flex-start"><input type="checkbox" class="chk" data-act="mn-cat" data-uid="${esc(uid)}" data-cat="${c}" ${row.categories[c] ? "checked" : ""} ${s.busy === uid ? "disabled" : ""}>
-      <span><b>${esc(t(`pu_cat_${c === "shopping" ? "shopping" : c}`))}</b><br><span class="muted small">${esc(t(`pu_cat_${c}_d`))}</span></span></label>`).join("")}
+      <span><b>${esc(t(`pu_cat_${c === "shopping" ? "shopping" : c}`))}</b><br><span class="muted small">${esc(t(`pu_cat_${c}_d`))}</span></span></label>${row.categories[c] && c !== "smoke" && c !== "leak" ? rulesBlock(app, row, c) : ""}`).join("")}
+    <p class="muted small">${esc(t("mn_urgent"))}</p>
     <div class="row"><button class="btn" data-act="mn-test" data-uid="${esc(uid)}" ${row.phones.length && s.busy !== uid ? "" : "disabled"}>${esc(t("mn_test"))}</button></div>${msg}</div>`;
 }
 
@@ -56,10 +71,9 @@ function byCategory(app, d) {
 export function renderMyNotify(app) {
   const { t } = app, s = st(app);
   if (!s.data && !s.loading && !s.error) load(app);
-  const d = s.data, eid = shoppingEid(app);
+  const d = s.data;
   return `<div class="page"><div class="row spread"><h1>${esc(t("mn_title"))}</h1><button class="btn" data-act="mn-back">${esc(t("back"))}</button></div>
     <p class="muted">${esc(t("mn_note"))}</p>
-    ${eid ? `<div class="panel"><div class="row spread"><span><b>${esc(t("mn_shop"))}</b><br><span class="muted small">${esc(t("mn_shop_d"))}</span></span><button class="btn primary" data-act="mn-shop">${esc(t("mn_shop_open"))}</button></div></div>` : `<div class="panel"><p class="muted">${esc(t("mn_no_list"))}</p></div>`}
     ${s.error ? `<p class="note" role="alert">${esc(s.error)}</p>` : ""}
     ${d ? person(app, d.me, true) : `<p class="muted">…</p>`}
     ${d && app._isAdmin && d.users.length ? byCategory(app, d) : ""}
@@ -82,6 +96,18 @@ export async function myNotifyAct(app, act, el) {
       const r = await app.callWS({ type: "infinitix/user_notify/set", ...(uid === d.me.user_id ? {} : { user_id: uid }), categories: { [el.dataset.cat]: el.checked } });
       row.categories = r.categories; s.error = null;
     } catch (err) { row.categories[el.dataset.cat] = prev; s.error = err?.message || String(err); }
+    s.busy = null; return app.render();
+  }
+  if (act === "mn-rule") {
+    const cat = el.dataset.cat, cur = { ...(row.rules?.[cat] || { mode: "always", from: "22:00", to: "07:00", days: [0, 1, 2, 3, 4, 5, 6], cooldown: 0 }) }, f = el.dataset.field;
+    if (f === "day") { const d = Number(el.dataset.day), set = new Set(cur.days); el.checked ? set.add(d) : set.delete(d); if (!set.size) { app.toast(app.t("mn_days_min"), true); return app.render(); } cur.days = [...set].sort(); }
+    else cur[f] = f === "cooldown" ? Number(el.value) : el.value;
+    if (f === "from" || f === "to") { if (!el.value) return app.render(); }
+    const prev = row.rules?.[cat]; row.rules = { ...(row.rules || {}), [cat]: cur }; s.busy = uid; app.render();
+    try {
+      const r = await app.callWS({ type: "infinitix/user_notify/set", ...(uid === d.me.user_id ? {} : { user_id: uid }), rules: { [cat]: cur } });
+      row.rules = r.rules; s.error = null;
+    } catch (err) { row.rules = { ...(row.rules || {}), [cat]: prev }; s.error = err?.message || String(err); }
     s.busy = null; return app.render();
   }
   if (act === "mn-test") {

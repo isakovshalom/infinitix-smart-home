@@ -15,9 +15,12 @@ config: ``{user_id: {"categories": {...}}}``.  Not verified on real phones.
 
 from __future__ import annotations
 
+import time
+from datetime import datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
 CATEGORIES = ("alarm", "camera", "smoke", "leak", "door", "shopping")
@@ -39,17 +42,73 @@ def phones_of(hass: HomeAssistant, user_id: str) -> list[dict[str, str]]:
     return sorted(out, key=lambda p: p["service"])
 
 
+RULE_MODES = ("always", "schedule", "armed", "away")
+COOLDOWNS = (0, 1, 5, 15, 30, 60, 180)  # minutes between two alerts of one type for one person
+DEFAULT_RULE = {"mode": "always", "from": "22:00", "to": "07:00", "days": [0, 1, 2, 3, 4, 5, 6], "cooldown": 0}
+
+
 def prefs_of(data: dict[str, Any], user_id: str) -> dict[str, bool]:
     saved = (data.get("user_notify") or {}).get(user_id, {}).get("categories", {})
     return {c: bool(saved.get(c, DEFAULT_CATEGORIES[c])) for c in CATEGORIES}
 
 
-def recipients(hass: HomeAssistant, data: dict[str, Any], category: str, exclude_user: str | None = None) -> list[str]:
-    """notify.<service> names of every phone whose owner switched ``category`` on."""
+def rules_of(data: dict[str, Any], user_id: str) -> dict[str, dict[str, Any]]:
+    saved = (data.get("user_notify") or {}).get(user_id, {}).get("rules", {})
+    return {c: {**DEFAULT_RULE, **(saved.get(c) or {})} for c in CATEGORIES}
+
+
+def _minutes(hhmm: str) -> int:
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def rule_allows(hass: HomeAssistant, rule: dict[str, Any], now: datetime) -> bool:
+    """Does this person's own rule let an alert through right now?"""
+    mode = rule.get("mode", "always")
+    if mode == "always":
+        return True
+    if mode == "armed":
+        return any(s.state.startswith("armed") for s in hass.states.async_all("alarm_control_panel"))
+    if mode == "away":  # nobody is home: every person entity that exists is away
+        people = hass.states.async_all("person")
+        return bool(people) and all(p.state != "home" for p in people)
+    if mode == "schedule":
+        start, end, cur = _minutes(rule["from"]), _minutes(rule["to"]), now.hour * 60 + now.minute
+        today = (now.weekday() + 1) % 7  # 0 = Sunday
+        days = set(rule.get("days", range(7)))
+        if start <= end:  # same-day window
+            return today in days and start <= cur < end
+        if cur >= start:  # evening part of an overnight window belongs to today
+            return today in days
+        return cur < end and (today - 1) % 7 in days  # morning part belongs to yesterday's window
+    return True
+
+
+def recipients(
+    hass: HomeAssistant,
+    data: dict[str, Any],
+    category: str,
+    exclude_user: str | None = None,
+    urgent: bool = False,
+) -> list[str]:
+    """notify.<service> names of every phone whose owner switched ``category`` on and whose own rule allows it now.
+
+    ``urgent`` alerts (alarm going off, smoke, leak) ignore schedules, conditions and pauses.
+    """
     out: list[str] = []
+    now = dt_util.now()
+    last = hass.data.setdefault("infinitix_notify_last", {})
     for user_id, conf in (data.get("user_notify") or {}).items():
         if user_id == exclude_user or not conf.get("categories", {}).get(category):
             continue
+        if not urgent:
+            rule = {**DEFAULT_RULE, **((conf.get("rules") or {}).get(category) or {})}
+            if not rule_allows(hass, rule, now):
+                continue
+            key, gap = (user_id, category), int(rule.get("cooldown", 0)) * 60
+            if gap and time.monotonic() - last.get(key, -1e9) < gap:
+                continue
+            last[key] = time.monotonic()
         out.extend(p["service"] for p in phones_of(hass, user_id))
     return sorted(set(out))
 

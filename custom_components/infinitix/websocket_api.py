@@ -38,7 +38,7 @@ from .discovery import (
 )
 from .portability import apply_import, export_config, plan_import, validate_export
 from . import alarms, media, music, pairing, user_notify
-from .validation import ConfigError, validate_config, validate_scenarios
+from .validation import ConfigError, validate_config, validate_scenarios, validate_user_notify
 
 
 def _manager(hass: HomeAssistant):
@@ -857,6 +857,7 @@ async def _notify_row(hass, manager, user) -> dict[str, Any]:
         "name": user.name or "?",
         "phones": user_notify.phones_of(hass, user.id),
         "categories": user_notify.prefs_of(manager.data, user.id),
+        "rules": user_notify.rules_of(manager.data, user.id),
     }
 
 
@@ -879,7 +880,8 @@ async def ws_user_notify_get(hass, connection, msg) -> None:
     {
         vol.Required("type"): "infinitix/user_notify/set",
         vol.Optional("user_id"): str,
-        vol.Required("categories"): {vol.In(user_notify.CATEGORIES): bool},
+        vol.Optional("categories", default=dict): {vol.In(user_notify.CATEGORIES): bool},
+        vol.Optional("rules"): {vol.In(user_notify.CATEGORIES): dict},
     }
 )
 @websocket_api.async_response
@@ -894,9 +896,15 @@ async def ws_user_notify_set(hass, connection, msg) -> None:
     manager = _manager(hass)
     saved = manager.data.setdefault("user_notify", {})
     cats = {**user_notify.prefs_of(manager.data, uid), **msg["categories"]}
-    saved[uid] = {"categories": cats}
+    rules = {**(saved.get(uid, {}).get("rules") or {}), **msg.get("rules", {})}
+    try:
+        clean = validate_user_notify({uid: {"categories": cats, "rules": rules}})[uid]
+    except ConfigError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    saved[uid] = clean
     await manager.async_save()
-    connection.send_result(msg["id"], {"categories": cats})
+    connection.send_result(msg["id"], {"categories": clean["categories"], "rules": user_notify.rules_of(manager.data, uid)})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/user_notify/test", vol.Optional("user_id"): str})
