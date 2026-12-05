@@ -8,10 +8,10 @@
 // Nothing is learned in the background and nothing leaves the home except what the browser's speech service does.
 
 import { esc, locale } from "./util.js";
-import { ORDER, sectionOf, money, splitItems } from "./shopping.js";
+import { ORDER, sectionOf, baseName, money, splitItems } from "./shopping.js";
 import { shoppingEid } from "./mynotify.js";
 
-const keyOf = (n) => String(n).trim().toLowerCase().replace(/\s+/g, " ").slice(0, 100);
+const keyOf = (n) => baseName(n).toLowerCase().replace(/\s+/g, " ").slice(0, 100);
 const DAY = 864e5;
 
 export const openItems = (items) => items.filter((i) => i.status === "needs_action");
@@ -110,7 +110,7 @@ async function keepAwake(on) {
 
 export function shoppingModeHTML(app, s) {
   const { t } = app, m = ensure(app), pr = progress(s.items), open = openItems(s.items);
-  const by = {}; for (const i of open) (by[sectionOf(i.summary)] ||= []).push(i);
+  const by = {}; for (const i of open) (by[sectionOf(baseName(i.summary))] ||= []).push(i);
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   return `<div class="sm-mode" role="dialog" aria-modal="true" aria-label="${esc(t("sm_mode"))}">
     <div class="sm-head"><button class="iconbtn" data-act="sm-exit" aria-label="${esc(t("close"))}">✕</button>
@@ -120,20 +120,6 @@ export function shoppingModeHTML(app, s) {
     <div class="sm-body">${open.length ? ORDER.filter((k) => by[k]).map((k) => `<h3 class="shop-sec">${esc(t(`shop_sec_${k}`))}</h3>${by[k].map((i) => `<button class="sm-big" data-act="sm-tog" data-uid="${esc(i.uid)}" role="checkbox" aria-checked="false"><span class="sm-box" aria-hidden="true"></span><span>${esc(i.summary)}</span></button>`).join("")}`).join("")
       : `<p class="wo-calm" style="font-size:1.3rem"><span aria-hidden="true">✓</span> ${esc(t("sm_all_done"))}</p>`}</div></div>`;
 }
-
-// ------------------------------------------------------------------ voice
-function listen(app) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, { t } = app;
-  if (!SR) return app.toast(t("sm_no_voice"), true);
-  const m = ensure(app), r = new SR();
-  r.lang = { he: "he-IL", en: "en-US", ru: "ru-RU" }[app.lang] || "he-IL"; r.interimResults = false; r.maxAlternatives = 1;
-  m.listening = true; app.render();
-  r.onresult = (e) => { const input = app._app.querySelector("#sh-in"); if (input) input.value = [input.value, e.results[0][0].transcript].filter(Boolean).join(", "); };
-  r.onerror = () => app.toast(t("sm_voice_err"), true);
-  r.onend = () => { const v = app._app.querySelector("#sh-in")?.value; m.listening = false; app.render(); if (v) app._app.querySelector("#sh-in").value = v; };
-  try { r.start(); } catch { m.listening = false; app.render(); }
-}
-export const micButton = (app) => `<button class="btn" data-act="sm-mic" aria-label="${esc(app.t("sm_voice"))}" title="${esc(app.t("sm_voice"))}">${ensure(app).listening ? "●" : "🎤"}</button>`;
 
 // ------------------------------------------------------------------ home widget
 const W = (app) => (app._sw ||= { items: null, prices: {}, key: "", busy: false });
@@ -192,7 +178,6 @@ export async function smartAct(app, act, el) {
         await call("update_item", { item: uid, status: "completed" }); return reload();
       }
       case "sm-undo": { const uid = m.undo.pop(); if (!uid) return; await call("update_item", { item: uid, status: "needs_action" }); return reload(); }
-      case "sm-mic": return listen(app);
       case "sm-budget-edit": m.budgetEdit = true; return app.render();
       case "sm-budget-cancel": m.budgetEdit = false; return app.render();
       case "sm-budget-save": {

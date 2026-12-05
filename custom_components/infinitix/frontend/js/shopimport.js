@@ -1,0 +1,243 @@
+// One review step for everything that is "recognised" rather than typed: voice, smart text and photos.
+// Every automatic input becomes a list of ProposedShoppingItem, goes through validation and is shown here;
+// nothing reaches the shopping list until the user confirms.  Uncertain items start unselected and say why.
+
+import { esc } from "./util.js";
+import { sectionOf, baseName, money } from "./shopping.js";
+import { UNITS, buildDictionary, parseShoppingText, summaryOf, unitLabel, validateProposed } from "./shoptext.js";
+
+const HIGH = 0.8, MEDIUM = 0.6;
+const UNIT_KEYS = Object.keys(UNITS);
+let seq = 0;
+const tid = () => `i${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+const S = (app) => (app._imp ||= { open: false, items: [], kind: null, image: null, meta: null, busy: false, error: null, listening: false, status: null, menu: false, text: "" });
+
+// ------------------------------------------------------------------ dictionary of this household
+function dictionary(app) {
+  const s = app._shop, names = new Set();
+  for (const i of s?.items || []) names.add(baseName(i.summary));
+  for (const p of Object.values(s?.prices || {})) names.add(p.name);
+  for (const p of app._sm?.purchases || []) for (const it of p.items || []) names.add(it.name);
+  return buildDictionary({ aliases: app._cfg.shopping_aliases || [], products: [...names] });
+}
+
+// ------------------------------------------------------------------ entry points
+export function startFromText(app, text, source) {
+  const m = S(app), { items } = parseShoppingText(text, dictionary(app), { source });
+  Object.assign(m, { open: true, kind: source, image: null, meta: null, error: items.length ? null : app.t("im_nothing"), text, items: items.map(prepare) });
+  app.render();
+}
+
+function prepare(it) {
+  const p = { ...it, temporaryId: it.temporaryId || tid(), _orig: it.name, on: !it.requiresReview && it.confidence >= HIGH };
+  return p;
+}
+
+// ------------------------------------------------------------------ speech (the browser's own recogniser)
+export function listen(app) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, { t } = app, m = S(app);
+  if (!SR) return app.toast(t("im_no_voice"), true);
+  const r = new SR();
+  r.lang = { he: "he-IL", en: "en-US", ru: "ru-RU" }[app.lang] || "he-IL"; r.interimResults = false; r.continuous = false; r.maxAlternatives = 1;
+  m.listening = true; app.render();
+  let heard = "";
+  r.onresult = (e) => { heard = [...e.results].map((x) => x[0].transcript).join(" "); };
+  r.onerror = (e) => { m.listening = false; app.toast(`${t("im_voice_err")} (${e.error || "?"})`, true); };
+  r.onend = () => { m.listening = false; if (heard.trim()) startFromText(app, heard, "voice"); else app.render(); };
+  try { r.start(); } catch { m.listening = false; app.render(); }
+}
+
+// ------------------------------------------------------------------ photos
+async function loadStatus(app) {
+  const m = S(app);
+  if (m.status || m.statusLoading) return;
+  m.statusLoading = true;
+  try { m.status = await app.callWS({ type: "infinitix/receipt/status" }); } catch (e) { m.status = { ai_entities: [], error: e?.message || String(e) }; }
+  m.statusLoading = false; app.render();
+}
+
+async function scanImage(app, file, hint) {
+  const m = S(app), { t } = app;
+  m.busy = true; m.error = null; m.menu = false; if (m.image?.url) URL.revokeObjectURL(m.image.url);
+  m.image = { url: URL.createObjectURL(file) }; m.open = true; m.items = []; m.kind = "image"; app.render();
+  let mediaId = null;
+  try {
+    const ext = ({ "image/png": "png", "image/webp": "webp", "image/heic": "heic" })[file.type] || "jpg";
+    const form = new FormData();
+    form.append("media_content_id", `media-source://media_source/${m.status.media_dir}`);
+    form.append("file", new File([file], `infinitix-import-${Date.now()}.${ext}`, { type: file.type || "image/jpeg" }));
+    const up = await app._hass.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body: form });
+    if (!up.ok) throw new Error(`${t("rc_upload_failed")} (${up.status})`);
+    mediaId = (await up.json()).media_content_id;
+    const res = await app.callWS({ type: "infinitix/receipt/scan", smart: true, media_content_id: mediaId, entity_id: m.status.ai_entities[0]?.entity_id });
+    const receipt = res.image_type === "receipt" || (hint === "receipt" && res.image_type === "unknown");
+    const dict = dictionary(app);
+    m.meta = { type: res.image_type, hint, store: res.store, date: res.date, total: res.total, receipt };
+    m.items = res.items.map((l) => {
+      // run the line through the same Hebrew parser so "2 חלב" or "חלב 1 ליטר" become name + quantity + unit when the model left them in the text
+      const p = parseShoppingText(l.name, dict, { source: receipt ? "receipt" : "image" }).items;
+      const base = p.length === 1 ? p[0] : { name: l.name, quantity: 1, unit: "unit", categoryId: sectionOf(l.name) };
+      const unit = unitFromWritten(l.unit) || base.unit || "unit";
+      const conf = Math.min(l.confidence, p.length > 1 ? 0.5 : 1);   // a line that the parser would split in several is suspicious
+      return prepare({ ...base, name: p.length === 1 ? base.name : l.name, quantity: l.quantity || base.quantity || 1, unit, price: l.price ?? undefined, confidence: conf, requiresReview: conf < HIGH || p.length > 1, source: receipt ? "receipt" : "image", originalText: l.name, temporaryId: tid() });
+    });
+    if (!m.items.length) m.error = t("im_nothing");
+  } catch (err) { m.error = err?.message || String(err); }
+  finally {
+    if (mediaId) app.callWS({ type: "media_source/local_source/remove", media_content_id: mediaId }).catch(() => {}); // the photo is not kept
+    m.busy = false; app.render();
+  }
+}
+function unitFromWritten(u) {
+  const w = String(u || "").toLowerCase().replace(/["'״׳.]/g, "").trim();
+  if (!w) return null;
+  const map = { kg: "kg", קג: "kg", קילו: "kg", g: "g", גרם: "g", l: "l", ליטר: "l", ml: "ml", מל: "ml", bottle: "bottle", בקבוק: "bottle", pack: "pack", חבילה: "pack", bag: "bag", שקית: "bag", tray: "tray", תבנית: "tray", box: "can", can: "can", קופסה: "can", unit: "unit", pcs: "unit", יחידה: "unit" };
+  return map[w] || null;
+}
+
+// ------------------------------------------------------------------ rendering
+const level = (c) => (c >= HIGH ? "high" : c >= MEDIUM ? "mid" : "low");
+const ICON = { high: "●●●", mid: "●●○", low: "●○○" };
+
+export function importMenuHTML(app) {
+  const m = S(app), { t } = app;
+  if (!app._isAdmin) return "";
+  loadStatus(app);
+  const ok = m.status?.ai_entities?.length;
+  return `<div class="panel im-menu"><button class="btn primary" data-act="im-menu" aria-expanded="${m.menu}">📷 ${esc(t("im_scan"))}</button>
+    ${m.menu ? (ok ? `<div class="row" style="margin-block-start:8px;flex-wrap:wrap">
+      <label class="btn">${esc(t("im_receipt"))}<input type="file" accept="image/*" capture="environment" data-act="im-file" data-hint="receipt" class="im-file"></label>
+      <label class="btn">${esc(t("im_list"))}<input type="file" accept="image/*" capture="environment" data-act="im-file" data-hint="list" class="im-file"></label>
+      <label class="btn">${esc(t("im_gallery"))}<input type="file" accept="image/*" data-act="im-file" data-hint="gallery" class="im-file"></label></div>
+      <p class="muted small">${esc(t("im_privacy_img"))}</p>` : `<p class="muted">${esc(m.status ? t("rc_need_ai") : "…")}</p>`) : ""}</div>`;
+}
+
+export function importReviewHTML(app) {
+  const m = S(app), { t } = app;
+  if (!m.open) return "";
+  const sel = m.items.filter((i) => i.on).length, meta = m.meta;
+  const title = m.kind === "voice" ? t("im_t_voice") : m.kind === "image" ? t("im_t_image") : t("im_t_text");
+  const typeLine = meta ? `<p class="note" role="status">${esc(t("im_type", { type: t(`im_ty_${meta.type}`) }))}${meta.store ? ` · ${esc(meta.store)}` : ""}${meta.date ? ` · ${esc(meta.date)}` : ""}${meta.total ? ` · ${esc(t("im_total", { x: money(app, meta.total) }))}` : ""}${meta.type === "unknown" ? ` — ${esc(t("im_unknown"))}` : ""}</p>` : "";
+  const rows = m.items.map((it, i) => rowHTML(app, it, i)).join("");
+  const img = m.image?.url ? `<figure class="im-img"><img src="${esc(m.image.url)}" alt="${esc(t("im_original"))}"><figcaption class="muted small">${esc(t("im_original"))}</figcaption></figure>` : "";
+  return `<div class="panel im-review" id="im-review" role="region" aria-label="${esc(title)}">
+    <div class="row spread"><h3 style="margin:0">${esc(title)}</h3><button class="iconbtn" data-act="im-cancel" aria-label="${esc(t("cancel"))}">✕</button></div>
+    ${m.kind === "voice" ? `<p class="muted small">${esc(t("im_heard"))}: <q>${esc(m.text)}</q></p>` : ""}
+    ${typeLine}
+    ${m.busy ? `<p class="muted" role="status">${esc(t("rc_busy"))}</p>` : ""}${m.error ? `<p class="note" role="alert">${esc(m.error)}</p>` : ""}
+    <div class="im-grid ${img ? "with-img" : ""}">${img}<div class="im-list">${rows}
+      <button class="btn" data-act="im-addrow">+ ${esc(t("im_add_missing"))}</button></div></div>
+    <p class="muted small">${esc(t("im_confirm_note"))}</p>
+    <div class="row" style="flex-wrap:wrap;margin-block-start:10px">
+      <button class="btn" data-act="im-all">${esc(t("im_select_all"))}</button><button class="btn" data-act="im-none">${esc(t("im_clear"))}</button>
+      <button class="btn primary" data-act="im-add" ${sel && !m.busy ? "" : "disabled"}>${esc(t("im_add_selected", { n: sel }))}</button>
+      ${m.meta?.receipt ? `<button class="btn" data-act="im-history" ${m.items.some((i) => i.on && i.price > 0) && !m.busy ? "" : "disabled"}>${esc(t("im_save_history"))}</button>` : ""}</div></div>`;
+}
+
+function rowHTML(app, it, i) {
+  const { t } = app, lv = level(it.confidence);
+  const unitSel = UNIT_KEYS.map((k) => `<option value="${k}" ${k === it.unit ? "selected" : ""}>${esc(unitLabel(k, it.quantity))}</option>`).join("");
+  const q = it.question ? `<div class="im-q" role="group" aria-label="${esc(t("im_question"))}"><p>${esc(t("im_q_compound", { w: it.question.text }))}</p>
+      ${it.question.options.map((o, k) => `<button class="btn" data-act="im-answer" data-k="${k}">${esc(o.label)}</button>`).join("")}</div>` : "";
+  return `<div class="im-row im-${lv} ${it.on ? "sel" : ""}" data-i="${i}">
+    <input type="checkbox" class="chk" data-act="im-sel" ${it.on ? "checked" : ""} aria-label="${esc(it.name || t("im_new_item"))}">
+    <input class="input im-n" type="text" maxlength="100" value="${esc(it.name)}" aria-label="${esc(t("rc_name"))}">
+    <input class="input im-q-in" type="number" min="0.25" max="1000" step="any" inputmode="decimal" dir="ltr" value="${it.quantity}" aria-label="${esc(t("im_qty"))}">
+    <select class="im-u" aria-label="${esc(t("im_unit"))}">${unitSel}</select>
+    ${it.price ? `<span class="muted small" dir="ltr">${esc(money(app, it.price))}</span>` : ""}
+    <span class="im-conf ${lv}" title="${esc(t("im_conf_hint"))}">${ICON[lv]} ${esc(t(`im_conf_${lv}`))}</span>
+    <span class="im-acts"><button class="iconbtn" data-act="im-split" title="${esc(t("im_split"))}" aria-label="${esc(t("im_split"))}">⑂</button>
+      ${i < app._imp.items.length - 1 ? `<button class="iconbtn" data-act="im-merge" title="${esc(t("im_merge"))}" aria-label="${esc(t("im_merge"))}">⊕</button>` : ""}
+      <button class="iconbtn" data-act="im-del" aria-label="${esc(t("remove"))}">✕</button></span>${q}</div>`;
+}
+
+// ------------------------------------------------------------------ actions
+function readDom(app) {
+  const m = S(app), root = app._app.querySelector("#im-review");
+  if (!root) return;
+  root.querySelectorAll(".im-row").forEach((row) => {
+    const it = m.items[Number(row.dataset.i)]; if (!it) return;
+    it.name = row.querySelector(".im-n").value; it.quantity = Number(row.querySelector(".im-q-in").value) || 1; it.unit = row.querySelector(".im-u").value;
+    it.on = row.querySelector('[data-act="im-sel"]').checked;
+  });
+}
+
+export async function importAct(app, act, el) {
+  const m = S(app), { t } = app;
+  if (act === "im-menu") { m.menu = !m.menu; return app.render(); }
+  if (act === "im-mic") return listen(app);
+  if (act === "im-text") { const v = app._app.querySelector("#sh-in")?.value || ""; if (!v.trim()) return app.toast(t("im_empty_text"), true); app._app.querySelector("#sh-in").value = ""; return startFromText(app, v, "manual"); }
+  if (act === "im-file") { const f = el.files?.[0]; return f ? scanImage(app, f, el.dataset.hint) : undefined; }
+  if (act === "im-cancel") { if (m.image?.url) URL.revokeObjectURL(m.image.url); Object.assign(m, { open: false, items: [], image: null, meta: null, error: null }); return app.render(); }
+  readDom(app);
+  const idx = Number(el.closest?.(".im-row")?.dataset.i);
+  const it = m.items[idx];
+  switch (act) {
+    case "im-sel": if (it) it.on = el.checked; return app.render();
+    case "im-all": m.items.forEach((x) => { x.on = true; }); return app.render();
+    case "im-none": m.items.forEach((x) => { x.on = false; }); return app.render();
+    case "im-del": m.items.splice(idx, 1); return app.render();
+    case "im-addrow": m.items.push(prepare({ temporaryId: tid(), name: "", quantity: 1, unit: "unit", categoryId: "other", source: "manual", confidence: 1, originalText: "", requiresReview: false })); m.items[m.items.length - 1].on = true; return app.render();
+    case "im-split": { // one line -> one product per word
+      const words = it.name.trim().split(/\s+/).filter(Boolean);
+      if (words.length < 2) return app.toast(t("im_cant_split"), true);
+      m.items.splice(idx, 1, ...words.map((w, k) => prepare({ ...it, temporaryId: tid(), name: w, quantity: k ? 1 : it.quantity, unit: k ? "unit" : it.unit, confidence: Math.min(it.confidence, 0.6), requiresReview: true, question: undefined, _orig: w })));
+      return app.render();
+    }
+    case "im-merge": { // this + next -> one product; the household learns that these words belong together
+      const nx = m.items[idx + 1]; if (!nx) return;
+      const name = `${it.name} ${nx.name}`.trim();
+      m.items.splice(idx, 2, prepare({ ...it, name, confidence: 0.95, requiresReview: false, question: undefined, _learn: { alias: name, name } }));
+      m.items[idx].on = true; return app.render();
+    }
+    case "im-answer": {
+      const o = it?.question?.options[Number(el.dataset.k)]; if (!o) return;
+      const q = it.question;
+      const mk = (n, first) => prepare({ ...it, temporaryId: tid(), name: n, quantity: first ? it.quantity : 1, unit: first ? it.unit : "unit", confidence: 0.95, requiresReview: false, question: undefined });
+      const made = o.names.map((n, k) => mk(n, k === 0)); made.forEach((x) => { x.on = true; });
+      if (o.names.length === 1) made[0]._learn = { alias: q.text, name: q.text }; // "חלב שקדים" is one product -> remember
+      m.items.splice(idx, 1, ...made); return app.render();
+    }
+    case "im-add": return commit(app, false);
+    case "im-history": return commit(app, true);
+    default:
+  }
+}
+
+async function commit(app, historyOnly) {
+  const m = S(app), s = app._shop, { t } = app;
+  const picked = m.items.filter((i) => i.on).map((i) => ({ i, v: validateProposed(i) }));
+  const bad = picked.filter((p) => !p.v);
+  if (bad.length) return app.toast(t("im_invalid"), true);
+  m.busy = true; app.render();
+  try {
+    if (historyOnly) {
+      const lines = picked.filter((p) => p.v.price > 0).map((p) => ({ name: p.v.name, price: p.v.price }));
+      const r = await app.callWS({ type: "infinitix/prices/set_many", items: lines, store: m.meta?.store || "" });
+      s.prices = r.prices; app._pr = null; app.toast(t("rc_saved", { n: lines.length }));
+    } else {
+      const have = new Set((s.items || []).filter((x) => x.status === "needs_action").map((x) => baseName(x.summary).toLowerCase()));
+      let added = 0, skipped = 0;
+      for (const { v } of picked) {
+        if (have.has(v.name.toLowerCase())) { skipped++; continue; }
+        await app._hass.callService("todo", "add_item", { item: summaryOf(v) }, { entity_id: s.eid });
+        have.add(v.name.toLowerCase()); added++;
+      }
+      app.toast(skipped ? t("im_added_skip", { n: added, k: skipped }) : t("im_added", { n: added }));
+    }
+    // learn what the user corrected, so the next dictation / photo is parsed better
+    const aliases = picked.flatMap(({ i, v }) => {
+      const out = [];
+      if (i._learn) out.push(i._learn);
+      else if (i._orig && i._orig !== v.name && i.source !== "image" && i.source !== "receipt") out.push({ alias: i._orig, name: v.name });
+      return out;
+    });
+    if (aliases.length) { try { const r = await app.callWS({ type: "infinitix/shopping/learn", aliases }); app._cfg.shopping_aliases = r.aliases; } catch { /* learning is optional */ } }
+    if (!historyOnly) { if (m.image?.url) URL.revokeObjectURL(m.image.url); Object.assign(m, { open: false, items: [], image: null, meta: null, error: null }); const { reloadShopping } = await import("./shopping.js"); m.busy = false; return reloadShopping(app); }
+  } catch (err) { m.error = err?.message || String(err); }
+  m.busy = false; app.render();
+}
+
+export const micButton = (app) => `<button class="btn" data-act="im-mic" aria-label="${esc(app.t("sm_voice"))}" title="${esc(app.t("sm_voice"))}">${S(app).listening ? "● " + esc(app.t("im_listening")) : "🎤"}</button>`;
+export const smartTextButton = (app) => `<button class="btn" data-act="im-text">${esc(app.t("im_smart_text"))}</button>`;

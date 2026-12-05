@@ -264,6 +264,17 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .sm-big { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; margin-block-end: 8px; padding: 12px 18px; font: inherit; font-size: 1.4rem; text-align: start; color: inherit; background: var(--ix-surface); border: 2px solid var(--ix-border); border-radius: var(--ix-radius-lg); cursor: pointer; }
 .sm-big:active { background: var(--ix-on); }
 .sm-box { width: 36px; height: 36px; flex: none; border-radius: 10px; border: 3px solid var(--ix-accent); }
+.im-file { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.im-menu label.btn { position: relative; cursor: pointer; }
+.im-grid { display: block; } .im-grid.with-img { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ix-sp-4); }
+@media (min-width: 900px) { .im-grid.with-img { grid-template-columns: 260px minmax(0, 1fr); } }
+.im-img { margin: 0; } .im-img img { width: 100%; max-height: 420px; object-fit: contain; border-radius: var(--ix-radius-md); border: 1px solid var(--ix-border); background: #000; }
+.im-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; margin-block-end: 8px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-md); border-inline-start-width: 5px; }
+.im-row .im-n { flex: 1 1 160px; min-width: 120px; } .im-row .im-q-in { width: 76px; } .im-row .im-u { min-height: 44px; border-radius: var(--ix-radius-sm); border: 1px solid var(--ix-border); background: var(--ix-surface); color: inherit; padding-inline: 8px; }
+.im-row.im-high { border-inline-start-color: var(--ix-accent); } .im-row.im-mid { border-inline-start-color: #f5b301; background: color-mix(in srgb, #f5b301 10%, transparent); }
+.im-row.im-low { border-inline-start-color: var(--ix-danger); background: color-mix(in srgb, var(--ix-danger) 8%, transparent); }
+.im-conf { font-size: var(--ix-fs-sm); white-space: nowrap; } .im-acts { display: flex; gap: 2px; margin-inline-start: auto; }
+.im-q { flex: 1 1 100%; padding: 8px; border-radius: var(--ix-radius-sm); background: var(--ix-on); } .im-q p { margin: 0 0 8px; } .im-q .btn { margin-inline-end: 8px; }
 .wo { padding: var(--ix-sp-4); cursor: pointer; }
 .wo:hover, .wo:focus-visible { border-color: var(--ix-accent); }
 .wo-hint { margin: var(--ix-sp-2) 0 0; }

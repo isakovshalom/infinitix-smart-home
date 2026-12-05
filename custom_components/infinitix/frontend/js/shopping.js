@@ -6,32 +6,18 @@
 // Purchase-history suggestions are NOT implemented.
 
 import { esc, locale } from "./util.js";
-import { smartPanelsHTML, shoppingModeHTML, micButton } from "./shopsmart.js";
+import { smartPanelsHTML, shoppingModeHTML } from "./shopsmart.js";
+import { importMenuHTML, importReviewHTML, micButton, smartTextButton } from "./shopimport.js";
 
-// Keywords per section (Hebrew / English / Russian).  Matching is "contains", case-insensitive.
-const SECTIONS = [
-  ["produce", ["עגבני", "מלפפון", "בצל", "תפוח", "בננ", "לימון", "גזר", "חסה", "פטרוז", "שום", "תפוז", "ירק", "פרי", "אבוקדו", "תפוח אדמה", "tomato", "cucumber", "onion", "apple", "banana", "lemon", "carrot", "lettuce", "potato", "fruit", "vegetable", "помидор", "огурц", "лук", "яблок", "банан", "лимон", "морков", "картоф", "овощ", "фрукт"]],
-  ["dairy", ["חלב", "גבינ", "יוגורט", "שמנת", "קוטג", "חמאה", "ביצים", "ביצה", "milk", "cheese", "yogurt", "yoghurt", "cream", "butter", "egg", "молок", "сыр", "йогурт", "сметан", "масло", "яйц"]],
-  ["meat", ["עוף", "בשר", "שניצל", "דג", "סלמון", "נקניק", "chicken", "beef", "meat", "fish", "salmon", "sausage", "курин", "мясо", "рыб", "колбас"]],
-  ["bakery", ["לחם", "פיתה", "לחמני", "חלה", "עוגה", "bread", "pita", "bun", "challah", "cake", "хлеб", "булк", "пирог"]],
-  ["pantry", ["אורז", "פסטה", "קמח", "סוכר", "שמן", "מלח", "שימורים", "קפה", "תה", "רוטב", "קורנפלקס", "דגנים", "rice", "pasta", "flour", "sugar", "oil", "salt", "coffee", "tea", "cereal", "рис", "макарон", "мука", "сахар", "масло", "соль", "кофе", "чай"]],
-  ["drinks", ["מים", "מיץ", "קולה", "בירה", "יין", "סודה", "water", "juice", "cola", "beer", "wine", "soda", "вода", "сок", "пиво", "вино"]],
-  ["frozen", ["קפוא", "גלידה", "frozen", "ice cream", "заморож", "мороженое"]],
-  ["cleaning", ["סבון", "נייר טואלט", "מגבות", "אבקת כביסה", "מרכך", "שקיות", "ניקוי", "אקונומיקה", "soap", "toilet paper", "detergent", "bleach", "trash bag", "мыло", "туалетн", "порошок", "чистящ", "пакет"]],
-  ["care", ["שמפו", "משחת שיניים", "דאודורנט", "טמפון", "חיתול", "shampoo", "toothpaste", "deodorant", "diaper", "шампунь", "зубная", "дезодорант", "подгузник"]],
-];
-export const sectionOf = (name) => {
-  const n = String(name).toLowerCase();
-  for (const [sec, words] of SECTIONS) if (words.some((w) => n.includes(w))) return sec;
-  return "other";
-};
-export const ORDER = [...SECTIONS.map(([s]) => s), "other"];
+import { sectionOf, ORDER } from "./sections.js";
+export { sectionOf, ORDER };
 
 /** "milk, bread\neggs" -> ["milk","bread","eggs"]  (unique, trimmed, bounded) */
 export const splitItems = (text) => [...new Set(String(text).split(/[\n,;،]+/).map((x) => x.trim().slice(0, 100)).filter(Boolean))].slice(0, 50);
 
 const fresh = (eid) => ({ eid, items: [], loaded: false, error: null, group: true, prices: {}, priceEdit: null, scan: null });
-const keyOf = (name) => String(name).trim().toLowerCase().replace(/\s+/g, " ").slice(0, 100);
+export const baseName = (s) => String(s).replace(/\s*\([^)]*\)\s*$/, "").trim(); // "חלב (2 בקבוקים)" -> "חלב"
+const keyOf = (name) => baseName(name).toLowerCase().replace(/\s+/g, " ").slice(0, 100);
 const state = (app) => app._shop;
 export const openShopping = (app, eid) => { app._shop = fresh(eid); app._go({ name: "shopping" }); };
 
@@ -74,16 +60,16 @@ export function renderShoppingPage(app) {
   let groups = "";
   if (s.group) {
     const by = {};
-    for (const i of open) (by[sectionOf(i.summary)] ||= []).push(i);
+    for (const i of open) (by[sectionOf(baseName(i.summary))] ||= []).push(i);
     groups = ORDER.filter((k) => by[k]).map((k) => `<h3 class="shop-sec">${esc(t(`shop_sec_${k}`))}</h3>${by[k].map(row).join("")}`).join("");
   } else groups = open.map(row).join("");
   return `<div class="page"><div class="row spread"><h1>${esc(name)}</h1><span class="row"><button class="btn" data-act="ph-open">${esc(t("ph_title"))}</button><button class="btn" data-act="sh-back">${esc(t("back"))}</button></span></div>
     ${smartPanelsHTML(app, s)}
     <div class="panel"><div class="row"><textarea id="sh-in" class="input" rows="2" style="flex:1 1 220px;padding-block:8px" placeholder="${esc(t("shop_add_ph"))}" aria-label="${esc(t("shop_add_ph"))}" maxlength="500"></textarea>
-      ${micButton(app)}<button class="btn primary" data-act="sh-add">${esc(t("add"))}</button></div><p class="muted small">${esc(t("shop_add_hint"))}</p>
+      ${micButton(app)}${smartTextButton(app)}<button class="btn primary" data-act="sh-add">${esc(t("add"))}</button></div><p class="muted small">${esc(t("shop_add_hint"))}</p>
       <label class="row"><input type="checkbox" class="chk" data-act="sh-group" ${s.group ? "checked" : ""}> ${esc(t("shop_group"))}</label></div>
     ${s.error ? `<p class="note" role="alert">${esc(s.error)}</p>` : ""}
-    ${app._isAdmin ? receiptPanel(app, s, open) : ""}
+    ${importMenuHTML(app)}${importReviewHTML(app)}
     <div class="panel">${open.length ? groups : `<p class="muted">${esc(t(s.loaded ? "shop_empty" : "busy"))}</p>`}</div>
     ${done.length ? `<details class="panel" open><summary><b>${esc(t("shop_done", { n: done.length }))}</b></summary><div class="row" style="margin-block:8px"><button class="btn" data-act="sh-clear">${esc(t("shop_clear"))}</button></div>${done.map(row).join("")}</details>` : ""}${s.mode ? shoppingModeHTML(app, s) : ""}</div>`;
 }
@@ -206,7 +192,7 @@ export async function shoppingAct(app, act, el) {
   if (act === "sh-price-save") {
     const item = s.items.find((i) => i.uid === s.priceEdit), raw = app._app.querySelector("#sh-pin").value;
     try {
-      s.prices = (await app.callWS({ type: "infinitix/prices/set", name: item.summary, price: raw === "" ? null : Number(raw) })).prices;
+      s.prices = (await app.callWS({ type: "infinitix/prices/set", name: baseName(item.summary), price: raw === "" ? null : Number(raw) })).prices;
       s.priceEdit = null;
     } catch (err) { app.toast(`${t("failed")}: ${err?.message || err}`, true); }
     return app.render();

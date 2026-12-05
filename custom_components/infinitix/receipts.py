@@ -51,6 +51,63 @@ STRUCTURE = {
 }
 
 
+SMART_INSTRUCTIONS = (
+    "You are reading a photo for a household shopping app. First decide what kind of image it is and put it in image_type: "
+    "receipt (a supermarket receipt), printed_list (a printed shopping list), handwritten_list (a handwritten shopping list), "
+    "screenshot (a screenshot or digital document with a product list) or unknown. Then list every product line. "
+    "For a receipt give each purchased product with its quantity, unit and the price paid for the line after any line discount; "
+    "do not list totals, subtotals, tax, payment, change, points or the address as products. For a shopping list give one entry per "
+    "product, WITHOUT bullets, checkboxes, numbering, prices or other text, and with quantity and unit when written. Keep the original language. "
+    "Give each entry a confidence from 0 to 1 for how sure you are that you read it correctly (low for blurry or handwritten text). "
+    "Also give the store name, purchase date (YYYY-MM-DD) and the receipt total if printed. Never invent products; skip what you cannot read."
+)
+SMART_STRUCTURE = {
+    "image_type": {"description": "receipt, printed_list, handwritten_list, screenshot or unknown", "required": True, "selector": {"text": {}}},
+    "store": {"description": "Store name if printed", "selector": {"text": {}}},
+    "date": {"description": "Purchase date YYYY-MM-DD if printed", "selector": {"text": {}}},
+    "total": {"description": "Receipt total if printed", "selector": {"number": {"min": 0, "max": 1000000, "mode": "box", "step": "any"}}},
+    "items": {
+        "description": "Product lines",
+        "required": True,
+        "selector": {
+            "object": {
+                "multiple": True,
+                "fields": {
+                    "name": {"label": "Product name", "required": True, "selector": {"text": {}}},
+                    "quantity": {"label": "Quantity", "selector": {"number": {"min": 0, "max": 1000, "mode": "box", "step": "any"}}},
+                    "unit": {"label": "Unit as written (kg, bottle, pack ...)", "selector": {"text": {}}},
+                    "price": {"label": "Price paid for the line", "selector": {"number": {"min": 0, "max": 100000, "mode": "box", "step": "any"}}},
+                    "confidence": {"label": "Confidence 0-1", "selector": {"number": {"min": 0, "max": 1, "mode": "box", "step": "any"}}},
+                },
+            }
+        },
+    },
+}
+IMAGE_TYPES = ("receipt", "printed_list", "handwritten_list", "screenshot", "unknown")
+
+
+def clean_lines(raw: Any) -> list[dict[str, Any]]:
+    """Validate the AI's lines (untrusted): name, optional quantity/price, confidence clamped to 0..1."""
+    out: list[dict[str, Any]] = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name = " ".join(str(item.get("name", "")).split())[:100]
+        if not name:
+            continue
+
+        def num(key: str, hi: float) -> float | None:
+            v = item.get(key)
+            return round(float(v), 2) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v <= hi else None
+
+        conf = item.get("confidence")
+        conf = min(1.0, max(0.0, float(conf))) if isinstance(conf, (int, float)) and not isinstance(conf, bool) else 0.5  # unknown = medium, never "high"
+        out.append({"name": name, "quantity": num("quantity", 1000), "unit": " ".join(str(item.get("unit") or "").split())[:20], "price": num("price", 100000), "confidence": round(conf, 2)})
+        if len(out) >= MAX_ITEMS:
+            break
+    return out
+
+
 def normalize(name: str) -> str:
     """Key of a product: lower-case, single spaces (same rule as the panel)."""
     return " ".join(str(name).casefold().split())[:100]
@@ -95,16 +152,16 @@ def ai_entities(hass: HomeAssistant) -> list[dict[str, str]]:
     ]
 
 
-async def scan(hass: HomeAssistant, media_content_id: str, entity_id: str | None) -> dict[str, Any]:
+async def scan(hass: HomeAssistant, media_content_id: str, entity_id: str | None, smart: bool = False) -> dict[str, Any]:
     """Ask the configured AI Task entity to read the receipt photo.  Raises ValueError with a readable message."""
     if not media_content_id.startswith("media-source://media_source/"):
         raise ValueError("the image must be uploaded to Home Assistant's media folder first")
     if not hass.services.has_service("ai_task", "generate_data"):
         raise ValueError("Home Assistant's AI Task is not set up (add an AI integration such as Google, OpenAI or Anthropic)")
     data: dict[str, Any] = {
-        "task_name": "INFINITIX receipt",
-        "instructions": INSTRUCTIONS,
-        "structure": STRUCTURE,
+        "task_name": "INFINITIX image import" if smart else "INFINITIX receipt",
+        "instructions": SMART_INSTRUCTIONS if smart else INSTRUCTIONS,
+        "structure": SMART_STRUCTURE if smart else STRUCTURE,
         "attachments": [{"media_content_id": media_content_id, "media_content_type": mimetypes.guess_type(media_content_id)[0] or "image/jpeg"}],  # HA requires the type
     }
     if not entity_id:  # HA requires an entity unless a preferred one is set: use the only one we can find
@@ -119,6 +176,16 @@ async def scan(hass: HomeAssistant, media_content_id: str, entity_id: str | None
     payload = (resp or {}).get("data")
     if not isinstance(payload, dict):
         raise ValueError("the AI task did not return structured data")
+    if smart:
+        kind = str(payload.get("image_type") or "unknown").strip().lower()
+        total = payload.get("total")
+        return {
+            "image_type": kind if kind in IMAGE_TYPES else "unknown",
+            "store": str(payload.get("store") or "")[:60],
+            "date": str(payload.get("date") or "")[:10],
+            "total": round(float(total), 2) if isinstance(total, (int, float)) and not isinstance(total, bool) and 0 < total <= 1_000_000 else None,
+            "items": clean_lines(payload.get("items")),
+        }
     return {"store": str(payload.get("store") or "")[:60], "items": clean_items(payload.get("items"))}
 
 

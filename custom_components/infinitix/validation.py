@@ -267,6 +267,27 @@ def validate_purchases(raw: Any) -> list[dict[str, Any]]:
     return out
 
 
+MAX_ALIASES = 500
+
+
+def validate_aliases(raw: Any) -> list[dict[str, str]]:
+    """Learned shopping aliases: [{alias, name}] (what was heard / typed -> the product it means)."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_ALIASES:
+        raise ConfigError(f"aliases must be a list of at most {MAX_ALIASES}")
+    out: dict[str, dict[str, str]] = {}
+    for a in raw:
+        if not isinstance(a, dict):
+            raise ConfigError("each alias needs alias and name")
+        alias = " ".join(str(a.get("alias", "")).casefold().split())[:60]
+        name = " ".join(str(a.get("name", "")).split())[:100]
+        if not alias or not name:
+            raise ConfigError("alias and name must not be empty")
+        out[alias] = {"alias": alias, "name": name}
+    return list(out.values())
+
+
 _NOTIFY_RE = re.compile(r"^notify\.[a-z0-9_]{1,80}$")
 
 
@@ -428,6 +449,7 @@ def validate_config(raw: Any) -> dict[str, Any]:
     out["seen_entities"] = [_entity_id(e) for e in seen]
     out["scenarios"] = validate_scenarios(raw.get("scenarios"))
     out["shopping"] = validate_shopping(raw.get("shopping"))
+    out["shopping_aliases"] = validate_aliases(raw.get("shopping_aliases"))
     tech = raw.get("technician") or {}
     if tech and not (isinstance(tech, dict) and re.fullmatch(r"[0-9a-f]{32}", str(tech.get("salt", ""))) and re.fullmatch(r"[0-9a-f]{64}", str(tech.get("hash", "")))):
         raise ConfigError("invalid technician record")

@@ -94,7 +94,7 @@ const SERVICES = {
 
 function makeHass() {
   return {
-    __demo: true, states, language: "he", user: { name: "דנה כהן", is_admin: IS_ADMIN },
+    __demo: true, fetchWithAuth: async () => ({ ok: true, status: 200, json: async () => ({ media_content_id: "media-source://media_source/local/demo.jpg" }) }), states, language: "he", user: { name: "דנה כהן", is_admin: IS_ADMIN },
     config: { unit_system: { temperature: "°C" } }, themes: { darkMode: matchMedia("(prefers-color-scheme: dark)").matches },
     hassUrl: (p) => p,
     async callService(domain, service, data) {
@@ -149,7 +149,10 @@ function makeHass() {
         }
         case "infinitix/prices/list": return { prices: clone(prices) };
         case "infinitix/prices/set": if (msg.price == null) delete prices[msg.name]; else prices[msg.name] = { price: msg.price, store: "" }; return { prices: clone(prices) };
-        case "infinitix/receipt/status": return { ai_entities: [], error: null };
+        case "infinitix/receipt/status": return { ai_entities: [{ entity_id: "ai_task.demo", name: "Demo AI" }], media_dir: "local", error: null };
+        case "infinitix/receipt/scan": return msg.smart ? { image_type: "printed_list", store: "", date: "", total: null, items: [{ name: "חלב", quantity: 2, unit: "בקבוק", price: null, confidence: 0.95 }, { name: "ביצים", quantity: 1, unit: "", price: null, confidence: 0.7 }, { name: "xq7z לא קריא", quantity: null, unit: "", price: null, confidence: 0.3 }] } : { store: "", items: [] };
+        case "infinitix/shopping/learn": { const cur = (window.__aliases ||= []); for (const a of msg.aliases) { const k = cur.findIndex((x) => x.alias === a.alias); k >= 0 ? (cur[k] = a) : cur.push(a); } return { aliases: cur }; }
+        case "media_source/local_source/remove": return {};
         case "infinitix/shopping/notify_services": return { services: [] };
         default: throw Object.assign(new Error(`demo: ${msg.type} is not simulated (covered by backend tests)`), { code: "demo_unsupported" });
       }

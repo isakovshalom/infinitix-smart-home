@@ -22,6 +22,7 @@ import { menuButton, drawerHTML } from "./menu.js";
 import { renderMyNotify, myNotifyAct } from "./mynotify.js";
 import { musicAct } from "./music.js";
 import { smartAct, refreshShopWidget } from "./shopsmart.js";
+import { importAct } from "./shopimport.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
@@ -469,6 +470,7 @@ export class InfinitixPanel extends HTMLElement {
     if (el.closest?.(".drawer") && act !== "dm-open") this._drawer = false; // choosing an entry closes the menu
     if (act.startsWith("sx-")) return sheetAct(this, act, el);
     if (act.startsWith("sm-")) return smartAct(this, act, el);
+    if (act.startsWith("im-")) return importAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);
     if (act === "wo-more") return whatsOnAct(this, act);
     if (act.startsWith("c-")) return camerasAct(this, act, el);

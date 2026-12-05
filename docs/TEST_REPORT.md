@@ -24,6 +24,32 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.10.0 (2026-12-05) – smart Hebrew entry (voice / text) and image import for the shopping list
+Built on the existing to-do list. All recognised input (voice, "smart parse" of typed text, photos) becomes a list of *proposed items* (name, quantity, unit, category, source,
+confidence, original text, requires-review) that is validated and shown in one review screen; **nothing is saved before the user confirms**. Uncertain items start unselected.
+1. **Hebrew parser** (`frontend/js/shoptext.js`, no commas needed): normalisation (punctuation, bullets, numbering, niqqud), removal of command words (תוסיף, לרשימה, אני צריך, וגם ...),
+   **longest-match** product detection (learned aliases → household products from the list/prices/receipts → ~230 built-in Israeli supermarket products, so "גבינה צהובה", "נייר טואלט",
+   "חלב ללא לקטוז", "אבקת כביסה", "שמן זית", "קולה זירו" stay whole), modifiers (ללא X, בטעם X, adjectives), Hebrew number words and digits (אחד…עשר, חצי, רבע, זוג), units (קילו/ק״ג, גרם,
+   ליטר, מ״ל, בקבוק, קופסה, חבילה, שקית, תבנית, מארז, שישייה, יחידה) normalised to internal keys, a glued conjunction ("וקילו", "ומים") as a boundary, repeated products merged and flagged,
+   and a **focused question with both readings** for known ambiguous pairs (e.g. "חלב שקדים": one product or two).
+2. **Review screen**: per item edit name / quantity / unit, delete, split into words, merge with the next, add a missing item, select all / clear, "add selected"; confidence shown as text + dots
+   (high / worth checking / needs confirmation), not colour only. Quantity and unit are kept in the to-do summary as "חלב (2 בקבוקים)"; prices and sections ignore the bracket.
+3. **Learning**: merging two words, answering "one product", or renaming a recognised item stores an alias (heard → canonical name) per household (`shopping_aliases`, any signed-in user can teach,
+   administrators can delete; an administrator saving settings does not wipe them). Used by the next dictation / photo.
+4. **Image import** ("סריקה מתמונה": photograph a receipt / photograph a list / choose from gallery): the photo goes through Home Assistant's AI Task (same mechanism as before, **administrators only** because of the
+   upload endpoint), the AI first classifies it (receipt / printed list / handwritten list / screenshot / unknown) and returns lines with quantity, unit, price, store, date, total and its own confidence;
+   the original image is shown beside the lines; for a receipt there is also "save in purchase history"; the uploaded photo is deleted from the server after reading.
+5. Voice: the browser's speech recognition feeds the same parser (in Chrome the audio is processed by Google; the app does not keep any recording).
+
+**Verified:** pytest **100 passed** (+3 shopping import: alias validation/dedupe, AI-output cleaning incl. confidence clamping, learn open to members / forget admin-only / settings save keeps aliases) and
+**19 Node tests of the Hebrew parser** run inside pytest (all sentences from the brief: עגבניות מלפפונים; גבינה צהובה נייר טואלט חלב; שני בקבוקי חלב וקילו עגבניות; חלב ללא לקטוז לחם מלא ביצים;
+קולה זירו שלושה בקבוקים ומים שישייה; the long natural sentence; ambiguity; aliases; repeats; punctuation-free input; numbered/checkbox lists; low-confidence garbage). Demo harness in Chromium:
+typed sentence → review → answer the "חלב שקדים" question → add → items appear with quantities; alias learned; photo flow with a mocked AI result shows type, original image and high / medium / low rows; no console errors.
+**Not verified (be careful):** real speech recognition (needs a microphone), a real AI Task on a real photo (the demo uses an invented answer, so reading quality of receipts, printed and especially
+handwritten lists is unknown), HEIC photos from iPhones, camera capture on real phones, accuracy of the dictionary on real kitchens (the built-in list is a starting point and grows through learning).
+**Not built:** barcode scanning (needs a product database; the button is deliberately absent), "play back the recording" (no audio is retained), automatic-confirmation mode, own OCR/on-device recognition,
+image import for non-administrators.
+
 ## 0.9.9 (2026-12-05) – smart shopping additions, Home Assistant menu entry removed
 1. The "Open the Home Assistant menu" entry is gone from the ☰ drawer.
 2. **Shopping list, step 1 of the "smart shopping" brief** (built on Home Assistant's own to-do list; the brief's full module was NOT built, see below):

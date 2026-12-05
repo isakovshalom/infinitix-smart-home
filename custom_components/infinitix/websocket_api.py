@@ -41,7 +41,7 @@ from .discovery import (
 )
 from .portability import apply_import, export_config, plan_import, validate_export
 from . import alarms, media, music, pairing, technician, user_notify
-from .validation import ConfigError, validate_config, validate_scenarios, validate_user_notify
+from .validation import MAX_ALIASES, ConfigError, validate_aliases, validate_config, validate_scenarios, validate_user_notify
 
 
 def _manager(hass: HomeAssistant):
@@ -97,6 +97,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_music_my_player,
         ws_push_log,
         ws_user_notify_get,
+        ws_shopping_learn,
+        ws_shopping_forget,
         ws_tech_status,
         ws_tech_login,
         ws_tech_lock,
@@ -192,6 +194,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["scenarios"] = _manager(hass).data.get("scenarios", [])
     clean["music_accounts"] = _manager(hass).data.get("music_accounts", {})  # each user sets theirs via infinitix/music/my_player
     clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
+    clean["shopping_aliases"] = _manager(hass).data.get("shopping_aliases", [])  # edited only via infinitix/shopping/learn|forget
     clean["technician"] = _manager(hass).data.get("technician", {})  # edited only via infinitix/technician/*
     clean["purchases"] = _manager(hass).data.get("purchases", [])  # appended by infinitix/prices/set_many
     clean["prices"] = _manager(hass).data.get("prices", {})  # edited by any user via infinitix/prices/*
@@ -729,13 +732,14 @@ def ws_receipt_status(hass, connection, msg) -> None:
         vol.Required("type"): "infinitix/receipt/scan",
         vol.Required("media_content_id"): str,
         vol.Optional("entity_id"): str,
+        vol.Optional("smart", default=False): bool,  # True: classify the image (receipt / list / ...) and read quantities, units and confidence
     }
 )
 @_require_tech
 @websocket_api.async_response
 async def ws_receipt_scan(hass, connection, msg) -> None:
     try:
-        result = await receipts.scan(hass, msg["media_content_id"], msg.get("entity_id"))
+        result = await receipts.scan(hass, msg["media_content_id"], msg.get("entity_id"), msg["smart"])
     except ValueError as err:
         connection.send_error(msg["id"], "scan_failed", str(err))
         return
@@ -1059,3 +1063,39 @@ async def ws_tech_set(hass, connection, msg) -> None:
         technician.unlock(hass, uid)
     await manager.async_save()
     connection.send_result(msg["id"], {"has_password": new is not None})
+
+
+# ---- what the household taught the shopping parser ------------------------------------------------------------
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/shopping/learn",
+        vol.Required("aliases"): vol.All(list, vol.Length(min=1, max=20)),  # [{alias: what was heard, name: the product it means}]
+    }
+)
+@websocket_api.async_response
+async def ws_shopping_learn(hass, connection, msg) -> None:
+    """Remember corrections (any signed-in user): "קולה זירו" is one product.  Aliases are kept apart from the canonical name."""
+    manager = _manager(hass)
+    try:
+        new = validate_aliases(msg["aliases"])
+    except ConfigError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    have = {a["alias"]: a for a in manager.data.get("shopping_aliases", [])}
+    for a in new:
+        have[a["alias"]] = a
+    manager.data["shopping_aliases"] = list(have.values())[-MAX_ALIASES:]
+    await manager.async_save()
+    connection.send_result(msg["id"], {"aliases": manager.data["shopping_aliases"]})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/shopping/forget", vol.Optional("alias"): str})
+@_require_tech
+@websocket_api.async_response
+async def ws_shopping_forget(hass, connection, msg) -> None:
+    """Delete one learned alias, or all of them (administrators)."""
+    manager = _manager(hass)
+    keep = [a for a in manager.data.get("shopping_aliases", []) if "alias" in msg and a["alias"] != msg["alias"]]
+    manager.data["shopping_aliases"] = keep
+    await manager.async_save()
+    connection.send_result(msg["id"], {"aliases": keep})
