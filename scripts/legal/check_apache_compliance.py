@@ -97,7 +97,7 @@ def check(root: Path, base: str, write: bool) -> list[str]:
         if reason is None:
             errors.append(f"4(b): {f} was modified but has no '{MARKER}' notice in its first lines")
         rows.append((f, reason or "(missing notice)"))
-    expected = render_list(rows, base)
+    expected = render_list(rows, git(root, "rev-parse", "--short=12", f"{base}^{{commit}}").strip())
     list_file = root / MODIFIED_LIST
     if write:
         list_file.parent.mkdir(parents=True, exist_ok=True)
