@@ -34,6 +34,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
+from .voice_assistant import default_voice
 from .const import BACKUP_KEY_PREFIX, STORAGE_KEY, STORAGE_VERSION
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ def default_config() -> dict[str, Any]:
         "shopping_aliases": [],
         "shopping_lists": {"connected": [], "default": None},
         "permissions": {"defaults": {"scan": True, "finance": False, "voice": True}, "users": {}},
-        "voice_command": {"enabled": False, "agent_id": None},
+        "voice_assistant": default_voice(),
         "prices": {},
         "purchases": [],
         "technician": {},

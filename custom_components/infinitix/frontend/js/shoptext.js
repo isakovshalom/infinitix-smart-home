@@ -221,3 +221,17 @@ export function validateProposed(it) {
   const unit = UNITS[it.unit] ? it.unit : "unit";
   return { ...it, name, quantity, unit };
 }
+
+// ---------------------------------------------------------------- spoken "add to the shopping list" detection (shopping only – never used to control devices)
+const SHOP_TARGETS = ["לרשימת הקניות", "לרשימת קניות", "לקניות", "to the shopping list", "to shopping list", "в список покупок"].map(normalize);
+const ADD_VERBS = ["תוסיף", "תוסיפי", "הוסף", "הוסיפי", "תכניס", "תכניסי", "תשים", "שים", "add", "put", "добавь"].map(normalize);
+
+/** The sentence without the assistant's name/wake phrase when it is an "add … to the shopping list" request, else null. */
+export function shoppingVoiceIntent(text, names = []) {
+  let s = normalize(text);
+  for (const n of names.map(normalize).filter(Boolean).sort((a, b) => b.length - a.length)) if (s.startsWith(n + " ")) { s = s.slice(n.length).trim(); break; }
+  const padded = ` ${s} `;
+  const hasTarget = SHOP_TARGETS.some((t) => padded.includes(t));
+  const hasVerb = ADD_VERBS.some((v) => padded.includes(` ${v} `));
+  return hasTarget && hasVerb ? s : null;
+}

@@ -312,16 +312,14 @@ def validate_permissions(raw: Any) -> dict[str, Any]:
         raise ConfigError(str(err)) from err
 
 
-def validate_voice_command(raw: Any) -> dict[str, Any]:
-    """Voice commands on the main dashboard: on/off and which Home Assistant conversation agent answers (e.g. an OpenAI one)."""
-    if raw is None:
-        return {"enabled": False, "agent_id": None}
-    if not isinstance(raw, dict) or not isinstance(raw.get("enabled", False), bool):
-        raise ConfigError("voice_command must be {enabled, agent_id}")
-    agent = raw.get("agent_id")
-    if agent is not None and not (isinstance(agent, str) and re.fullmatch(r"[A-Za-z0-9_.\-]{1,100}", agent)):
-        raise ConfigError("voice_command.agent_id must be a conversation agent id")
-    return {"enabled": bool(raw.get("enabled", False)), "agent_id": agent}
+def validate_voice_assistant(raw: Any) -> dict[str, Any]:
+    """INFINITIX Voice settings (see voice_assistant.py); also reads the older `voice_command` shape."""
+    from .voice_assistant import validate_voice
+
+    try:
+        return validate_voice(raw)
+    except ValueError as err:
+        raise ConfigError(str(err)) from err
 
 
 _NOTIFY_RE = re.compile(r"^notify\.[a-z0-9_]{1,80}$")
@@ -488,7 +486,7 @@ def validate_config(raw: Any) -> dict[str, Any]:
     out["shopping_aliases"] = validate_aliases(raw.get("shopping_aliases"))
     out["shopping_lists"] = validate_shopping_lists(raw.get("shopping_lists"))
     out["permissions"] = validate_permissions(raw.get("permissions"))
-    out["voice_command"] = validate_voice_command(raw.get("voice_command"))
+    out["voice_assistant"] = validate_voice_assistant(raw.get("voice_assistant") if raw.get("voice_assistant") is not None else raw.get("voice_command"))
     tech = raw.get("technician") or {}
     if tech and not (isinstance(tech, dict) and re.fullmatch(r"[0-9a-f]{32}", str(tech.get("salt", ""))) and re.fullmatch(r"[0-9a-f]{64}", str(tech.get("hash", "")))):
         raise ConfigError("invalid technician record")

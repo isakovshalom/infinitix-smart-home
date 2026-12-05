@@ -33,7 +33,7 @@ from homeassistant.helpers import (
 
 from .camera_brands import async_add_brand, catalogue, detect_brand
 from .cameras import CameraError, async_add_camera, async_discover
-from . import permissions, receipts
+from . import permissions, receipts, voice_assistant
 from .const import DOMAIN
 from .discovery import (
     collect_inventory,
@@ -123,6 +123,15 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_permissions_set,
         ws_voice_get,
         ws_voice_set,
+        ws_voice_discover,
+        ws_voice_entities,
+        ws_voice_expose,
+        ws_voice_command,
+        ws_voice_claim,
+        ws_voice_diag,
+        ws_voice_diag_report,
+        ws_voice_assign,
+        ws_voice_test_entity,
         ws_lists_connect,
         ws_lists_disconnect,
         ws_lists_set_default,
@@ -235,7 +244,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
     clean["shopping_lists"] = _manager(hass).data.get("shopping_lists", {"connected": [], "default": None})  # edited only via infinitix/lists/*
     clean["permissions"] = _manager(hass).data.get("permissions", permissions.valid(None))  # edited only via infinitix/permissions/*
-    clean["voice_command"] = _manager(hass).data.get("voice_command", {"enabled": False, "agent_id": None})  # edited only via infinitix/voice/*
+    clean["voice_assistant"] = _manager(hass).data.get("voice_assistant", voice_assistant.default_voice())  # edited only via infinitix/voice/*
     clean["shopping_aliases"] = _manager(hass).data.get("shopping_aliases", [])  # edited only via infinitix/shopping/learn|forget
     clean["technician"] = _manager(hass).data.get("technician", {})  # edited only via infinitix/technician/*
     clean["purchases"] = _manager(hass).data.get("purchases", [])  # appended by infinitix/prices/set_many
@@ -1285,29 +1294,140 @@ async def ws_permissions_set(hass, connection, msg) -> None:
     connection.send_result(msg["id"], {"defaults": cfg["defaults"], "users": cfg["users"]})
 
 
-# ------------------------------------------------------------------ voice command on the main dashboard (0.11.0)
+# ------------------------------------------------------------------ INFINITIX Voice (0.12.0)
+def _voice(hass: HomeAssistant) -> voice_assistant.Voice:
+    return hass.data[DOMAIN].setdefault("voice", voice_assistant.Voice())
+
+
+def _vcfg(hass: HomeAssistant) -> dict[str, Any]:
+    return _manager(hass).data.get("voice_assistant") or voice_assistant.default_voice()
+
+
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/get"})
 @callback
 def ws_voice_get(hass, connection, msg) -> None:
-    """Is the voice command on, which agent answers, and may this user use it."""
-    cfg = _manager(hass).data.get("voice_command") or {"enabled": False, "agent_id": None}
-    connection.send_result(msg["id"], {**cfg, "allowed": _can(hass, connection, "voice")})
+    """Settings every signed-in user needs to show the assistant; the technician gets the full record."""
+    cfg = _vcfg(hass)
+    out = voice_assistant.public(cfg) | {"allowed": _can(hass, connection, "voice")}
+    if _is_manager(hass, connection):
+        out["config"] = cfg
+    connection.send_result(msg["id"], out)
 
 
-@websocket_api.websocket_command(
-    {vol.Required("type"): "infinitix/voice/set", vol.Required("enabled"): bool, vol.Optional("agent_id"): vol.Any(None, str)}
-)
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/set", vol.Required("config"): dict})
 @_require_tech
 @websocket_api.async_response
 async def ws_voice_set(hass, connection, msg) -> None:
-    from .validation import validate_voice_command
-
     try:
-        cfg = validate_voice_command({"enabled": msg["enabled"], "agent_id": msg.get("agent_id")})
-    except ConfigError as err:
+        cfg = voice_assistant.validate_voice(msg["config"])
+    except ValueError as err:
         connection.send_error(msg["id"], "invalid_config", str(err))
         return
     manager = _manager(hass)
-    manager.data["voice_command"] = cfg
+    manager.data["voice_assistant"] = cfg
     await manager.async_save()
-    connection.send_result(msg["id"], cfg)
+    connection.send_result(msg["id"], {"config": cfg, **voice_assistant.public(cfg), "allowed": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/discover"})
+@_require_tech
+@websocket_api.async_response
+async def ws_voice_discover(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], await voice_assistant.discover(hass))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/entities"})
+@_require_tech
+@callback
+def ws_voice_entities(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], {"entities": voice_assistant.entity_rows(hass), "policy": _vcfg(hass)["confirm"]})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/expose", vol.Required("changes"): dict})
+@_require_tech
+@callback
+def ws_voice_expose(hass, connection, msg) -> None:
+    try:
+        n = voice_assistant.expose(hass, msg["changes"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_entity", str(err))
+        return
+    connection.send_result(msg["id"], {"changed": n, "entities": voice_assistant.entity_rows(hass)})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/voice/command",
+        vol.Required("text"): vol.All(str, vol.Length(max=400)),
+        vol.Optional("conversation_id"): vol.Any(None, str),
+        vol.Optional("language"): vol.Any(None, str),
+        vol.Optional("confirm_token"): vol.Any(None, str),
+    }
+)
+@_require_perm("voice")
+@websocket_api.async_response
+async def ws_voice_command(hass, connection, msg) -> None:
+    cfg = _vcfg(hass)
+    if not cfg["enabled"]:
+        connection.send_error(msg["id"], "voice_disabled", "the voice assistant is off")
+        return
+    result = await voice_assistant.command(hass, _voice(hass), cfg, connection.user, msg["text"], msg.get("conversation_id"), msg.get("language"), msg.get("confirm_token"))
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/claim", vol.Required("key"): vol.All(str, vol.Length(min=8, max=64))})
+@_require_perm("voice")
+@callback
+def ws_voice_claim(hass, connection, msg) -> None:
+    """True the first time a request id is seen: a retried (timed-out) request must not repeat its side effects."""
+    connection.send_result(msg["id"], {"first": _voice(hass).claim(f"{connection.user.id}:{msg['key']}")})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/diag"})
+@_require_tech
+@callback
+def ws_voice_diag(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], {"log": list(reversed(_voice(hass).diag))})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/voice/diag_report",
+        vol.Required("stage"): vol.All(str, vol.Length(max=30)),
+        vol.Required("ok"): bool,
+        vol.Optional("ms"): vol.Any(None, vol.All(int, vol.Range(min=0, max=600000))),
+        vol.Optional("error"): vol.Any(None, str),
+    }
+)
+@_require_perm("voice")
+@callback
+def ws_voice_diag_report(hass, connection, msg) -> None:
+    """The browser reports what it measured (stage, duration, sanitised error) – never audio or text."""
+    voice_assistant.diag_add(_voice(hass).diag, msg["stage"], msg["ok"], msg.get("ms"), msg.get("error"))
+    connection.send_result(msg["id"], {})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/assign"})
+@_require_tech
+@websocket_api.async_response
+async def ws_voice_assign(hass, connection, msg) -> None:
+    cfg = _vcfg(hass)
+    name = None
+    if cfg["pipeline_id"] and "assist_pipeline" in hass.config.components:
+        from homeassistant.components.assist_pipeline.pipeline import async_get_pipeline
+
+        try:
+            name = async_get_pipeline(hass, cfg["pipeline_id"]).name
+        except Exception:  # noqa: BLE001
+            name = None
+    connection.send_result(msg["id"], {"results": await voice_assistant.assign_satellites(hass, cfg, name)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/voice/test_entity"})
+@_require_tech
+@callback
+def ws_voice_test_entity(hass, connection, msg) -> None:
+    """Permission check for the harmless test entity: exists, available, exposed to the assistant (nothing is switched)."""
+    eid = _vcfg(hass).get("test_entity")
+    row = next((r for r in voice_assistant.entity_rows(hass) if r["entity_id"] == eid), None) if eid else None
+    connection.send_result(msg["id"], {"entity_id": eid, "found": row is not None, "available": bool(row and row["available"]), "exposed": bool(row and row["exposed"])})

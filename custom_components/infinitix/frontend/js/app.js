@@ -26,6 +26,7 @@ import { importAct } from "./shopimport.js";
 import { listsAct, loadLists, unwatch } from "./lists.js";
 import { permsAct } from "./perms.js";
 import { voiceAct, voiceHTML } from "./voice.js";
+import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
@@ -485,6 +486,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("ls-")) return listsAct(this, act, el);
     if (act.startsWith("pm-")) return permsAct(this, act, el);
     if (act.startsWith("vc-")) return voiceAct(this, act, el);
+    if (act.startsWith("vs-")) return voiceSettingsAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);
     if (act === "wo-more") return whatsOnAct(this, act);
     if (act.startsWith("c-")) return camerasAct(this, act, el);

@@ -95,3 +95,12 @@ test("summary text and validation", () => {
   assert.equal(validateProposed({ name: "חלב", quantity: -1 }), null);
   assert.equal(validateProposed({ name: "חלב", quantity: 2, unit: "weird" }).unit, "unit");
 });
+
+test("spoken add-to-shopping-list requests are recognised, device commands are not", async () => {
+  const { shoppingVoiceIntent } = await import("../../custom_components/infinitix/frontend/js/shoptext.js");
+  assert.ok(shoppingVoiceIntent("רוני תוסיף עגבניות מלפפונים לרשימת הקניות", ["רוני"]));
+  assert.ok(!shoppingVoiceIntent("רוני תוסיף עגבניות מלפפונים לרשימת הקניות", ["רוני"]).startsWith("רוני"));
+  assert.ok(shoppingVoiceIntent("add milk to the shopping list"));
+  assert.equal(shoppingVoiceIntent("תדליק את האור במטבח"), null);
+  assert.equal(shoppingVoiceIntent("מה יש ברשימת הקניות"), null);
+});

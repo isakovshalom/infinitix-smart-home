@@ -288,9 +288,34 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .pm-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ix-sp-3); padding-block: var(--ix-sp-3); border-block-end: 1px solid var(--ix-border); }
 .pm-checks { display: flex; flex-wrap: wrap; gap: var(--ix-sp-2) var(--ix-sp-4); align-items: center; }
 .pm-chk { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
-.vc-fab { position: fixed; z-index: 30; inset-block-end: 20px; inset-inline-end: 20px; width: 56px; height: 56px; border-radius: 50%; border: 0; font-size: 24px; background: var(--ix-accent); color: var(--ix-accent-contrast); box-shadow: var(--ix-shadow); cursor: pointer; }
+.vc-dock { position: fixed; z-index: 30; inset-block-end: 20px; inset-inline-end: 20px; display: flex; align-items: center; gap: 10px; background: var(--ix-surface); color: var(--ix-text); border-radius: var(--ix-radius-pill); box-shadow: var(--ix-shadow); padding: 6px 14px 6px 6px; }
+.vc-fab { width: 52px; height: 52px; border-radius: 50%; border: 0; font-size: 22px; background: var(--ix-accent); color: var(--ix-accent-contrast); cursor: pointer; flex: none; }
+.vc-fab.on { animation: vc-pulse 1.2s ease-in-out infinite; }
 .vc-fab:focus-visible { outline: 3px solid var(--ix-text); outline-offset: 3px; }
-.vc-sheet { position: fixed; z-index: 31; inset-block-end: 88px; inset-inline-end: 20px; width: min(420px, calc(100vw - 32px)); background: var(--ix-surface); color: var(--ix-text); border-radius: var(--ix-radius-lg); box-shadow: var(--ix-shadow); padding: var(--ix-sp-4); }
+.vc-name { font-weight: var(--ix-fw-bold); }
+.vc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ix-muted); }
+.vc-dot.ok { background: var(--ix-ok); }
+.vc-dot.off { background: var(--ix-danger); }
+.vc-sheet { position: fixed; z-index: 31; inset-block-end: 90px; inset-inline-end: 20px; width: min(440px, calc(100vw - 32px)); background: var(--ix-surface); color: var(--ix-text); border-radius: var(--ix-radius-lg); box-shadow: var(--ix-shadow); padding: var(--ix-sp-4); }
+.vc-state { font-weight: var(--ix-fw-bold); margin-block: 8px; }
+.vc-wave { display: flex; align-items: center; justify-content: center; gap: 5px; height: 56px; --lvl: 0.15; }
+.vc-wave span { width: 6px; border-radius: 3px; background: var(--ix-accent); height: calc(8px + 44px * var(--lvl) * var(--m, 0.7)); transition: height 0.08s linear; }
+.vc-think { display: flex; gap: 6px; justify-content: center; height: 28px; align-items: center; }
+.vc-think span { width: 10px; height: 10px; border-radius: 50%; background: var(--ix-accent); animation: vc-dots 1s ease-in-out infinite; }
+.vc-think span:nth-child(2) { animation-delay: 0.15s; } .vc-think span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes vc-dots { 0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1.1); } }
+@keyframes vc-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ix-accent) 50%, transparent); } 50% { box-shadow: 0 0 0 12px transparent; } }
+@media (prefers-reduced-motion: reduce) { .vc-fab.on, .vc-think span { animation: none; } .vc-wave span { transition: none; } }
+.vs-prov { display: flex; flex-wrap: wrap; gap: var(--ix-sp-3); }
+.vs-card { flex: 1 1 170px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-md); padding: var(--ix-sp-3); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.vs-card.sel { border-color: var(--ix-accent); }
+.vs-ents { max-height: 340px; overflow: auto; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-md); margin-block: 8px; }
+.vs-ent { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-block-end: 1px solid var(--ix-border); min-height: 44px; }
+.vs-ent.chg { background: color-mix(in srgb, var(--ix-accent) 12%, transparent); }
+.vs-ent > span:nth-of-type(1) { flex: 1; }
+.vs-diag th { text-align: start; padding-inline-end: 12px; font-weight: var(--ix-fw-medium); color: var(--ix-muted); }
+.vs-steps li.ok, .vs-diag .ok { color: var(--ix-ok); } .vs-steps li.bad, .vs-diag .bad { color: var(--ix-danger); }
+.vs-pol { display: grid; gap: 6px; }
 .vc-reply { margin-block: 8px 0; }
 .sheet-body { margin-block-start: var(--ix-sp-4); }
 .sheet .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }

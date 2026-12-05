@@ -5,7 +5,7 @@
 import { esc } from "./util.js";
 import { sectionOf, baseName, money } from "./shopping.js";
 import { connected, defaultEid, listIssue, nameOfList } from "./lists.js";
-import { UNITS, buildDictionary, parseShoppingText, summaryOf, unitLabel, validateProposed } from "./shoptext.js";
+import { UNITS, buildDictionary, parseShoppingText, shoppingVoiceIntent, summaryOf, unitLabel, validateProposed } from "./shoptext.js";
 
 const HIGH = 0.8, MEDIUM = 0.6;
 const UNIT_KEYS = Object.keys(UNITS);
@@ -265,3 +265,42 @@ async function commit(app, historyOnly) {
 
 export const micButton = (app) => `<button class="btn" data-act="im-mic" aria-label="${esc(app.t("sm_voice"))}" title="${esc(app.t("sm_voice"))}">${S(app).listening ? "● " + esc(app.t("im_listening")) : "🎤"}</button>`;
 export const smartTextButton = (app) => `<button class="btn" data-act="im-text">${esc(app.t("im_smart_text"))}</button>`;
+
+// ------------------------------------------------------------------ spoken "add … to the shopping list" (INFINITIX Voice)
+const HE_NUM = ["", "אחד", "שני", "שלושה", "ארבעה", "חמישה", "שישה", "שבעה", "שמונה", "תשעה", "עשרה"];
+const countWords = (app, n) => (app.lang === "he" ? (n === 1 ? "מוצר אחד" : n <= 10 ? `${HE_NUM[n]} מוצרים` : `${n} מוצרים`) : app.lang === "ru" ? `${n} ${n === 1 ? "товар" : "товаров"}` : `${n} ${n === 1 ? "item" : "items"}`);
+const joinNames = (app, names) => (names.length < 2 ? names.join("") : app.lang === "he" ? `${names.slice(0, -1).join(", ")} ו${names.at(-1)}` : app.lang === "ru" ? `${names.slice(0, -1).join(", ")} и ${names.at(-1)}` : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/**
+ * Handles a spoken shopping request.  Returns null when the sentence is not one (the caller sends it to the conversation agent),
+ * else {ok, reply}.  Confident items go to the configured default to-do list; anything uncertain opens the review screen and the
+ * assistant asks instead of guessing.  A request id makes a retried (timed-out) request safe: it can never add the items twice.
+ */
+export async function voiceShopping(app, text, reqId, names = []) {
+  const { t } = app, stripped = shoppingVoiceIntent(text, names);
+  if (!stripped) return null;
+  const { items } = parseShoppingText(stripped, dictionary(app), { source: "voice" });
+  if (!items.length) return { ok: false, reply: t("vv_shop_none") };
+  const eid = listIssue(app) ? "" : defaultEid(app);
+  if (!eid) return { ok: false, reply: t("vv_shop_nolist") };
+  const unsure = items.filter((i) => i.requiresReview || i.confidence < HIGH || !validateProposed(i));
+  if (unsure.length) { startFromText(app, stripped, "voice"); return { ok: true, reply: t("vv_shop_unsure", { x: joinNames(app, unsure.map((i) => i.name)) }) }; }
+  const claim = await app.callWS({ type: "infinitix/voice/claim", key: reqId });
+  if (!claim.first) return { ok: true, reply: t("vv_shop_dup") };
+  const cur = (await app.callWS({ type: "todo/item/list", entity_id: eid })).items || [];
+  const have = new Set(cur.filter((x) => x.status === "needs_action").map((x) => baseName(x.summary).toLowerCase()));
+  const ok = [], failed = [], skipped = [];
+  for (const it of items) {
+    const v = validateProposed(it);
+    if (have.has(v.name.toLowerCase())) { skipped.push(v.name); continue; }
+    try { await app._hass.callService("todo", "add_item", { item: summaryOf(v) }, { entity_id: eid }); ok.push(v.name); have.add(v.name.toLowerCase()); }
+    catch { failed.push(v.name); }
+  }
+  const list = nameOfList(app, eid);
+  let reply;
+  if (!failed.length && ok.length) reply = t("vv_shop_done", { c: countWords(app, ok.length), x: joinNames(app, ok), l: list }) + (skipped.length ? " " + t("vv_shop_skipped", { x: joinNames(app, skipped) }) : "");
+  else if (!failed.length) reply = t("vv_shop_allhave", { x: joinNames(app, skipped) });
+  else reply = t("vv_shop_partial", { k: ok.length, n: items.length, x: joinNames(app, ok) || "-", f: joinNames(app, failed) });
+  app.render();
+  return { ok: !failed.length, reply, added: ok, failed };
+}

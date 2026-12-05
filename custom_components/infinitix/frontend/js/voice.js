@@ -1,106 +1,130 @@
-// Voice command on the main dashboard.  The spoken (or typed) sentence goes to the Home Assistant conversation agent
-// that the administrator chose (Assist, or an AI one such as OpenAI).  Speech-to-text is the browser's own recogniser;
-// the typed box is the fallback where a browser has none.  What the agent may control is decided in HA (exposed entities).
+// INFINITIX Voice on the main dashboard: microphone button + assistant name, listening / thinking / answer / error states.
+// Flow: mic -> Assist pipeline STT -> (shopping request handled here, everything else) infinitix/voice/command
+// (conversation agent chain with fallback, executed by Home Assistant for exposed entities only) -> pipeline TTS.
 
 import { esc } from "./util.js";
+import { listenViaPipeline, browserListen, speak, toErr, report } from "./voicepipe.js";
+import { voiceShopping } from "./shopimport.js";
+import { stopAudio } from "./voiceaudio.js";
 
-const V = (app) => (app._vc ||= { cfg: null, loading: false, open: false, text: "", busy: false, reply: "", sent: "", error: "", listening: false, agents: null, convId: null });
+const V = (app) => (app._vc ||= { cfg: null, loading: false, open: false, phase: "idle", heard: "", reply: "", err: null, convId: null, confirm: null, tts: "", ctl: {}, level: 0, typed: "" });
+export const voiceState = V;
 
 export async function loadVoice(app, force = false) {
   const s = V(app);
   if (s.loading || (s.cfg && !force)) return;
   s.loading = true;
-  try { s.cfg = await app.callWS({ type: "infinitix/voice/get" }); } catch { s.cfg = { enabled: false, agent_id: null, allowed: false }; }
+  try { s.cfg = await app.callWS({ type: "infinitix/voice/get" }); } catch { s.cfg = { enabled: false, allowed: false, name: "INFINITIX" }; }
   s.loading = false;
   app.render();
 }
 
-const usable = (app) => { const s = V(app); return !!(s.cfg?.enabled && s.cfg.allowed && app.can("voice")); };
+const usable = (app) => { const c = V(app).cfg; return !!(c?.enabled && c.allowed && app.can("voice")); };
+const nm = (app) => V(app).cfg?.name || "INFINITIX";
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
 
-/** Floating button on the main dashboard (and the sheet it opens). */
+function bars() { return `<div class="vc-wave" aria-hidden="true">${Array.from({ length: 9 }, (_, i) => `<span style="--m:${[0.5, 0.8, 0.6, 1, 0.7, 0.9, 0.55, 0.85, 0.6][i]}"></span>`).join("")}</div>`; }
+
 export function voiceHTML(app) {
   const { t } = app, s = V(app);
   if (!s.cfg && !s.loading) loadVoice(app);
   if (!usable(app) || app._wiz) return "";
-  const fab = app._view.name === "home" ? `<button class="vc-fab" data-act="vc-open" aria-label="${esc(t("vc_title"))}" title="${esc(t("vc_title"))}">🎤</button>` : "";
-  if (!s.open) return fab;
-  return `${fab}<div class="vc-sheet" role="dialog" aria-modal="false" aria-label="${esc(t("vc_title"))}">
-    <div class="row spread"><b>🎤 ${esc(t("vc_title"))}</b><button class="iconbtn" data-act="vc-close" aria-label="${esc(t("vc_close"))}">✕</button></div>
-    <div class="row" style="margin-block-start:8px"><input id="vc-in" class="input" style="flex:1" maxlength="300" value="${esc(s.text)}" placeholder="${esc(t("vc_ph"))}" aria-label="${esc(t("vc_ph"))}">
-      <button class="btn ${s.listening ? "primary" : ""}" data-act="vc-mic" aria-pressed="${s.listening}">${esc(s.listening ? t("vc_listening") : `🎤 ${t("vc_listen")}`)}</button>
-      <button class="btn primary" data-act="vc-send" ${s.busy ? "disabled" : ""}>${esc(t("vc_send"))}</button></div>
-    ${s.sent ? `<p class="muted small" style="margin-block:8px 0">${esc(t("vc_heard"))}: <q>${esc(s.sent)}</q></p>` : ""}
-    ${s.busy ? `<p class="muted" role="status">…</p>` : s.reply ? `<p class="vc-reply" role="status"><b>${esc(t("vc_reply"))}:</b> ${esc(s.reply)}</p>` : ""}
-    ${s.error ? `<p class="note" role="alert">${esc(s.error)}</p>` : ""}
-    <p class="muted small" style="margin-block-end:0">${esc(t("vc_privacy"))}</p></div>`;
+  const c = s.cfg, name = nm(app);
+  const online = app._hass.connection?.connected !== false;
+  const wakeNote = c.activation === "wake_only" && !c.has_wake ? `<p class="note small" role="status">${esc(t("vv_wake_missing_dash", { n: name }))}</p>` : c.activation !== "button" ? `<p class="muted small">${esc(t("vv_wake_device_note"))}</p>` : "";
+  const dock = app._view.name === "home" ? `<div class="vc-dock"><button class="vc-fab ${s.phase === "listening" ? "on" : ""}" data-act="vc-open" aria-label="${esc(t("vv_talk", { n: name }))}" title="${esc(t("vv_talk", { n: name }))}">🎤</button>
+      <span class="vc-name">${esc(name)}</span><span class="vc-dot ${online ? "ok" : "off"}" role="img" aria-label="${esc(t(online ? "vv_available" : "vv_unavailable"))}"></span></div>` : "";
+  if (!s.open) return dock;
+  const phase = s.phase;
+  let body = "";
+  if (phase === "listening") body = `${bars()}<p class="vc-state" role="status">${esc(t("vv_listening", { n: name }))}</p>${s.partial ? `<p class="muted"><q>${esc(s.partial)}</q></p>` : ""}
+    <div class="row"><button class="btn primary" data-act="vc-stop">${esc(t("vv_stop"))}</button><button class="btn" data-act="vc-cancel">${esc(t("cancel"))}</button></div>`;
+  else if (phase === "thinking") body = `<div class="vc-think" aria-hidden="true"><span></span><span></span><span></span></div><p class="vc-state" role="status">${esc(t("vv_thinking", { n: name }))}</p>${s.heard ? `<p class="muted small">${esc(t("vc_heard"))}: <q>${esc(s.heard)}</q></p>` : ""}`;
+  else if (phase === "confirm") body = `<p class="vc-state" role="alert">${esc(t("vv_confirm", { x: s.confirm.entities.join(", ") }))}</p><div class="row"><button class="btn primary" data-act="vc-yes">${esc(t("vv_yes"))}</button><button class="btn" data-act="vc-no">${esc(t("vv_no"))}</button></div>`;
+  else if (phase === "response") body = `${s.heard ? `<p class="muted small">${esc(t("vc_heard"))}: <q>${esc(s.heard)}</q></p>` : ""}<p class="vc-reply" role="status"><b>${esc(name)}:</b> ${esc(s.reply)}</p>
+    ${s.ttsErr ? `<p class="note small" role="alert">${esc(t(`vv_err_${s.ttsErr}`))}</p>` : ""}
+    <div class="row"><button class="btn" data-act="vc-replay">▶ ${esc(t("vv_replay"))}</button><button class="btn primary" data-act="vc-again">🎤 ${esc(t("vv_again"))}</button></div>`;
+  else if (phase === "error") body = `<p class="note" role="alert">${esc(t(`vv_err_${s.err?.code}`) !== `vv_err_${s.err?.code}` ? t(`vv_err_${s.err?.code}`, { n: name }) : t("vv_err_error"))}${s.err?.message && s.err.code === "error" ? ` (${esc(s.err.message.slice(0, 120))})` : ""}</p>
+    <div class="row"><button class="btn primary" data-act="vc-again">🎤 ${esc(t("vv_again"))}</button></div>`;
+  else body = `<div class="row"><button class="btn primary" data-act="vc-again">🎤 ${esc(t("vv_talk", { n: name }))}</button></div>`;
+  return `${dock}<div class="vc-sheet" role="dialog" aria-label="${esc(name)}">
+    <div class="row spread"><b>🎤 ${esc(name)}</b><button class="iconbtn" data-act="vc-close" aria-label="${esc(t("vc_close"))}">✕</button></div>
+    <div class="vc-body">${body}</div>
+    <div class="row" style="margin-block-start:10px"><input id="vc-in" class="input" style="flex:1" maxlength="300" placeholder="${esc(t("vc_ph"))}" aria-label="${esc(t("vc_ph"))}"><button class="btn" data-act="vc-send">${esc(t("vc_send"))}</button></div>
+    ${wakeNote}<p class="muted small" style="margin-block-end:0">${esc(t("vc_privacy"))}</p></div>`;
 }
 
-async function send(app, text) {
-  const s = V(app), { t } = app;
-  text = String(text || "").trim();
-  if (!text || s.busy) return;
-  Object.assign(s, { busy: true, sent: text, reply: "", error: "", text: "" }); app.render();
+function set(app, patch) { Object.assign(V(app), patch); app.render(); }
+const fail = (app, e) => set(app, { phase: "error", err: toErr(e), heard: V(app).heard });
+
+async function activate(app) {
+  const s = V(app), cfg = s.cfg;
+  stopAudio();
+  Object.assign(s, { open: true, phase: "listening", heard: "", reply: "", err: null, partial: "", confirm: null, ttsErr: null, ctl: {} });
+  app.render();
+  const onLevel = (lvl) => app._app.querySelector(".vc-wave")?.style.setProperty("--lvl", String(Math.min(1, lvl * 8)));
+  let text = "";
   try {
-    const msg = { type: "conversation/process", text, language: app.lang };
-    if (s.cfg.agent_id) msg.agent_id = s.cfg.agent_id;
-    if (s.convId) msg.conversation_id = s.convId;
-    const r = await app.callWS(msg);
-    s.convId = r.conversation_id || null;
-    s.reply = r.response?.speech?.plain?.speech || t("vc_none");
-  } catch (e) { s.error = `${t("vc_err")}: ${e?.message || e}`; }
-  s.busy = false; app.render();
+    try { text = await listenViaPipeline(app, cfg, s.ctl, { onLevel }); }
+    catch (e) {
+      // no speech-to-text in the pipeline: use the browser's recogniser instead (the technician sees this in diagnostics)
+      if (e.code === "stt_unavailable") { report(app, "stt-fallback-browser", true, 0); text = await browserListen(app, s.ctl); } else throw e;
+    }
+  } catch (e) { if (e.code === "cancelled") return set(app, { open: false, phase: "idle" }); return fail(app, e); }
+  if (!text.trim()) return fail(app, { code: "nothing_heard" });
+  return process(app, text);
 }
 
-function listen(app) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, s = V(app), { t } = app;
-  if (!SR) { s.error = t("vc_no_speech"); return app.render(); }
-  const r = new SR();
-  r.lang = { he: "he-IL", en: "en-US", ru: "ru-RU" }[app.lang] || "he-IL"; r.interimResults = false; r.continuous = false;
-  s.listening = true; s.error = ""; app.render();
-  let heard = "";
-  r.onresult = (e) => { heard = [...e.results].map((x) => x[0].transcript).join(" "); };
-  r.onerror = (e) => { s.listening = false; s.error = `${t("vc_err")} (${e.error || "?"})`; app.render(); };
-  r.onend = () => { s.listening = false; if (heard.trim()) send(app, heard); else app.render(); };
-  try { r.start(); } catch { s.listening = false; app.render(); }
+export async function process(app, text, confirmToken) {
+  const s = V(app), cfg = s.cfg;
+  if (!confirmToken) { s.reqId = uuid(); s.heard = text; }
+  set(app, { phase: "thinking", open: true });
+  const t0 = performance.now();
+  try {
+    const shop = confirmToken ? null : await voiceShopping(app, text, s.reqId, [cfg.name, cfg.wake_phrase]);
+    let reply, ok = true;
+    if (shop) { reply = shop.reply; ok = shop.ok; }
+    else {
+      const limit = ((cfg.conversation?.timeout || 20) * 3 + 8) * 1000;
+      const r = await Promise.race([
+        app.callWS({ type: "infinitix/voice/command", text, conversation_id: s.convId, confirm_token: confirmToken || null }),
+        new Promise((_, rej) => setTimeout(() => rej({ code: "timeout" }), limit)),
+      ]);
+      if (r.needs_confirmation) { s.confirm = { token: r.confirm_token, entities: r.entities, text }; set(app, { phase: "confirm" }); return speakQuiet(app, app.t("vv_confirm", { x: r.entities.join(", ") })); }
+      if (r.error === "blocked_by_policy") throw { code: "permission_denied" };
+      if (r.error === "confirmation_expired") throw { code: "confirm_expired" };
+      if (r.error === "all_agents_failed") throw { code: r.primary_errors?.every((x) => x.error === "timeout") ? "timeout" : "provider_unavailable" };
+      s.convId = r.conversation_id || s.convId; ok = r.ok;
+      reply = (r.fell_back ? app.t("vv_fallback_note", { a: r.agent_used }) + " " : "") + (r.reply || app.t("vv_no_answer"));
+    }
+    report(app, "request", ok, performance.now() - t0);
+    set(app, { phase: "response", reply, ttsErr: null });
+    return speakQuiet(app, reply);
+  } catch (e) {
+    const er = toErr(e);
+    report(app, "request", false, performance.now() - t0, er.code);
+    return fail(app, e?.code === "unauthorized" ? { code: "permission_denied" } : e);
+  }
+}
+
+async function speakQuiet(app, text) {
+  const s = V(app);
+  if (!s.cfg.tts_enabled) return;
+  try { s.lastSpoken = text; await speak(app, s.cfg, text); }
+  catch (e) { const c = toErr(e).code; if (c !== "cancelled") { s.ttsErr = c === "tts_blocked" ? "tts_blocked" : "tts_unavailable"; app.render(); } }
 }
 
 export async function voiceAct(app, act, el) {
   const s = V(app);
   switch (act) {
-    case "vc-open": s.open = true; app.render(); return setTimeout(() => app._app.querySelector("#vc-in")?.focus(), 0);
-    case "vc-close": s.open = false; return app.render();
-    case "vc-mic": return listen(app);
-    case "vc-send": return send(app, app._app.querySelector("#vc-in")?.value);
-    case "vc-enable": case "vc-agent": return saveSetting(app, act === "vc-enable" ? { enabled: el.checked } : { agent_id: el.value || null });
+    case "vc-open": if (s.open && s.phase !== "idle" && s.phase !== "response" && s.phase !== "error") { s.open = false; s.ctl.cancel?.(); return set(app, { phase: "idle" }); } return activate(app);
+    case "vc-again": return activate(app);
+    case "vc-close": s.ctl.cancel?.(); stopAudio(); return set(app, { open: false, phase: "idle" });
+    case "vc-cancel": return s.ctl.cancel?.();
+    case "vc-stop": return s.ctl.stop?.();
+    case "vc-replay": return speakQuiet(app, s.lastSpoken || s.reply);
+    case "vc-send": { const text = app._app.querySelector("#vc-in")?.value || ""; return text.trim() ? process(app, text.trim()) : undefined; }
+    case "vc-yes": return process(app, s.confirm.text, s.confirm.token);
+    case "vc-no": return set(app, { phase: "response", reply: app.t("vv_cancelled"), confirm: null });
   }
-}
-
-// ------------------------------------------------------------------ settings panel (administrator)
-async function saveSetting(app, patch) {
-  const s = V(app), { t } = app;
-  if (!app._isAdmin) return app.toast(t("admin_only"), true);
-  const next = { enabled: !!s.cfg?.enabled, agent_id: s.cfg?.agent_id ?? null, ...patch };
-  try { const r = await app.callWS({ type: "infinitix/voice/set", ...next }); s.cfg = { ...s.cfg, ...r }; app.toast(t("vc_saved")); }
-  catch (e) { app.toast(e?.message || String(e), true); }
-  app.render();
-}
-
-async function loadAgents(app) {
-  const s = V(app);
-  if (s.agents || s.agentsLoading) return;
-  s.agentsLoading = true;
-  try { s.agents = (await app.callWS({ type: "conversation/agent/list", language: app.lang })).agents || []; } catch { s.agents = []; }
-  s.agentsLoading = false; if (app._view.name === "settings") app.render();
-}
-
-export function renderVoicePanel(app) {
-  const { t } = app, s = V(app);
-  if (!app._isAdmin) return "";
-  if (!s.cfg && !s.loading) loadVoice(app);
-  loadAgents(app);
-  const c = s.cfg || { enabled: false, agent_id: null };
-  const opts = [`<option value="">${esc(t("vc_agent_default"))}</option>`, ...(s.agents || []).map((a) => `<option value="${esc(a.id)}" ${a.id === c.agent_id ? "selected" : ""}>${esc(a.name || a.id)}</option>`)].join("");
-  return `<div class="panel" id="vc-panel"><h2 style="margin-block-start:0">${esc(t("vc_title"))}</h2><p class="muted">${esc(t("vc_note"))}</p>
-    <label class="row"><input type="checkbox" class="chk" data-act="vc-enable" ${c.enabled ? "checked" : ""}> ${esc(t("vc_enable"))}</label>
-    <div class="field"><label class="label" for="vc-agent">${esc(t("vc_agent"))}</label><select id="vc-agent" data-act="vc-agent">${opts}</select></div></div>`;
 }

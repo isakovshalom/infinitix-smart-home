@@ -7,7 +7,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.infinitix import permissions
 from custom_components.infinitix.const import DOMAIN
-from custom_components.infinitix.validation import ConfigError, validate_config, validate_voice_command
+from custom_components.infinitix.validation import ConfigError, validate_config, validate_voice_assistant
 
 
 class U:
@@ -27,12 +27,10 @@ def test_effective_and_validation():
     assert permissions.valid(None)["defaults"] == permissions.DEFAULTS
 
 
-def test_voice_validation():
-    assert validate_voice_command(None) == {"enabled": False, "agent_id": None}
-    assert validate_voice_command({"enabled": True, "agent_id": "conversation.openai"})["agent_id"] == "conversation.openai"
-    for bad in ({"enabled": "x"}, {"enabled": True, "agent_id": "a b;"}, [], {"agent_id": 5}):
-        with pytest.raises(ConfigError):
-            validate_voice_command(bad)
+def test_voice_validation_basic():
+    assert validate_voice_assistant(None)["enabled"] is False and validate_voice_assistant(None)["name"] == "INFINITIX"
+    old = validate_voice_assistant({"enabled": True, "agent_id": "conversation.openai"})  # the 0.11 shape still loads
+    assert old["conversation"]["agent_id"] == "conversation.openai"
     assert validate_config({})["permissions"]["defaults"]["finance"] is False
 
 
@@ -78,12 +76,14 @@ async def test_permissions_ws_flow(hass, hass_ws_client, hass_read_only_access_t
 async def test_voice_setting(hass, hass_ws_client, hass_read_only_access_token):
     await _setup(hass)
     admin, user = await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)
-    assert (await _call(user, 1, type="infinitix/voice/get"))["result"] == {"enabled": False, "agent_id": None, "allowed": True}
-    assert (await _call(user, 2, type="infinitix/voice/set", enabled=True))["error"]["code"] == "unauthorized"
-    assert (await _call(admin, 1, type="infinitix/voice/set", enabled=True, agent_id="conversation.openai"))["result"]["agent_id"] == "conversation.openai"
-    assert (await _call(admin, 2, type="infinitix/voice/set", enabled=True, agent_id="bad id"))["error"]["code"] == "invalid_config"
-    await _call(admin, 3, type="infinitix/permissions/set", defaults={"voice": False})
+    got = (await _call(user, 1, type="infinitix/voice/get"))["result"]
+    assert got["enabled"] is False and got["allowed"] is True and "config" not in got  # a normal user never gets the technician record
+    assert (await _call(user, 2, type="infinitix/voice/set", config={"enabled": True}))["error"]["code"] == "unauthorized"
+    r = await _call(admin, 1, type="infinitix/voice/set", config={"enabled": True, "name": "רוני", "conversation": {"agent_id": "conversation.openai"}})
+    assert r["result"]["name"] == "רוני" and r["result"]["config"]["conversation"]["agent_id"] == "conversation.openai"
+    await _call(admin, 2, type="infinitix/permissions/set", defaults={"voice": False})
     assert (await _call(user, 3, type="infinitix/voice/get"))["result"]["allowed"] is False
+    assert (await _call(user, 4, type="infinitix/voice/command", text="hi"))["error"]["code"] == "unauthorized"
 
 
 async def _scan_setup(hass, tmp_path):

@@ -1,0 +1,55 @@
+// Microphone capture (16 kHz mono 16-bit PCM, the format Home Assistant's Assist pipeline expects) and playback.
+// No audio is stored anywhere: chunks go straight to the Home Assistant websocket and are dropped.
+
+export const SAMPLE_RATE = 16000;
+
+const errCode = (e) => (e && (e.name === "NotAllowedError" || e.name === "SecurityError") ? "mic_denied" : e && (e.name === "NotFoundError" || e.name === "OverconstrainedError") ? "mic_missing" : "mic_error");
+
+/** Start the microphone.  Returns {stop(), level()}; rejects with {code}. onChunk receives Int16Array at 16 kHz. */
+export async function startMic({ onChunk, onLevel }) {
+  if (!navigator.mediaDevices?.getUserMedia) throw { code: "mic_unsupported" };
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { throw { code: errCode(e), message: e?.message }; }
+  const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+  if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+  const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
+  mute.gain.value = 0;                                  // the processor must be connected to run; nothing is played back
+  const ratio = ctx.sampleRate / SAMPLE_RATE;
+  let pos = 0, last = 0, stopped = false;
+  proc.onaudioprocess = (e) => {
+    if (stopped) return;
+    const input = e.inputBuffer.getChannelData(0), out = new Int16Array(Math.ceil((input.length - pos) / ratio));
+    let n = 0, sum = 0;
+    for (; pos < input.length && n < out.length; pos += ratio) {
+      const s = Math.max(-1, Math.min(1, input[Math.floor(pos)]));
+      out[n++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    pos -= input.length;
+    for (let i = 0; i < input.length; i += 8) sum += input[i] * input[i];
+    last = Math.sqrt(sum / (input.length / 8));
+    onLevel?.(last);
+    if (n) onChunk(out.subarray(0, n));
+  };
+  src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+  return {
+    level: () => last,
+    stop() {
+      if (stopped) return; stopped = true;
+      try { proc.disconnect(); src.disconnect(); } catch { /* already gone */ }
+      stream.getTracks().forEach((t) => t.stop());
+      ctx.close().catch(() => {});
+    },
+  };
+}
+
+let current = null;
+export function stopAudio() { if (current) { current.pause(); current = null; } }
+
+/** Play a Home Assistant TTS URL (relative paths are resolved against the HA base URL). */
+export function playUrl(app, url) {
+  stopAudio();
+  const a = new Audio(app._hass.hassUrl ? app._hass.hassUrl(url) : url);
+  current = a;
+  return new Promise((resolve, reject) => { a.onended = () => resolve(true); a.onerror = () => reject({ code: "tts_playback" }); a.play().catch((e) => reject({ code: e?.name === "NotAllowedError" ? "tts_blocked" : "tts_playback" })); });
+}

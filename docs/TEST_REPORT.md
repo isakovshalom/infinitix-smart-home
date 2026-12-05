@@ -24,6 +24,43 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.12.0 – INFINITIX Voice (2026-12-06)
+Dashboard voice assistant (mic button, name, availability dot, listening / thinking / answer / error states), technician settings
+"עוזר קולי", provider fallback chain, exposure and confirmation rules, voice shopping, diagnostics. Test instance: real Home Assistant
+**2026.11.1** (Python 3.14), real panel in Chromium with a fake microphone; unit tests on 2026.10.4.
+
+**Verified on a real Home Assistant (through the real panel, not mocks of the panel)**
+- Settings (technician): sections render; name "רוני" saved; dashboard shows "דבר עם רוני" and the name change applies after save without a reload.
+- Assist pipeline discovery and creation: "INFINITIX PRO (רוני)" was created through `assist_pipeline/pipeline/create`; its real ID is stored and selected.
+- Audio path: browser mic -> 16 kHz PCM -> `assist_pipeline/run` binary frames -> STT stage -> text -> command -> reply -> TTS audio played. The STT/TTS engines were
+  **test engines** (they confirm bytes received at 16 kHz and return fixed text / silent audio). Recognition quality and voice quality are NOT tested.
+- Hebrew and English commands through HA's own Assist agent (`conversation.home_assistant`): "מה השעה" / "what time is it" answered; a light turned on.
+- Entity permission: a switch hidden from Assist was refused by HA ("not aware of any device") and its state did not change; it is not reported as success.
+- Confirmation rule (cover = confirm): "open the Bedroom shutter" asks first; "No" cancels with no action; "Yes" runs the command (HA answered "Opening").
+  The test cover is a template stub without an open action, so its state does not change - only HA's reply is evidence it ran.
+  Bug found and fixed here: the pre-check used a different language than the command, so English sentences were never recognised and the rule was skipped (regression test added).
+- Fallback chain: primary agent that does not exist -> native Assist answers, flagged `fell_back`; with native fallback off -> clear `all_agents_failed` error.
+- Shopping by voice: "רוני תוסיף עגבניות מלפפונים לרשימת הקניות" -> exactly 2 items in the default `todo.*` list; "גבינה צהובה" -> 1 item;
+  repeating the request answers "already on the list" (no duplicates).
+- Wake word without a model: status "בהכנה" and the message "יש ליצור ולהתקין מודל מילת השכמה עבור הביטוי שנבחר."; with "wake only" the mic button stays available with a notice.
+- Full test button: mic, speech-to-text, agent reply, harmless test-entity permission, speech playback passed; wake word reported "לא הוגדר".
+- Regular user (dana): sees the dock; every technician endpoint (discover, entities, expose, set, assign, test_entity, diag) returns unauthorized; `voice/get` returns no config; with the `voice` permission off the command is refused.
+- Layout: phone 390, tablet 820, desktop 1440, kiosk 1920 - RTL, sheet inside the viewport (screenshots checked).
+- pytest **124 passed**; node parser tests 20 passed; i18n he/en/ru key parity checked; demo runs for admin and member without console errors.
+
+**NOT verified (needs the customer's real setup)**
+- OpenAI / Gemini conversation agents, Whisper/Piper or any real STT/TTS engine, real speech recognition quality in Hebrew, real voices.
+- Real voice satellites (discovery, pipeline assignment, wake-word counters) - no satellite existed; assignment code is covered by unit tests only.
+- A real phone microphone and the HTTPS requirement for microphone access outside localhost.
+- A trained Hebrew wake-word model (openWakeWord / microWakeWord).
+
+**Known limits (by design, stated in the UI)**
+- No wake word in the browser; wake-word modes need an engine-side model installed in Home Assistant. Typing a phrase does not create a model.
+- A free-form AI agent cannot be stopped mid-way: confirmation is enforced for sentences HA's Assist recognises and for shopping. To keep an AI away from an entity, hide it from exposure.
+- Home Assistant exposes lights and similar entities to Assist by default; the UI shows the effective permission before saving.
+- Wake-word hit/miss counters are not connected (shown only when a satellite reports them).
+- No PINs, codes or API keys are sent to an AI provider or stored in this integration; AI credentials are entered only in Home Assistant's own integration flow.
+
 ## 0.11.0 (2026-12-06) – normal users can scan receipts, user permissions, voice command, money hidden from normal users
 **Root cause of "no receipt scanning" (my regression, found by re-reading the code):** since 0.9.7 the receipt status and scan commands required administrator **and** the technician login, and Home Assistant's own media upload (`/api/media_source/local_source/upload`) is administrator-only. So a normal user could never scan, and an administrator with a technician password set (locked) saw "no AI Task" even when AI Task was configured.
 - **Scan for normal users:** new view `POST /api/infinitix/receipt/scan` (`receipt_view.py`). Any signed-in user with the `scan` permission sends the photo to INFINITIX; the server writes a temporary file in HA's media folder, lets the configured AI Task read it, **deletes the file**, and returns the proposed lines. Limits: 12 MB, JPEG/PNG/WebP/HEIC, two scans at a time. `receipt/status` and `prices/set_many` need only the `scan` permission, not admin/technician.

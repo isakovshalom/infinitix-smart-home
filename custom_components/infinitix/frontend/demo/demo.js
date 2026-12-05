@@ -23,7 +23,11 @@ const IS_ADMIN = location.hash !== "#member";
 // #tech = the administrator has set a technician password (demo password: tech1234) and starts locked
 const TECH = { has: location.hash === "#tech", unlocked: location.hash !== "#tech", pw: "tech1234" };
 const PERMS = { defaults: { scan: true, finance: false, voice: true }, users: { u2: {} } };   // demo user table for the permissions panel
-const VOICE = { enabled: true, agent_id: null };
+const VOICE = { enabled: true, name: "רוני", activation: "button", wake_phrase: "", wake_model: { entity_id: null, wake_word_id: null }, language: "he",
+  conversation: { agent_id: null, secondary_agent_id: null, native_fallback: true, timeout: 20 }, pipeline_id: null, stt_entity: null, tts_entity: null, tts_voice: null, tts_enabled: true,
+  satellites: [], test_entity: "light.living", confirm: { light: "now", switch: "now", climate: "now", media_player: "now", lock: "confirm", alarm_control_panel: "confirm", cover: "confirm", scene: "now", todo: "now" } };
+const VPUB = () => ({ enabled: VOICE.enabled, name: VOICE.name, activation: VOICE.activation, language: VOICE.language, tts_enabled: VOICE.tts_enabled, pipeline_id: VOICE.pipeline_id, has_wake: false, tts_voice: null, allowed: true });
+const VEXP = {}; const VDIAG = []; const VCLAIM = new Set();
 const FIN = () => IS_ADMIN || window.__fin === true;
 const techErr = (code, message = "") => Object.assign(new Error(message || code), { code }); // #member shows what a household member sees
 addEventListener("hashchange", () => location.reload());
@@ -170,10 +174,25 @@ function makeHass() {
           { id: "u1", name: "דנה כהן", is_admin: true, active: true, overrides: {}, effective: { scan: true, finance: true, voice: true } },
           ...[["u2", "יוסי כהן"], ["u3", "נועה כהן"]].map(([id, name]) => ({ id, name, is_admin: false, active: true, overrides: PERMS.users[id] || {}, effective: { ...PERMS.defaults, ...(PERMS.users[id] || {}) } }))] } : { mine: { scan: true, finance: false, voice: true }, keys: ["scan", "finance", "voice"] };
         case "infinitix/permissions/set": { if (msg.defaults) Object.assign(PERMS.defaults, msg.defaults); if (msg.user_id) { if (msg.perms) PERMS.users[msg.user_id] = msg.perms; else delete PERMS.users[msg.user_id]; } return { defaults: PERMS.defaults, users: PERMS.users }; }
-        case "infinitix/voice/get": return { ...VOICE, allowed: true };
-        case "infinitix/voice/set": Object.assign(VOICE, { enabled: msg.enabled, agent_id: msg.agent_id ?? null }); return clone(VOICE);
-        case "conversation/agent/list": return { agents: [{ id: "conversation.home_assistant", name: "Home Assistant" }, { id: "conversation.openai_demo", name: "OpenAI (דמו)" }] };
-        case "conversation/process": return { conversation_id: "demo", response: { speech: { plain: { speech: `(דמו) קיבלתי: ${msg.text}` } } } };
+        case "infinitix/voice/get": return IS_ADMIN ? { ...VPUB(), config: clone(VOICE) } : VPUB();
+        case "infinitix/voice/set": Object.assign(VOICE, clone(msg.config)); return { ...VPUB(), config: clone(VOICE) };
+        case "infinitix/voice/discover": return { pipelines: [{ id: "p1", name: "Home Assistant", language: "he", conversation_engine: "conversation.home_assistant", stt_engine: null, tts_engine: null, tts_voice: null, wake_word_entity: null, wake_word_id: null }],
+          agents: [{ entity_id: "conversation.home_assistant", name: "Home Assistant", provider: "assist", available: true }], stt: [], tts: [], wake_word: [], satellites: [],
+          integrations: { openai: false, gemini: false }, setup_domain: { openai: "openai_conversation", gemini: "google_generative_ai_conversation" } };
+        case "infinitix/voice/entities": return { entities: Object.entries(states).filter(([e]) => /^(light|switch|cover|lock|climate)\./.test(e)).map(([e, st]) => ({ entity_id: e, name: st.attributes?.friendly_name || e, domain: e.split(".")[0], area_id: null, area: null, available: st.state !== "unavailable", exposed: VEXP[e] ?? true, policy: null })), policy: clone(VOICE.confirm) };
+        case "infinitix/voice/expose": Object.assign(VEXP, msg.changes); return { changed: Object.keys(msg.changes).length };
+        case "infinitix/voice/command": {
+          const tx = String(msg.text || ""); VDIAG.unshift({ at: Date.now() / 1000, stage: "command", ok: true, ms: 120, error: null });
+          if (!msg.confirm_token && /תריס|shutter|cover/i.test(tx)) return { ok: true, needs_confirmation: true, confirm_token: "demo-token", entities: ["תריס חדר שינה"], reply: "" };
+          return { ok: true, reply: `(דמו) קיבלתי: ${tx}`, conversation_id: "demo", agent_used: "conversation.home_assistant", fell_back: false, primary_errors: [], response_type: "action_done", ms: 120 };
+        }
+        case "infinitix/voice/claim": { if (VCLAIM.has(msg.key)) return { first: false }; VCLAIM.add(msg.key); return { first: true }; }
+        case "infinitix/voice/diag": return { log: clone(VDIAG) };
+        case "infinitix/voice/diag_report": VDIAG.unshift({ at: Date.now() / 1000, stage: msg.stage, ok: msg.ok, ms: msg.ms, error: msg.error }); return {};
+        case "infinitix/voice/assign": return { assigned: 0 };
+        case "infinitix/voice/test_entity": return { entity_id: VOICE.test_entity, found: true, exposed: VEXP[VOICE.test_entity] ?? true, available: true };
+        case "assist_pipeline/pipeline/list": return { pipelines: [{ id: "p1", name: "Home Assistant" }], preferred_pipeline: "p1" };
+        case "assist_pipeline/pipeline/create": return { id: "p2", ...msg };
         case "infinitix/receipt/scan": return msg.smart ? { image_type: "printed_list", store: "", date: "", total: null, items: [{ name: "חלב", quantity: 2, unit: "בקבוק", price: null, confidence: 0.95 }, { name: "ביצים", quantity: 1, unit: "", price: null, confidence: 0.7 }, { name: "xq7z לא קריא", quantity: null, unit: "", price: null, confidence: 0.3 }] } : { store: "", items: [] };
         case "infinitix/shopping/learn": { const cur = (window.__aliases ||= []); for (const a of msg.aliases) { const k = cur.findIndex((x) => x.alias === a.alias); k >= 0 ? (cur[k] = a) : cur.push(a); } return { aliases: cur }; }
         case "media_source/local_source/remove": return {};
