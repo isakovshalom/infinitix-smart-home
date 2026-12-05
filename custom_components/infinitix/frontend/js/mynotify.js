@@ -119,8 +119,8 @@ export async function myNotifyAct(app, act, el) {
 }
 
 /** Two big shortcuts in the body of the home page, so they are found whatever the layout or top bar does. */
-export function personalCardsHTML(app) {
-  const { t } = app, eid = shoppingEid(app);
+export function personalCardsHTML(app, shop = true) {
+  const { t } = app, eid = shop ? shoppingEid(app) : null;
   return `<div class="grid" style="margin-block:8px">
     ${eid ? `<button class="btn" data-act="mn-shop" style="min-height:64px;justify-content:flex-start;gap:12px"><span aria-hidden="true">🛒</span><span><b>${esc(t("mn_shop"))}</b><br><span class="muted small">${esc(t("mn_shop_short"))}</span></span></button>` : ""}
     <button class="btn" data-act="mn-open" style="min-height:64px;justify-content:flex-start;gap:12px"><span aria-hidden="true">🔔</span><span><b>${esc(t("mn_title"))}</b><br><span class="muted small">${esc(t("mn_title_short"))}</span></span></button></div>`;

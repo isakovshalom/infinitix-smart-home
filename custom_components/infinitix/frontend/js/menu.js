@@ -33,6 +33,5 @@ export function drawerHTML(app) {
     ${app._tech?.admin && !admin ? group(t("dm_system"), item("tl-login", "🔑", t("tl_title"))) : ""}
     ${group(t("dm_lang"), `<div class="row" role="group" aria-label="${esc(t("dm_lang"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${LANGUAGES.map(([k, n]) => `<button class="chip" data-act="dm-lang" data-lang="${k}" aria-pressed="${app.lang === k}" lang="${k}">${esc(n)}</button>`).join("")}</div>`)}
     ${group(t("dm_device"), `<div class="row" role="group" aria-label="${esc(t("dm_device"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${[["", t("dm_dev_auto")], ["mobile", t("screen_mobile")], ["tablet", t("screen_tablet")], ["desktop", t("screen_desktop")]].map(([k, n]) => `<button class="chip" data-act="dm-device" data-device="${k}" aria-pressed="${(app._ownDevice() || "") === k}">${esc(n)}</button>`).join("")}</div><p class="muted small" style="padding-inline:8px">${esc(t("dm_device_now", { m: t(`screen_${app._curMode || "desktop"}`) }))}</p>`)}
-    ${group("Home Assistant", item("dm-ha", "⌂", t("dm_ha")))}
   </aside>`;
 }

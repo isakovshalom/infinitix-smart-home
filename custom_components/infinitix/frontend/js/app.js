@@ -21,6 +21,7 @@ import { renderPricesPage, pricesAct } from "./prices.js";
 import { menuButton, drawerHTML } from "./menu.js";
 import { renderMyNotify, myNotifyAct } from "./mynotify.js";
 import { musicAct } from "./music.js";
+import { smartAct, refreshShopWidget } from "./shopsmart.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
@@ -66,6 +67,7 @@ export class InfinitixPanel extends HTMLElement {
       else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
       else if ((e.key === "Enter" || e.key === " ") && e.target?.matches?.("[data-whatson]")) { e.preventDefault(); this._sheet = "on"; this.render(); }
       else if (e.key === "Escape" && this._modal) this.closeModal();
+      else if (e.key === "Enter" && e.target?.id === "sw-in") { e.preventDefault(); this._app.querySelector('[data-act="sm-wadd"]')?.click(); }
       else if (e.key === "Enter" && !e.shiftKey && e.target?.id === "sh-in") { e.preventDefault(); this._app.querySelector('[data-act="sh-add"]')?.click(); }
     });
   }
@@ -383,6 +385,7 @@ export class InfinitixPanel extends HTMLElement {
       this._refreshCard(el, st);
     }
     refreshWhatsOn(this, this._viewCfg() || this._cfg);
+    refreshShopWidget(this);
     if (this._sheet === "on" && onKey(this).split(",").some((e) => e && !(this._sheetKey || "").split(",").includes(e)) && !(active && this._app.querySelector(".sheet")?.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) && !this._drag) this.render();
     this._app.querySelectorAll("[data-room-temp]").forEach((n) => { n.textContent = roomTempText(this, this._viewCfg() || this._cfg, n.dataset.roomTemp); });
     const w = this._app.querySelector("[data-weather]");
@@ -465,6 +468,7 @@ export class InfinitixPanel extends HTMLElement {
     const act = el.dataset.act;
     if (el.closest?.(".drawer") && act !== "dm-open") this._drawer = false; // choosing an entry closes the menu
     if (act.startsWith("sx-")) return sheetAct(this, act, el);
+    if (act.startsWith("sm-")) return smartAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);
     if (act === "wo-more") return whatsOnAct(this, act);
     if (act.startsWith("c-")) return camerasAct(this, act, el);

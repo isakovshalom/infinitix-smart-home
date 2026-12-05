@@ -252,6 +252,18 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 }
 .linkbtn { background: none; border: 1px solid var(--ix-border); color: var(--ix-accent); border-radius: var(--ix-radius-pill); padding: 6px 14px; font: inherit; font-size: var(--ix-fs-sm); cursor: pointer; min-height: 36px; }
 .linkbtn:hover { background: var(--ix-on); }
+.sm-bar { height: 10px; border-radius: 999px; background: var(--ix-border); overflow: hidden; margin-block-start: 6px; }
+.sm-bar i { display: block; height: 100%; background: var(--ix-accent); border-radius: 999px; transition: width .25s; }
+.sm-bar.over i { background: repeating-linear-gradient(45deg, var(--ix-danger), var(--ix-danger) 6px, color-mix(in srgb, var(--ix-danger) 60%, #fff) 6px, color-mix(in srgb, var(--ix-danger) 60%, #fff) 12px); }
+.sm-sug { padding-block: 8px; border-block-end: 1px solid var(--ix-border); }
+.sm-cat { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: center; padding-block: 4px; } .sm-cat .sm-bar { margin: 0; }
+.sm-w .sm-latest { margin: 8px 0 6px; padding-inline-start: 20px; } .sm-w .sm-latest li { padding-block: 2px; }
+.sm-mode { position: fixed; inset: 0; z-index: 40; background: var(--ix-bg); color: var(--ix-text); overflow: auto; padding: var(--ix-sp-4); }
+.sm-head { display: flex; align-items: center; gap: var(--ix-sp-3); position: sticky; inset-block-start: 0; background: var(--ix-bg); padding-block-end: var(--ix-sp-3); }
+.sm-body { max-width: 720px; margin-inline: auto; }
+.sm-big { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; margin-block-end: 8px; padding: 12px 18px; font: inherit; font-size: 1.4rem; text-align: start; color: inherit; background: var(--ix-surface); border: 2px solid var(--ix-border); border-radius: var(--ix-radius-lg); cursor: pointer; }
+.sm-big:active { background: var(--ix-on); }
+.sm-box { width: 36px; height: 36px; flex: none; border-radius: 10px; border: 3px solid var(--ix-accent); }
 .wo { padding: var(--ix-sp-4); cursor: pointer; }
 .wo:hover, .wo:focus-visible { border-color: var(--ix-accent); }
 .wo-hint { margin: var(--ix-sp-2) 0 0; }

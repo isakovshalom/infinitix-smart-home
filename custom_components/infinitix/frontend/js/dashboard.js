@@ -8,6 +8,7 @@ import { myMusicHTML } from "./music.js";
 import { personalCardsHTML } from "./mynotify.js";
 import { whatsOnHTML } from "./whatson.js";
 import { logCardHTML } from "./sheets.js";
+import { shopWidgetHTML } from "./shopsmart.js";
 import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes, visibleRooms } from "./logic.js";
 
 let jobId = 0;
@@ -51,7 +52,8 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
       <div class="home-side">
         ${hero || roomsGrid ? whatsOnHTML(app, cfg) + logCardHTML(app) : ""}
         ${hero || roomsGrid ? quickHTML(app) : ""}
-        ${personalCardsHTML(app)}
+        ${hero || roomsGrid ? shopWidgetHTML(app) : ""}
+        ${personalCardsHTML(app, !(hero || roomsGrid))}
         ${hero || roomsGrid ? myMusicHTML(app, lazyGrid) : ""}
       </div>
       <div class="home-main">

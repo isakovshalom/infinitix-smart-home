@@ -273,11 +273,14 @@ _NOTIFY_RE = re.compile(r"^notify\.[a-z0-9_]{1,80}$")
 def validate_shopping(raw: Any) -> dict[str, Any]:
     """Shopping-list notifications: which `notify.*` services get a phone push."""
     if raw is None:
-        return {"push_services": []}
+        return {"push_services": [], "budget": None}
     services = raw.get("push_services", []) if isinstance(raw, dict) else None
     if not isinstance(services, list) or len(services) > 20 or any(not isinstance(x, str) or not _NOTIFY_RE.match(x) for x in services):
         raise ConfigError("shopping.push_services must be a list of notify.<service> names")
-    return {"push_services": sorted(set(services))}
+    budget = raw.get("budget")
+    if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float)) or not 0 < budget <= 1_000_000):
+        raise ConfigError("shopping.budget must be a number between 0 and 1,000,000, or empty")
+    return {"push_services": sorted(set(services)), "budget": round(float(budget), 2) if budget is not None else None}
 
 
 def validate_scenarios(raw: Any) -> list[dict[str, Any]]:

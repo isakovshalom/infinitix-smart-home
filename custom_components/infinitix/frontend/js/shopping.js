@@ -6,6 +6,7 @@
 // Purchase-history suggestions are NOT implemented.
 
 import { esc, locale } from "./util.js";
+import { smartPanelsHTML, shoppingModeHTML, micButton } from "./shopsmart.js";
 
 // Keywords per section (Hebrew / English / Russian).  Matching is "contains", case-insensitive.
 const SECTIONS = [
@@ -77,13 +78,14 @@ export function renderShoppingPage(app) {
     groups = ORDER.filter((k) => by[k]).map((k) => `<h3 class="shop-sec">${esc(t(`shop_sec_${k}`))}</h3>${by[k].map(row).join("")}`).join("");
   } else groups = open.map(row).join("");
   return `<div class="page"><div class="row spread"><h1>${esc(name)}</h1><span class="row"><button class="btn" data-act="ph-open">${esc(t("ph_title"))}</button><button class="btn" data-act="sh-back">${esc(t("back"))}</button></span></div>
+    ${smartPanelsHTML(app, s)}
     <div class="panel"><div class="row"><textarea id="sh-in" class="input" rows="2" style="flex:1 1 220px;padding-block:8px" placeholder="${esc(t("shop_add_ph"))}" aria-label="${esc(t("shop_add_ph"))}" maxlength="500"></textarea>
-      <button class="btn primary" data-act="sh-add">${esc(t("add"))}</button></div><p class="muted small">${esc(t("shop_add_hint"))}</p>
+      ${micButton(app)}<button class="btn primary" data-act="sh-add">${esc(t("add"))}</button></div><p class="muted small">${esc(t("shop_add_hint"))}</p>
       <label class="row"><input type="checkbox" class="chk" data-act="sh-group" ${s.group ? "checked" : ""}> ${esc(t("shop_group"))}</label></div>
     ${s.error ? `<p class="note" role="alert">${esc(s.error)}</p>` : ""}
     ${app._isAdmin ? receiptPanel(app, s, open) : ""}
     <div class="panel">${open.length ? groups : `<p class="muted">${esc(t(s.loaded ? "shop_empty" : "busy"))}</p>`}</div>
-    ${done.length ? `<div class="panel"><div class="row spread"><h3 style="margin:0">${esc(t("shop_done", { n: done.length }))}</h3><button class="btn" data-act="sh-clear">${esc(t("shop_clear"))}</button></div>${done.map(row).join("")}</div>` : ""}</div>`;
+    ${done.length ? `<details class="panel" open><summary><b>${esc(t("shop_done", { n: done.length }))}</b></summary><div class="row" style="margin-block:8px"><button class="btn" data-act="sh-clear">${esc(t("shop_clear"))}</button></div>${done.map(row).join("")}</details>` : ""}${s.mode ? shoppingModeHTML(app, s) : ""}</div>`;
 }
 
 // ------------------------------------------------------------------ receipt scan (admin)
@@ -179,7 +181,7 @@ export async function shoppingAct(app, act, el) {
   if (act === "sh-push") {
     const cur = new Set(app._cfg.shopping?.push_services || []);
     el.checked ? cur.add(el.dataset.svc) : cur.delete(el.dataset.svc);
-    app._cfg.shopping = { push_services: [...cur].sort() };
+    app._cfg.shopping = { ...(app._cfg.shopping || {}), push_services: [...cur].sort() };
     return app.persistSoon();
   }
   const s = state(app), { t } = app;

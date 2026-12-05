@@ -41,6 +41,9 @@ let prices = {
   "אורז": { name: "אורז", price: 12.9, at: "2026-11-20T10:00:00Z", store: "רמי לוי", history: [{ at: "2026-11-01T10:00:00Z", price: 13.9, store: "רמי לוי" }, { at: "2026-11-20T10:00:00Z", price: 12.9, store: "רמי לוי" }] },
 };
 let purchases = [
+  { id: "p5", at: "2026-11-07T10:00:00Z", store: "שופרסל", who: "דנה כהן", total: 24.9, items: [{ name: "ביצים L", price: 24.9 }] },
+  { id: "p4", at: "2026-10-24T10:00:00Z", store: "שופרסל", who: "דנה כהן", total: 23.9, items: [{ name: "ביצים L", price: 23.9 }] },
+  { id: "p3", at: "2026-10-10T10:00:00Z", store: "רמי לוי", who: "דנה כהן", total: 22.9, items: [{ name: "ביצים L", price: 22.9 }] },
   { id: "p2", at: "2026-12-04T10:00:00Z", store: "שופרסל", who: "דנה כהן", total: 16.8, items: [{ name: "חלב 3%", price: 6.9 }, { name: "עגבניות", price: 9.9 }] },
   { id: "p1", at: "2026-11-20T10:00:00Z", store: "רמי לוי", who: "דנה כהן", total: 20.4, items: [{ name: "לחם אחיד", price: 7.5 }, { name: "אורז", price: 12.9 }] },
 ];

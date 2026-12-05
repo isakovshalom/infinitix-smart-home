@@ -24,6 +24,23 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.9.9 (2026-12-05) – smart shopping additions, Home Assistant menu entry removed
+1. The "Open the Home Assistant menu" entry is gone from the ☰ drawer.
+2. **Shopping list, step 1 of the "smart shopping" brief** (built on Home Assistant's own to-do list; the brief's full module was NOT built, see below):
+   progress bar and "bought X of Y"; **estimated basket** from last known prices (items without a price are counted and named as excluded); optional **budget**
+   (administrator sets it, stored in the shopping settings, validated 0 < x ≤ 1,000,000) with a bar, a warning text and a striped bar when exceeded (not colour only);
+   **suggestions with the reason** ("bought on 3 receipts, about every 14 days, last 28 days ago"; only products bought on ≥ 3 different days, computed in the browser from scanned receipts);
+   **this month's spending by section** (guessed from product names); **Shopping Mode** (full-screen, big targets, grouped by section, progress, undo of the last ticks, screen kept awake
+   where the browser supports it); **voice input** (browser speech recognition; in Chrome the audio is processed by Google, not locally); bought items in a collapsible section;
+   **home-page widget** (items left, last three added, progress %, estimate, quick-add, open list).
+3. The home-page shopping shortcut button was replaced by this widget.
+
+**Verified:** pytest **93 passed** (+4: budget validation); demo harness in Chromium: widget quick-add with Enter, suggestion shown and added, budget set → over-budget warning, Shopping Mode tick + undo + exit, Home Assistant drawer entry absent, no console errors.
+**Not verified:** voice input (needs a real microphone and browser), screen wake lock on a real phone, widget and mode on a running Home Assistant.
+**Not built from the brief (needs a different architecture, not an extension):** own database with households/roles/stores/product aliases, quantities/units/priority/images/notes per item, barcode scanning,
+offline queue with conflict handling, location-based and quiet-hours notifications, monthly-budget notifications, webhook API, a "list completed" event and a remaining-items sensor
+(Home Assistant's to-do entity already exposes the number of open items as its state), receipt review with confidence levels and merge/ignore controls (the existing review screen remains).
+
 ## 0.9.8 (2026-12-05) – floating "on now" window, system log, "Technician admin" label
 1. The ☰ entry that opened Home Assistant's admin is now called **"Technician admin"** (shown only after technician login; it still opens Home Assistant's /config).
 2. **"Now at home" card is tappable** and opens a floating window with only the devices that are on, each with its normal controls (toggle, brightness, A/C, covers ...),
