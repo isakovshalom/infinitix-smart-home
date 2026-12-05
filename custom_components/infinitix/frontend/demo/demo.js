@@ -3,20 +3,34 @@
 // It does NOT talk to Home Assistant; real behaviour is verified separately.
 import "../infinitix-panel.js";
 
-const fx = await (await fetch("./fixture.json")).json();
+const fx = await (await fetch(new URL("./fixture.json", import.meta.url))).json();
 const clone = (o) => JSON.parse(JSON.stringify(o));
 let states = clone(fx.states);
+const params = new URLSearchParams(location.search);
 let stored = {
   home: { name: "", language: "he", screen: "tablet" }, mode: "auto",
   theme: { mode: "auto", accent: null, layout: "grid" },
   wizard: { completed: false, step: 0, draft: {} },
   rooms: [], entities: {}, room_temp_sensor: {}, weather_entity: null, tablet: { hide_nav: false }, seen_entities: [],
 };
-if (new URLSearchParams(location.search).get("done") === "1") {
+if (params.get("done") !== "0") { // the wizard is skipped by default; add ?done=0 to start it
   stored = { ...stored, ...clone(fx.proposal), wizard: { completed: true, step: 0, draft: {} } };
   stored.home.name = "הבית של דנה";
   for (const id of ["light.living_main", "cover.living_blind", "climate.living_ac", "lock.front_door"]) if (stored.entities[id]) stored.entities[id].favorite = true;
 }
+const IS_ADMIN = location.hash !== "#member"; // #member shows what a household member sees
+addEventListener("hashchange", () => location.reload());
+const CATS = ["alarm", "camera", "smoke", "leak", "door", "shopping"];
+const people = {
+  me: { user_id: "u-me", name: "דנה כהן", phones: [{ service: "notify.mobile_app_pixel_dana", name: "Pixel של דנה" }], categories: { alarm: true, camera: true, smoke: true, leak: true, door: false, shopping: true } },
+  yossi: { user_id: "u-yossi", name: "יוסי כהן", phones: [{ service: "notify.mobile_app_iphone_yossi", name: "iPhone של יוסי" }], categories: { alarm: true, camera: false, smoke: true, leak: true, door: false, shopping: true } },
+  noa: { user_id: "u-noa", name: "נועה כהן", phones: [], categories: { alarm: false, camera: false, smoke: false, leak: false, door: false, shopping: true } },
+};
+let todo = [
+  { uid: "1", summary: "חלב 3%", status: "needs_action" }, { uid: "2", summary: "לחם אחיד", status: "needs_action" },
+  { uid: "3", summary: "עגבניות", status: "needs_action" }, { uid: "4", summary: "אורז", status: "completed" },
+];
+let prices = { "חלב 3%": { price: 6.9, store: "שופרסל" }, "עגבניות": { price: 9.9, store: "" } };
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const panel = document.createElement("infinitix-panel");
 document.body.append(panel);
@@ -55,17 +69,21 @@ const SERVICES = {
     setState(eid, { state: "disarmed" });
   },
   async volume_set(d, eid) { setState(eid, { attributes: { volume_level: d.volume_level } }); },
+  async add_item(d) { for (const line of String(d.item).split("\n")) if (line.trim()) todo.push({ uid: String(Date.now() + Math.random()), summary: line.trim(), status: "needs_action" }); },
+  async remove_item(d) { const k = [].concat(d.item); todo = todo.filter((i) => !k.includes(i.uid) && !k.includes(i.summary)); },
+  async update_item(d) { const it = todo.find((i) => i.uid === d.item || i.summary === d.item); if (it && d.status) it.status = d.status; },
   async media_play_pause(d, eid) { setState(eid, { state: states[eid].state === "playing" ? "paused" : "playing" }); },
 };
 
 function makeHass() {
   return {
-    __demo: true, states, language: "he", user: { name: "דנה כהן", is_admin: true },
+    __demo: true, states, language: "he", user: { name: "דנה כהן", is_admin: IS_ADMIN },
     config: { unit_system: { temperature: "°C" } }, themes: { darkMode: matchMedia("(prefers-color-scheme: dark)").matches },
     hassUrl: (p) => p,
     async callService(domain, service, data) {
       await delay(150);
       const eid = data.entity_id;
+      if (domain === "todo") { await SERVICES[service]?.(data, eid); return; }
       if (eid === "light.hallway_unavailable") throw new Error("Entity unavailable");
       const fn = SERVICES[service];
       if (!fn) throw new Error(`demo: service ${domain}.${service} not simulated`);
@@ -74,12 +92,29 @@ function makeHass() {
     async callWS(msg) {
       await delay(60);
       switch (msg.type) {
-        case "infinitix/get_config": return { config: clone(stored), is_admin: true, options: {} };
+        case "infinitix/get_config": return { config: clone(stored), is_admin: IS_ADMIN, options: {} };
         case "infinitix/get_inventory": return clone(fx.inventory);
         case "infinitix/scan": return { inventory: clone(fx.inventory), proposal: clone(fx.proposal), new_entities: stored.wizard.completed ? ["switch.garden_pump"] : [], missing_entities: [] };
         case "infinitix/save_wizard": stored.wizard = { ...stored.wizard, step: msg.step, draft: msg.draft }; return {};
         case "infinitix/save_config": stored = clone(msg.config); return { config: clone(stored) };
         case "infinitix/dismiss_new": return {};
+        case "infinitix/user_notify/get": return { me: clone(people.me), users: IS_ADMIN ? [clone(people.yossi), clone(people.noa)] : [], categories: CATS };
+        case "infinitix/user_notify/set": {
+          const row = msg.user_id ? Object.values(people).find((p) => p.user_id === msg.user_id) : people.me;
+          if (!row) throw new Error("unknown user");
+          if (msg.user_id && !IS_ADMIN) throw new Error("only an administrator can change another person's notifications");
+          Object.assign(row.categories, msg.categories); return { categories: clone(row.categories) };
+        }
+        case "infinitix/user_notify/test": {
+          const row = msg.user_id ? Object.values(people).find((p) => p.user_id === msg.user_id) : people.me;
+          if (!row.phones.length) throw Object.assign(new Error("no phone with the Home Assistant app is registered for this user"), { code: "no_phone" });
+          return { results: Object.fromEntries(row.phones.map((p) => [p.service, "ok"])) };
+        }
+        case "todo/item/list": return { items: clone(todo) };
+        case "infinitix/prices/list": return { prices: clone(prices) };
+        case "infinitix/prices/set": if (msg.price == null) delete prices[msg.name]; else prices[msg.name] = { price: msg.price, store: "" }; return { prices: clone(prices) };
+        case "infinitix/receipt/status": return { ai_entities: [], error: null };
+        case "infinitix/shopping/notify_services": return { services: [] };
         default: throw Object.assign(new Error(`demo: ${msg.type} is not simulated (covered by backend tests)`), { code: "demo_unsupported" });
       }
     },

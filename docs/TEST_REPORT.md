@@ -24,6 +24,21 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.9.4 (2026-12-05) – your logo in the side menu
+The side menu header shows the INFINITIX logo (`frontend/brand/infinitix-logo.png`, dark-theme variant `-dark.png`, taken from the repo's own files).
+If the image cannot be loaded the word INFINITIX is shown instead. Verified in Chromium (demo page): image loads (440 px wide), drawer renders.
+
+## 0.9.3 (2026-12-05) – INFINITIX's own side menu; alerts by type
+- One ☰ button replaces the row of small icons (✎ ⚙ 🔔 🛒) and Home Assistant's own menu button in the top bar. It opens INFINITIX's own
+  drawer (from the reading-direction start side: right in Hebrew): home and rooms, shopping list, my phone notifications, and for administrators
+  edit mode, manage entities, scenarios, cameras, devices, media, alarm, settings, reopen wizard, handover, exit; the last entry toggles Home
+  Assistant's own sidebar. The tablet "⋯" button opens the same drawer. Esc closes it; choosing an entry closes it.
+- The notifications page has, for administrators, a "by alert type" section: for each of alarm / camera / smoke / leak / door / shopping,
+  tick which people receive it. Same data as the per-person panels.
+- Verified live (HA 2026.11.1 + Chromium, 390 px): drawer lists all entries for admin, member sees only home/rooms/shopping/notifications; admin
+  entries open cameras, alarm, notifications and settings pages; Esc closes; no console errors; 78 pytest passed (no backend change).
+- Not verified: real phones. The pages/systems/layout screens visible in the user's own screenshot are not part of this code line.
+
 ## 0.9.2 (2026-12-05) – shortcuts no longer depend on the top bar
 Live check found that with the tablet option "hide navigation" the 🔔/🛒 top-bar buttons were hidden, and in the Rail layout the home
 page had no copy of them at all (0 buttons). Now two large shortcut buttons (my phone notifications, shopping list) are in the body of the

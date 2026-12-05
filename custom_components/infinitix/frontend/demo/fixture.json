@@ -264,6 +264,13 @@
     "temperature": 27,
     "temperature_unit": "°C"
    }
+  },
+  "todo.shopping_list": {
+   "entity_id": "todo.shopping_list",
+   "state": "3",
+   "attributes": {
+    "friendly_name": "רשימת קניות"
+   }
   }
  },
  "inventory": {

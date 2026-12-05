@@ -15,7 +15,8 @@ import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.j
 import { renderPairingPage, pairingAct } from "./pairing.js";
 import { renderMediaPage, mediaAct } from "./media.js";
 import { renderAlarmPage, alarmAct } from "./alarm.js";
-import { renderMyNotify, myNotifyAct, personalButtons } from "./mynotify.js";
+import { menuButton, drawerHTML } from "./menu.js";
+import { renderMyNotify, myNotifyAct } from "./mynotify.js";
 import { musicAct } from "./music.js";
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
@@ -55,7 +56,8 @@ export class InfinitixPanel extends HTMLElement {
     this._app.addEventListener("input", (e) => this._onInput(e));
     this._overlay.addEventListener("click", (e) => this._onOverlay(e));
     this.shadowRoot.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this._modal) this.closeModal();
+      if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
+      else if (e.key === "Escape" && this._modal) this.closeModal();
       else if (e.key === "Enter" && !e.shiftKey && e.target?.id === "sh-in") { e.preventDefault(); this._app.querySelector('[data-act="sh-add"]')?.click(); }
     });
   }
@@ -257,13 +259,12 @@ export class InfinitixPanel extends HTMLElement {
     if (stage) content = this._stageHead(cfg) + content;
 
     const hideNav = dash && cfg.tablet.hide_nav && !this._navShown;
-    const menu = this._narrow && customElements.get("ha-menu-button") ? `<ha-menu-button></ha-menu-button>` : "";
+    const menu = menuButton(this);
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}">${esc(roomName(r, t))}</button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}">${esc(t("home"))}</button>`;
     const nav = dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
-    const admin = dash ? personalButtons(this) + (this._isAdmin
-      ? `<button class="iconbtn" data-act="toggle-edit" aria-pressed="${this._edit}" aria-label="${esc(t("edit_mode"))}">✎</button><button class="iconbtn" data-act="open-settings" aria-label="${esc(t("settings"))}">⚙</button>` : "") : "";
+    const admin = "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
     const floating = hideNav ? `<button class="iconbtn floating-nav" data-act="tablet-menu" aria-label="menu">⋯</button>` : "";
     this._app.className = `app lay-${layout}`;
@@ -274,11 +275,11 @@ export class InfinitixPanel extends HTMLElement {
         <div class="rail-clock" data-clock aria-live="off">${esc(formatClock(now, this.lang))}</div>
         <div class="rail-date" data-date>${esc(formatDate(now, this.lang))}${cfg.home.name ? ` · ${esc(cfg.home.name)}` : ""}</div>
         ${weatherHTML(this, cfg)}
-        <nav class="rail-nav">${homeTab}${roomTabs}</nav><div class="rail-admin">${admin}</div></aside>
-        <main class="content layout-rail">${content}</main></div>${floating}`;
+        <nav class="rail-nav">${homeTab}${roomTabs}</nav><div class="rail-admin">${menu}</div></aside>
+        <main class="content layout-rail">${content}</main></div>${floating}${drawerHTML(this)}`;
     }
     const top = hideNav ? "" : `<header class="topbar">${menu}${brand}${nav}${admin}</header>`;
-    return `${banner}${top}<main class="content layout-${esc(layout)}">${content}</main>${floating}`;
+    return `${banner}${top}<main class="content layout-${esc(layout)}">${content}</main>${floating}${drawerHTML(this)}`;
   }
 
   _stageHead(cfg) {
@@ -415,6 +416,7 @@ export class InfinitixPanel extends HTMLElement {
 
   _dispatch(el) {
     const act = el.dataset.act;
+    if (el.closest?.(".drawer") && act !== "dm-open") this._drawer = false; // choosing an entry closes the menu
     if (act.startsWith("c-")) return camerasAct(this, act, el);
     if (act.startsWith("sc-")) return scenariosAct(this, act, el);
     if (act.startsWith("pr-")) return pairingAct(this, act, el);
@@ -434,13 +436,16 @@ export class InfinitixPanel extends HTMLElement {
   async _dashAct(act, el) {
     const t = this.t;
     switch (act) {
+      case "dm-open": this._drawer = true; this.render(); return this._app.querySelector(".drawer .dm-item")?.focus();
+      case "dm-close": this._drawer = false; return this.render();
+      case "dm-ha": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
       case "go-home": return this._go({ name: "home" });
       case "open-room": return this._go({ name: "room", room: el.dataset.room });
       case "open-settings": return this._isAdmin ? openSettings(this) : this.toast(t("admin_only"), true);
       case "toggle-edit": this._edit = !this._edit; return this.render();
       case "add-card": return this._isAdmin ? openManage(this, el.dataset.room) : undefined;
       case "exit-admin": return this._exitToAdmin();
-      case "tablet-menu": return this._tabletMenu();
+      case "tablet-menu": this._drawer = true; return this.render();
       case "stage-prev": return this._stageGo(-1);
       case "stage-next": return this._stageGo(1);
       case "shop-open": { const c = el.closest(".ix-card"); return c && !c.classList.contains("inert") && this._view.name !== "wizard" ? openShopping(this, c.dataset.eid) : undefined; }

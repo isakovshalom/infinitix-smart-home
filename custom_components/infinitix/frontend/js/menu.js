@@ -1,0 +1,34 @@
+// INFINITIX's own side menu (not Home Assistant's sidebar).  One ☰ button opens a drawer that lists
+// everything the system offers; administrator-only entries appear only for administrators.
+// Entries reuse the existing actions, so nothing here changes what a page does.
+
+import { esc } from "./util.js";
+import { shoppingEid } from "./mynotify.js";
+import { roomName, visibleRooms } from "./logic.js";
+
+const LOGO = (dark) => new URL(`../brand/infinitix-logo${dark ? "-dark" : ""}.png`, import.meta.url).href;
+
+export const menuButton = (app) => app._view.name === "wizard" ? "" :
+  `<button class="iconbtn" data-act="dm-open" aria-label="${esc(app.t("dm_menu"))}" aria-haspopup="dialog" aria-expanded="${app._drawer ? "true" : "false"}">☰</button>`;
+
+const item = (act, icon, label, extra = "") => `<button class="dm-item" data-act="${act}" ${extra}><span class="dm-ic" aria-hidden="true">${icon}</span><span>${esc(label)}</span></button>`;
+
+export function drawerHTML(app) {
+  if (!app._drawer) return "";
+  const { t } = app, cfg = app._cfg, admin = app._isAdmin, v = app._view.name;
+  const rooms = visibleRooms(cfg);
+  const group = (title, body) => body ? `<div class="dm-group"><div class="dm-title">${esc(title)}</div>${body}</div>` : "";
+  return `<div class="dm-back" data-act="dm-close"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(t("dm_menu"))}">
+    <div class="dm-head"><img class="dm-logo" src="${LOGO(app.classList.contains("dark"))}" alt="INFINITIX" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'INFINITIX'}))">
+      <button class="iconbtn" data-act="dm-close" aria-label="${esc(t("close"))}">✕</button></div>
+    ${group(t("dm_home"), item("go-home", "⌂", t("home"), v === "home" ? 'aria-current="page"' : "") + rooms.map((r) => item("open-room", "▫", roomName(r, t), `data-room="${esc(r.id)}" ${v === "room" && app._view.room === r.id ? 'aria-current="page"' : ""}`)).join(""))}
+    ${group(t("dm_me"), (shoppingEid(app) ? item("mn-shop", "🛒", t("mn_shop")) : "") + item("mn-open", "🔔", t("mn_title")))}
+    ${admin ? group(t("dm_manage"),
+      item("toggle-edit", "✎", t("edit_mode"), `aria-pressed="${app._edit}"`) +
+      item("s-manage", "☰", t("manage_entities")) + item("s-scenarios", "▶", t("sc_title")) + item("s-cameras", "📷", t("cam_add_btn")) +
+      item("s-pairing", "⌁", t("pr_title")) + item("s-media", "♪", t("md_title")) + item("s-alarm", "🛡", t("al_title"))) : ""}
+    ${admin ? group(t("dm_system"), item("open-settings", "⚙", t("settings")) + item("s-wizard", "✦", t("reopen_wizard")) + item("s-handover", "⇩", t("ho_btn")) + item("exit-admin", "⏏", t("exit_admin"))) : ""}
+    ${group("Home Assistant", item("dm-ha", "⌂", t("dm_ha")))}
+  </aside>`;
+}

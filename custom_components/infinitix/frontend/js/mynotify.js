@@ -43,6 +43,16 @@ function person(app, row, mine) {
     <div class="row"><button class="btn" data-act="mn-test" data-uid="${esc(uid)}" ${row.phones.length && s.busy !== uid ? "" : "disabled"}>${esc(t("mn_test"))}</button></div>${msg}</div>`;
 }
 
+/** Administrator view: for each alert type, who receives it (everyone with a registered phone). */
+function byCategory(app, d) {
+  const { t } = app, s = st(app), people = [d.me, ...d.users];
+  return `<h2>${esc(t("mn_by_cat"))}</h2><p class="muted small">${esc(t("mn_by_cat_d"))}</p>
+    ${CATS.map((c) => `<div class="panel"><h3 style="margin-block-start:0">${esc(t(`pu_cat_${c}`))}</h3><p class="muted small">${esc(t(`pu_cat_${c}_d`))}</p>
+      ${people.map((u) => `<label class="row" style="min-height:44px"><input type="checkbox" class="chk" data-act="mn-cat" data-uid="${esc(u.user_id)}" data-cat="${c}" ${u.categories[c] ? "checked" : ""} ${s.busy === u.user_id ? "disabled" : ""}>
+        <span>${esc(u.user_id === d.me.user_id ? t("mn_me_name", { n: u.name }) : u.name)}</span>
+        <span class="${u.phones.length ? "muted" : "note"} small">${esc(u.phones.length ? t("mn_n_phones", { n: u.phones.length }) : t("mn_no_phone_short"))}</span></label>`).join("")}</div>`).join("")}`;
+}
+
 export function renderMyNotify(app) {
   const { t } = app, s = st(app);
   if (!s.data && !s.loading && !s.error) load(app);
@@ -52,6 +62,7 @@ export function renderMyNotify(app) {
     ${eid ? `<div class="panel"><div class="row spread"><span><b>${esc(t("mn_shop"))}</b><br><span class="muted small">${esc(t("mn_shop_d"))}</span></span><button class="btn primary" data-act="mn-shop">${esc(t("mn_shop_open"))}</button></div></div>` : `<div class="panel"><p class="muted">${esc(t("mn_no_list"))}</p></div>`}
     ${s.error ? `<p class="note" role="alert">${esc(s.error)}</p>` : ""}
     ${d ? person(app, d.me, true) : `<p class="muted">…</p>`}
+    ${d && app._isAdmin && d.users.length ? byCategory(app, d) : ""}
     ${d && d.users.length ? `<h2>${esc(t("mn_others"))}</h2><p class="muted small">${esc(t("mn_others_d"))}</p>${d.users.map((u) => person(app, u, false)).join("")}` : ""}
     <p class="muted small">${esc(t("mn_limit"))}</p></div>`;
 }
