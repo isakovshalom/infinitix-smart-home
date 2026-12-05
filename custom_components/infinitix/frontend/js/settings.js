@@ -11,7 +11,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.9.5";
+const FRONTEND_VERSION = "0.9.6";
 
 export async function openSettings(app) {
   app._view = { name: "settings" };
@@ -152,7 +152,7 @@ export async function settingsAct(app, act, el) {
   const c = app._cfg, { t } = app;
   if (app._view.name === "manage" && pickerAct(app, act, el)) return;
   switch (act) {
-    case "s-lang": c.home.language = el.value; app.setLang(el.value); app.persistSoon(); return app.render();
+    case "s-lang": c.home.language = el.value; app._pickLang(null); app.setLang(el.value); app.persistSoon(); return app.render();
     case "s-screen": c.home.screen = el.value; return app.persistSoon();
     case "s-theme": c.theme.mode = el.value; app.applyTheme(); return app.persistSoon();
     case "s-layout": c.theme.layout = el.value; app.persistSoon(); return app.render();
@@ -209,7 +209,7 @@ export async function settingsAct(app, act, el) {
         const r = await app.callWS({ type: "infinitix/import_apply", document: im.doc, room_map: im.roomMap, entity_map: im.entityMap, import_structure: !!im.doc.structure });
         app._cfg = r.config;
         app._import = null;
-        app.setLang(app._cfg.home.language);
+        app.setLang(app._ownLang() || app._cfg.home.language);
         app.toast(t("import_done"));
         app.render();
       } catch (err) { app.toast(`${t("failed")}: ${err?.message || err}`, true); }

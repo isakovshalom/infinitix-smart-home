@@ -24,6 +24,24 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.9.6 (2026-12-05) – receipt history, language switch, phone / tablet / desktop
+1. **Where scanned receipts went.** Before: "saved N items" only stored the *last paid price per product*, visible only next to a product that
+   was on the list – nothing to browse. Now: new page "Prices and receipt history" (☰ menu, and a button on the shopping page; after saving a scan
+   a note with a "show history" button). Tab *Products*: every saved product grouped by supermarket section, last price, store, date, ▲▼ versus
+   the previous price and earlier prices, search. Tab *Receipts*: every scanned receipt (date, store, lines, total, who saved it; admin can delete a
+   receipt – saved prices stay). Stored in `purchases` (max 500 receipts) and `prices[*].history` (12 points, one per day); storage v11 (additive).
+   Readable by every user, saving/deleting is admin-only as before. No receipt photo is kept (unchanged).
+2. **Language** chips in the ☰ menu (he / en / ru), at any time. It is remembered on this device (browser storage) and does not change
+   the home's default language (Settings); changing the default in Settings clears the device choice.
+3. **Three modes.** Phone (<640 px): slim top bar, navigation (home, rooms, ☰) in a bottom bar with icons above labels. Tablet (640–1100 px)
+   and desktop: navigation on top; tablet has larger touch targets, desktop a centred page and denser cards. Automatic by the dashboard width,
+   or forced per device from the ☰ menu ("Display"). Rail layout is used only on tablet/desktop.
+- Verified: pytest **84 passed** (+2: price history/receipt helpers, scan-save -> list for any user -> admin-only delete -> not_found).
+  Live HA 2026.11.1 + Chromium: saved two receipts through `prices/set_many`, history page for admin (2 receipts, delete buttons) and a member
+  (same data, no delete), no console errors. Demo harness at 390 / 820 / 1440 px: bottom bar only on phone, top tabs on tablet and desktop,
+  language switch he->en flips direction and text and survives reload, forced "desktop" on a phone-sized window works.
+- Not verified: a real receipt scan with a real AI Task service, real phones/tablets (only emulated viewports).
+
 ## 0.9.5 (2026-12-05) – when alerts reach me: schedule, condition, pause
 - Removed the "open shopping list" box from "My phone notifications" (the list stays in the ☰ menu and on the home page).
 - For each ticked alert type, per person: **when** – always / only at certain hours and days (overnight windows supported) / only while the

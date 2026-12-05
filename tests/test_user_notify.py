@@ -179,3 +179,47 @@ async def test_set_rules_via_websocket(hass, hass_ws_client, hass_admin_user):
     assert (await ws.receive_json())["success"] is False
     await ws.send_json({"id": 3, "type": "infinitix/user_notify/get"})
     assert (await ws.receive_json())["result"]["me"]["rules"]["camera"]["to"] == "06:00"
+
+
+# ---- receipt history (0.9.6) ----
+
+from custom_components.infinitix import receipts  # noqa: E402
+from custom_components.infinitix.validation import validate_prices, validate_purchases  # noqa: E402
+
+
+def test_price_history_and_purchases_helpers():
+    prices: dict = {}
+    receipts.set_price(prices, "חלב", 6.5, "2026-12-01T10:00:00+00:00", "שופרסל")
+    receipts.set_price(prices, "חלב", 6.9, "2026-12-01T18:00:00+00:00", "שופרסל")  # same day replaces
+    receipts.set_price(prices, "חלב", 7.2, "2026-12-05T10:00:00+00:00", "רמי לוי")
+    assert [h["price"] for h in prices["חלב"]["history"]] == [6.9, 7.2] and prices["חלב"]["price"] == 7.2
+    assert validate_prices(prices)["חלב"]["history"][1]["store"] == "רמי לוי"
+    purchases: list = []
+    for i in range(receipts.MAX_PURCHASES + 3):
+        e = receipts.add_purchase(purchases, [{"name": "a", "price": 1.5}, {"name": "b", "price": 2.0}], "s", f"2026-12-05T10:{i % 60:02d}:00+00:00")
+    assert e["total"] == 3.5 and len(purchases) == receipts.MAX_PURCHASES
+    assert validate_purchases(purchases[:2])[0]["items"][0]["name"] == "a"
+    with pytest.raises(ConfigError):
+        validate_purchases({"x": 1})
+
+
+async def test_scan_save_creates_visible_history(hass, hass_ws_client, hass_read_only_access_token):
+    await _setup(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json({"id": 1, "type": "infinitix/prices/set_many", "store": "שופרסל", "items": [{"name": "חלב", "price": 6.9}, {"name": "לחם", "price": 9}, {"name": "", "price": 5}]})
+    r = (await admin.receive_json())["result"]
+    assert r["purchase"]["total"] == 15.9 and len(r["purchase"]["items"]) == 2
+    member = await hass_ws_client(hass, hass_read_only_access_token)
+    await member.send_json({"id": 1, "type": "infinitix/purchases/list"})
+    got = (await member.receive_json())["result"]["purchases"]
+    assert got[0]["store"] == "שופרסל" and got[0]["items"][0]["name"] == "חלב"
+    await member.send_json({"id": 2, "type": "infinitix/purchases/delete", "purchase_id": got[0]["id"]})
+    assert (await member.receive_json())["error"]["code"] == "unauthorized"
+    await member.send_json({"id": 3, "type": "infinitix/get_config"})
+    assert "purchases" not in (await member.receive_json())["result"]["config"]
+    await admin.send_json({"id": 2, "type": "infinitix/purchases/delete", "purchase_id": got[0]["id"]})
+    assert (await admin.receive_json())["success"] is True
+    await admin.send_json({"id": 3, "type": "infinitix/purchases/delete", "purchase_id": "nope"})
+    assert (await admin.receive_json())["error"]["code"] == "not_found"
+    await admin.send_json({"id": 4, "type": "infinitix/purchases/list"})
+    assert (await admin.receive_json())["result"]["purchases"] == []

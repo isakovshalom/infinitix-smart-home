@@ -227,6 +227,26 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
   padding: var(--ix-sp-3) var(--ix-sp-5); border-radius: var(--ix-radius-pill); background: var(--ix-text); color: var(--ix-bg); box-shadow: var(--ix-shadow); }
 .toast.err { background: var(--ix-danger); color: #fff; }
 
+/* ---------- device modes: phone (navigation at the bottom), tablet and desktop (navigation on top) ---------- */
+.tab { display: inline-flex; align-items: center; gap: 6px; }
+.tab .ti { display: none; }
+.mode-mobile .topbar { justify-content: center; padding-block: 8px; }
+.mode-mobile .brand .word { display: inline; }
+.mode-mobile .content { padding-block-end: calc(96px + env(safe-area-inset-bottom)); }
+.bottombar { position: fixed; inset-inline: 0; bottom: 0; z-index: 20; display: flex; align-items: stretch; gap: 4px; background: var(--ix-surface);
+  border-block-start: 1px solid var(--ix-border); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -2px 12px rgba(0, 0, 0, .06); }
+.bottombar .iconbtn { align-self: center; flex: none; }
+.bottombar .nav { flex: 1; min-width: 0; gap: 4px; }
+.bottombar .tab { flex-direction: column; justify-content: center; gap: 2px; min-width: 68px; min-height: 56px; padding-inline: 10px; font-size: var(--ix-fs-sm); border-radius: var(--ix-radius-md, 12px); white-space: nowrap; }
+.bottombar .tab .ti { display: block; font-size: 1.35em; line-height: 1; }
+.mode-tablet .tab { min-height: 52px; font-size: var(--ix-fs-lg, 1.1rem); padding-inline: var(--ix-sp-5); }
+.mode-tablet .content { padding-inline: var(--ix-sp-6); }
+.mode-tablet .iconbtn { width: 52px; height: 52px; }
+.mode-desktop .content { padding-inline: max(var(--ix-sp-6), calc((100% - 1280px) / 2)); }
+.mode-desktop .grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.mode-desktop .tab:hover, .mode-desktop .dm-item:hover { background: var(--ix-on); }
+.mode-mobile .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+
 /* ---------- responsive ---------- */
 @media (max-width: 640px) {
   .hero .clock { font-size: 2.1rem; } .hero .greet { font-size: var(--ix-fs-lg); }

@@ -56,6 +56,7 @@ def default_config() -> dict[str, Any]:
         "scenarios": [],
         "shopping": {"push_services": []},
         "prices": {},
+        "purchases": [],
         "music_accounts": {},
         "user_notify": {},
         "push": {"services": [], "categories": {"alarm": True, "camera": True, "smoke": True, "leak": True, "door": False}, "cooldown": 60},
@@ -96,7 +97,7 @@ def migrate_data(data: dict[str, Any], from_version: int) -> dict[str, Any]:
             sc.setdefault("message", "")
             sc.setdefault("condition", None)
             sc.setdefault("alert", None)
-    # v10 only adds "user_notify"; v9 only adds "music_accounts"; v8 only adds "push"; v7 only adds "prices"; v6 only adds "shopping", which the setdefault loop above already filled.
+    # v11 only adds "purchases" (receipt history) and per-product price history; v10 only adds "user_notify"; v9 only adds "music_accounts"; v8 only adds "push"; v7 only adds "prices"; v6 only adds "shopping", which the setdefault loop above already filled.
     return data
 
 

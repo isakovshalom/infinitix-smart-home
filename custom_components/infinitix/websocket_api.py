@@ -91,6 +91,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_prices_list,
         ws_prices_set,
         ws_prices_set_many,
+        ws_purchases_list,
+        ws_purchases_delete,
         ws_receipt_status,
         ws_receipt_scan,
         ws_shopping_notify_services,
@@ -107,7 +109,7 @@ def ws_get_config(hass, connection, msg) -> None:
     """Return the stored configuration (readable by every logged-in user)."""
     data = _manager(hass).data
     if not connection.user.is_admin:  # members never see other people's music choices or phone service names
-        data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify")}
+        data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases")}
     connection.send_result(
         msg["id"],
         {
@@ -160,6 +162,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["scenarios"] = _manager(hass).data.get("scenarios", [])
     clean["music_accounts"] = _manager(hass).data.get("music_accounts", {})  # each user sets theirs via infinitix/music/my_player
     clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
+    clean["purchases"] = _manager(hass).data.get("purchases", [])  # appended by infinitix/prices/set_many
     clean["prices"] = _manager(hass).data.get("prices", {})  # edited by any user via infinitix/prices/*
     await _manager(hass).async_replace(clean)
     connection.send_result(msg["id"], {"config": _manager(hass).data})
@@ -646,10 +649,33 @@ async def ws_prices_set(hass, connection, msg) -> None:
 async def ws_prices_set_many(hass, connection, msg) -> None:
     """Save the reviewed receipt lines."""
     manager, at = _manager(hass), dt_util.utcnow().isoformat()
-    for item in receipts.clean_items(msg["items"]):
+    items = receipts.clean_items(msg["items"])
+    for item in items:
         receipts.set_price(manager.data.setdefault("prices", {}), item["name"], item["price"], at, msg["store"])
+    purchase = receipts.add_purchase(manager.data.setdefault("purchases", []), items, msg["store"], at, connection.user.name or "") if items else None
     await manager.async_save()
-    connection.send_result(msg["id"], {"prices": manager.data["prices"]})
+    connection.send_result(msg["id"], {"prices": manager.data["prices"], "purchase": purchase})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/purchases/list"})
+@callback
+def ws_purchases_list(hass, connection, msg) -> None:
+    """Receipt history, newest first (any signed-in user)."""
+    connection.send_result(msg["id"], {"purchases": list(reversed(_manager(hass).data.get("purchases", [])))})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/purchases/delete", vol.Required("purchase_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_purchases_delete(hass, connection, msg) -> None:
+    manager = _manager(hass)
+    before = manager.data.get("purchases", [])
+    manager.data["purchases"] = [p for p in before if p.get("id") != msg["purchase_id"]]
+    if len(manager.data["purchases"]) == len(before):
+        connection.send_error(msg["id"], "not_found", "no such receipt")
+        return
+    await manager.async_save()
+    connection.send_result(msg["id"], {})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/receipt/status"})

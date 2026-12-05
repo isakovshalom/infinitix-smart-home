@@ -4,6 +4,7 @@
 
 import { esc } from "./util.js";
 import { shoppingEid } from "./mynotify.js";
+import { LANGUAGES } from "./i18n.js";
 import { roomName, visibleRooms } from "./logic.js";
 
 const LOGO = (dark) => new URL(`../brand/infinitix-logo${dark ? "-dark" : ""}.png`, import.meta.url).href;
@@ -23,12 +24,14 @@ export function drawerHTML(app) {
     <div class="dm-head"><img class="dm-logo" src="${LOGO(app.classList.contains("dark"))}" alt="INFINITIX" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'INFINITIX'}))">
       <button class="iconbtn" data-act="dm-close" aria-label="${esc(t("close"))}">✕</button></div>
     ${group(t("dm_home"), item("go-home", "⌂", t("home"), v === "home" ? 'aria-current="page"' : "") + rooms.map((r) => item("open-room", "▫", roomName(r, t), `data-room="${esc(r.id)}" ${v === "room" && app._view.room === r.id ? 'aria-current="page"' : ""}`)).join(""))}
-    ${group(t("dm_me"), (shoppingEid(app) ? item("mn-shop", "🛒", t("mn_shop")) : "") + item("mn-open", "🔔", t("mn_title")))}
+    ${group(t("dm_me"), (shoppingEid(app) ? item("mn-shop", "🛒", t("mn_shop")) : "") + item("ph-open", "🧾", t("ph_title")) + item("mn-open", "🔔", t("mn_title")))}
     ${admin ? group(t("dm_manage"),
       item("toggle-edit", "✎", t("edit_mode"), `aria-pressed="${app._edit}"`) +
       item("s-manage", "☰", t("manage_entities")) + item("s-scenarios", "▶", t("sc_title")) + item("s-cameras", "📷", t("cam_add_btn")) +
       item("s-pairing", "⌁", t("pr_title")) + item("s-media", "♪", t("md_title")) + item("s-alarm", "🛡", t("al_title"))) : ""}
     ${admin ? group(t("dm_system"), item("open-settings", "⚙", t("settings")) + item("s-wizard", "✦", t("reopen_wizard")) + item("s-handover", "⇩", t("ho_btn")) + item("exit-admin", "⏏", t("exit_admin"))) : ""}
+    ${group(t("dm_lang"), `<div class="row" role="group" aria-label="${esc(t("dm_lang"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${LANGUAGES.map(([k, n]) => `<button class="chip" data-act="dm-lang" data-lang="${k}" aria-pressed="${app.lang === k}" lang="${k}">${esc(n)}</button>`).join("")}</div>`)}
+    ${group(t("dm_device"), `<div class="row" role="group" aria-label="${esc(t("dm_device"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${[["", t("dm_dev_auto")], ["mobile", t("screen_mobile")], ["tablet", t("screen_tablet")], ["desktop", t("screen_desktop")]].map(([k, n]) => `<button class="chip" data-act="dm-device" data-device="${k}" aria-pressed="${(app._ownDevice() || "") === k}">${esc(n)}</button>`).join("")}</div><p class="muted small" style="padding-inline:8px">${esc(t("dm_device_now", { m: t(`screen_${app._curMode || "desktop"}`) }))}</p>`)}
     ${group("Home Assistant", item("dm-ha", "⌂", t("dm_ha")))}
   </aside>`;
 }

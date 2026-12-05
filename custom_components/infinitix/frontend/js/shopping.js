@@ -24,7 +24,7 @@ export const sectionOf = (name) => {
   for (const [sec, words] of SECTIONS) if (words.some((w) => n.includes(w))) return sec;
   return "other";
 };
-const ORDER = [...SECTIONS.map(([s]) => s), "other"];
+export const ORDER = [...SECTIONS.map(([s]) => s), "other"];
 
 /** "milk, bread\neggs" -> ["milk","bread","eggs"]  (unique, trimmed, bounded) */
 export const splitItems = (text) => [...new Set(String(text).split(/[\n,;،]+/).map((x) => x.trim().slice(0, 100)).filter(Boolean))].slice(0, 50);
@@ -47,7 +47,7 @@ async function load(app) {
   if (app._view.name === "shopping") { const keep = app._app.querySelector("#sh-in")?.value; app.render(); if (keep) app._app.querySelector("#sh-in").value = keep; }
 }
 
-function money(app, n) {
+export function money(app, n) {
   const cur = app._hass.config?.currency;
   try { return new Intl.NumberFormat(locale(app.lang), cur ? { style: "currency", currency: cur } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n); }
   catch { return n.toFixed(2); }
@@ -76,7 +76,7 @@ export function renderShoppingPage(app) {
     for (const i of open) (by[sectionOf(i.summary)] ||= []).push(i);
     groups = ORDER.filter((k) => by[k]).map((k) => `<h3 class="shop-sec">${esc(t(`shop_sec_${k}`))}</h3>${by[k].map(row).join("")}`).join("");
   } else groups = open.map(row).join("");
-  return `<div class="page"><div class="row spread"><h1>${esc(name)}</h1><button class="btn" data-act="sh-back">${esc(t("back"))}</button></div>
+  return `<div class="page"><div class="row spread"><h1>${esc(name)}</h1><span class="row"><button class="btn" data-act="ph-open">${esc(t("ph_title"))}</button><button class="btn" data-act="sh-back">${esc(t("back"))}</button></span></div>
     <div class="panel"><div class="row"><textarea id="sh-in" class="input" rows="2" style="flex:1 1 220px;padding-block:8px" placeholder="${esc(t("shop_add_ph"))}" aria-label="${esc(t("shop_add_ph"))}" maxlength="500"></textarea>
       <button class="btn primary" data-act="sh-add">${esc(t("add"))}</button></div><p class="muted small">${esc(t("shop_add_hint"))}</p>
       <label class="row"><input type="checkbox" class="chk" data-act="sh-group" ${s.group ? "checked" : ""}> ${esc(t("shop_group"))}</label></div>
@@ -108,8 +108,9 @@ function receiptPanel(app, s, open) {
       <div class="row" style="margin-block-start:12px"><button class="btn primary" data-act="sh-rc-save" ${sc.busy ? "disabled" : ""}>${esc(t("rc_save"))}</button><button class="btn" data-act="sh-rc-cancel">${esc(t("cancel"))}</button></div>
       ${sc.error ? `<p class="note" role="alert">${esc(sc.error)}</p>` : ""}</div>`;
   }
+  const saved = sc.saved ? `<p class="note" role="status">${esc(t("ph_saved", { n: sc.saved.items.length, store: sc.saved.store || "-", total: money(app, sc.saved.total) }))} <button class="btn" data-act="ph-open">${esc(t("ph_show"))}</button></p>` : "";
   if (!sc.status.ai_entities.length) return `<div class="panel">${head}<p class="muted">${esc(t("rc_need_ai"))}</p></div>`;
-  return `<div class="panel">${head}<p class="muted small">${esc(t("rc_privacy"))}</p>
+  return `<div class="panel">${head}${saved}<p class="muted small">${esc(t("rc_privacy"))}</p>
     ${sc.status.ai_entities.length > 1 ? `<div class="field"><label class="label" for="rc-ai">${esc(t("rc_ai"))}</label><select id="rc-ai">${sc.status.ai_entities.map((e) => `<option value="${esc(e.entity_id)}">${esc(e.name)}</option>`).join("")}</select></div>` : ""}
     <label class="btn primary" style="display:inline-flex;align-items:center">${esc(sc.busy ? t("rc_busy") : t("rc_pick"))}<input type="file" accept="image/*" data-act="sh-rc-file" ${sc.busy ? "disabled" : ""} style="position:absolute;opacity:0;width:1px;height:1px"></label>
     ${sc.error ? `<p class="note" role="alert">${esc(sc.error)}</p>` : ""}</div>`;
@@ -191,7 +192,8 @@ export async function shoppingAct(app, act, el) {
     if (!items.length) { s.scan.error = t("rc_none"); return app.render(); }
     s.scan.busy = true;
     try {
-      s.prices = (await app.callWS({ type: "infinitix/prices/set_many", items, store: s.scan.review.store.trim() })).prices;
+      const r = await app.callWS({ type: "infinitix/prices/set_many", items, store: s.scan.review.store.trim() });
+      s.prices = r.prices; s.scan.saved = r.purchase; app._pr = null; // the history page reloads
       s.scan.review = null; s.scan.error = null;
       app.toast(t("rc_saved", { n: items.length }));
     } catch (err) { s.scan.error = err?.message || String(err); }

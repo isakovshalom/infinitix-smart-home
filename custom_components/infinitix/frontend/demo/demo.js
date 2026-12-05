@@ -31,7 +31,16 @@ let todo = [
   { uid: "1", summary: "חלב 3%", status: "needs_action" }, { uid: "2", summary: "לחם אחיד", status: "needs_action" },
   { uid: "3", summary: "עגבניות", status: "needs_action" }, { uid: "4", summary: "אורז", status: "completed" },
 ];
-let prices = { "חלב 3%": { price: 6.9, store: "שופרסל" }, "עגבניות": { price: 9.9, store: "" } };
+let prices = {
+  "חלב 3%": { name: "חלב 3%", price: 6.9, at: "2026-12-04T10:00:00Z", store: "שופרסל", history: [{ at: "2026-11-20T10:00:00Z", price: 6.5, store: "שופרסל" }, { at: "2026-12-04T10:00:00Z", price: 6.9, store: "שופרסל" }] },
+  "עגבניות": { name: "עגבניות", price: 9.9, at: "2026-12-04T10:00:00Z", store: "שופרסל", history: [{ at: "2026-12-04T10:00:00Z", price: 9.9, store: "שופרסל" }] },
+  "לחם אחיד": { name: "לחם אחיד", price: 7.5, at: "2026-11-20T10:00:00Z", store: "רמי לוי", history: [{ at: "2026-11-20T10:00:00Z", price: 7.5, store: "רמי לוי" }] },
+  "אורז": { name: "אורז", price: 12.9, at: "2026-11-20T10:00:00Z", store: "רמי לוי", history: [{ at: "2026-11-01T10:00:00Z", price: 13.9, store: "רמי לוי" }, { at: "2026-11-20T10:00:00Z", price: 12.9, store: "רמי לוי" }] },
+};
+let purchases = [
+  { id: "p2", at: "2026-12-04T10:00:00Z", store: "שופרסל", who: "דנה כהן", total: 16.8, items: [{ name: "חלב 3%", price: 6.9 }, { name: "עגבניות", price: 9.9 }] },
+  { id: "p1", at: "2026-11-20T10:00:00Z", store: "רמי לוי", who: "דנה כהן", total: 20.4, items: [{ name: "לחם אחיד", price: 7.5 }, { name: "אורז", price: 12.9 }] },
+];
 for (const p of Object.values(people)) { const own = p.rules || {}; p.rules = {}; for (const c of CATS) p.rules[c] = { ...RULE(), ...(own[c] || {}) }; }
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const panel = document.createElement("infinitix-panel");
@@ -113,6 +122,14 @@ function makeHass() {
           return { results: Object.fromEntries(row.phones.map((p) => [p.service, "ok"])) };
         }
         case "todo/item/list": return { items: clone(todo) };
+        case "infinitix/purchases/list": return { purchases: clone(purchases) };
+        case "infinitix/purchases/delete": purchases = purchases.filter((p) => p.id !== msg.purchase_id); return {};
+        case "infinitix/prices/set_many": {
+          const items = msg.items.filter((i) => i.name && i.price > 0), at = new Date().toISOString();
+          for (const i of items) prices[i.name.toLowerCase()] = { name: i.name, price: i.price, at, store: msg.store, history: [{ at, price: i.price, store: msg.store }] };
+          const purchase = { id: String(Date.now()), at, store: msg.store, who: "דנה כהן", total: items.reduce((a, i) => a + i.price, 0), items };
+          purchases.unshift(purchase); return { prices: clone(prices), purchase };
+        }
         case "infinitix/prices/list": return { prices: clone(prices) };
         case "infinitix/prices/set": if (msg.price == null) delete prices[msg.name]; else prices[msg.name] = { price: msg.price, store: "" }; return { prices: clone(prices) };
         case "infinitix/receipt/status": return { ai_entities: [], error: null };

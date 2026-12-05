@@ -5,6 +5,8 @@
 
 import { CSS } from "./styles.js";
 import { makeT, LANGUAGES, RTL_LANGS } from "./i18n.js";
+
+export const DEVICES = ["mobile", "tablet", "desktop"];
 import { esc, clamp, clone, formatClock, formatDate, greetingKey, domainOf, renumber } from "./util.js";
 import { cardHTML } from "./cards.js";
 import { homeHTML, roomHTML, roomTempText, weatherHTML } from "./dashboard.js";
@@ -15,6 +17,7 @@ import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.j
 import { renderPairingPage, pairingAct } from "./pairing.js";
 import { renderMediaPage, mediaAct } from "./media.js";
 import { renderAlarmPage, alarmAct } from "./alarm.js";
+import { renderPricesPage, pricesAct } from "./prices.js";
 import { menuButton, drawerHTML } from "./menu.js";
 import { renderMyNotify, myNotifyAct } from "./mynotify.js";
 import { musicAct } from "./music.js";
@@ -76,11 +79,14 @@ export class InfinitixPanel extends HTMLElement {
 
   connectedCallback() {
     this._langAttrs(); // attributes must not be set in the constructor (custom element rules)
+    this._onResize = () => { clearTimeout(this._rz); this._rz = setTimeout(() => { if (!this._loading && this._curMode && this._mode() !== this._curMode) this.render(); }, 150); };
+    window.addEventListener("resize", this._onResize);
     this._clock = setInterval(() => this._tick(), 20000);
     this._camTimer = setInterval(() => this._refreshCameras(), 10000);
   }
   disconnectedCallback() {
     clearInterval(this._clock); clearInterval(this._camTimer);
+    window.removeEventListener("resize", this._onResize); clearTimeout(this._rz);
     try { this._unsubRegistry?.(); } catch { /* ignore */ }
     try { this._unsubShop?.(); } catch { /* ignore */ }
     this._unsubShop = null;
@@ -93,6 +99,18 @@ export class InfinitixPanel extends HTMLElement {
     this._lang = LANGUAGES.some(([k]) => k === l) ? l : "he";
     this.t = makeT(this._lang);
     if (this.isConnected) this._langAttrs();
+  }
+  /** The language this person chose on this device (☰ menu), else the home's default from Settings. */
+  _ownLang() { try { const l = localStorage.getItem("infinitix.lang"); return LANGUAGES.some(([k]) => k === l) ? l : null; } catch { return null; } }
+  _pickLang(l) { try { l ? localStorage.setItem("infinitix.lang", l) : localStorage.removeItem("infinitix.lang"); } catch { /* storage may be unavailable: the choice then lasts until reload */ } this.setLang(l || this._cfg.home.language); }
+  /** phone / tablet / desktop: this person's choice on this device (☰ menu), else from the width of the dashboard. */
+  _ownDevice() { try { const d = localStorage.getItem("infinitix.device"); return DEVICES.includes(d) ? d : null; } catch { return null; } }
+  _pickDevice(d) { try { d ? localStorage.setItem("infinitix.device", d) : localStorage.removeItem("infinitix.device"); } catch { /* lasts until reload */ } this.render(); }
+  _mode() {
+    const own = this._ownDevice();
+    if (own) return own;
+    const w = this.getBoundingClientRect().width || window.innerWidth;
+    return w < 640 ? "mobile" : w < 1100 ? "tablet" : "desktop";
   }
   _langAttrs() {
     this.setAttribute("dir", this.dir);
@@ -157,7 +175,7 @@ export class InfinitixPanel extends HTMLElement {
     try {
       const r = await this.callWS({ type: "infinitix/get_config" });
       this._cfg = r.config; this._isAdmin = r.is_admin; this._options = r.options;
-      this.setLang(this._cfg.home.language);
+      this.setLang(this._ownLang() || this._cfg.home.language);
       await this._loadInventory();
       this._loading = false;
       if (!this._cfg.wizard.completed && this._isAdmin) { startWizard(this); }
@@ -229,7 +247,7 @@ export class InfinitixPanel extends HTMLElement {
   /** The layout actually used: Rail needs width, so narrow screens fall back to Mosaic. */
   _layout() {
     const l = (this._wiz ? this._previewCfg : this._cfg)?.theme.layout || "mosaic";
-    return l === "rail" && this._narrow ? "mosaic" : l;
+    return l === "rail" && this._mode() === "mobile" ? "mosaic" : l;
   }
 
   _slides(cfg) { return ["", ...visibleRooms(cfg).map((r) => r.id)]; }
@@ -251,6 +269,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "media" && this._isAdmin) content = renderMediaPage(this);
     else if (v === "alarm" && this._isAdmin) content = renderAlarmPage(this);
     else if (v === "mynotify") content = renderMyNotify(this);
+    else if (v === "prices") content = renderPricesPage(this);
     else if (v === "shopping" && this._shop) content = renderShoppingPage(this);
     else if (v === "room") {
       content = roomHTML(this, cfg, this._view.room, { back: !rail && !stage, title: !stage });
@@ -258,16 +277,18 @@ export class InfinitixPanel extends HTMLElement {
     } else content = homeHTML(this, cfg, { hero: !rail, roomsGrid: !rail && !stage });
     if (stage) content = this._stageHead(cfg) + content;
 
-    const hideNav = dash && cfg.tablet.hide_nav && !this._navShown;
+    const mode = this._mode(); this._curMode = mode;
+    const phone = mode === "mobile";
+    const hideNav = !phone && dash && cfg.tablet.hide_nav && !this._navShown;
     const menu = menuButton(this);
-    const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}">${esc(roomName(r, t))}</button>`).join("");
-    const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}">${esc(t("home"))}</button>`;
-    const nav = dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify"
+    const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">▫</span><span>${esc(roomName(r, t))}</span></button>`).join("");
+    const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">⌂</span><span>${esc(t("home"))}</span></button>`;
+    const nav = dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
     const floating = hideNav ? `<button class="iconbtn floating-nav" data-act="tablet-menu" aria-label="menu">⋯</button>` : "";
-    this._app.className = `app lay-${layout}`;
+    this._app.className = `app lay-${layout} mode-${mode}`;
 
     if (rail && !hideNav) {
       const now = new Date();
@@ -277,6 +298,10 @@ export class InfinitixPanel extends HTMLElement {
         ${weatherHTML(this, cfg)}
         <nav class="rail-nav">${homeTab}${roomTabs}</nav><div class="rail-admin">${menu}</div></aside>
         <main class="content layout-rail">${content}</main></div>${floating}${drawerHTML(this)}`;
+    }
+    if (phone) { // phone: slim top bar, navigation at the thumb at the bottom
+      const bar = `<nav class="bottombar" aria-label="${esc(t("rooms"))}">${menu}${nav.replace('<nav class="nav"', '<div class="nav"').replace("</nav>", "</div>")}</nav>`;
+      return `${banner}<header class="topbar">${brand}</header><main class="content layout-${esc(layout)}">${content}</main>${bar}${drawerHTML(this)}`;
     }
     const top = hideNav ? "" : `<header class="topbar">${menu}${brand}${nav}${admin}</header>`;
     return `${banner}${top}<main class="content layout-${esc(layout)}">${content}</main>${floating}${drawerHTML(this)}`;
@@ -419,6 +444,7 @@ export class InfinitixPanel extends HTMLElement {
     if (el.closest?.(".drawer") && act !== "dm-open") this._drawer = false; // choosing an entry closes the menu
     if (act.startsWith("c-")) return camerasAct(this, act, el);
     if (act.startsWith("sc-")) return scenariosAct(this, act, el);
+    if (act.startsWith("ph-")) return pricesAct(this, act, el);
     if (act.startsWith("pr-")) return pairingAct(this, act, el);
     if (act.startsWith("md-")) return mediaAct(this, act, el);
     if (act.startsWith("al-")) return alarmAct(this, act, el);
@@ -437,6 +463,8 @@ export class InfinitixPanel extends HTMLElement {
     const t = this.t;
     switch (act) {
       case "dm-open": this._drawer = true; this.render(); return this._app.querySelector(".drawer .dm-item")?.focus();
+      case "dm-device": this._drawer = false; return this._pickDevice(el.dataset.device || null);
+      case "dm-lang": this._drawer = false; this._pickLang(el.dataset.lang); return this.render();
       case "dm-close": this._drawer = false; return this.render();
       case "dm-ha": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
       case "go-home": return this._go({ name: "home" });

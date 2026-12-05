@@ -12,6 +12,8 @@ first.  We never claim the text is right; receipts are often misread.
 
 from __future__ import annotations
 
+import uuid
+
 import mimetypes
 from typing import Any
 
@@ -19,6 +21,8 @@ from homeassistant.core import HomeAssistant
 
 MAX_PRICES = 3000
 MAX_ITEMS = 100
+MAX_PURCHASES = 500  # receipts kept in the history
+MAX_HISTORY = 12  # price points kept per product
 GENERATE_DATA_FEATURE = 1  # AITaskEntityFeature.GENERATE_DATA
 
 INSTRUCTIONS = (
@@ -75,7 +79,9 @@ def set_price(prices: dict[str, dict[str, Any]], name: str, price: float | None,
     if price is None:
         prices.pop(key, None)
         return
-    prices[key] = {"name": " ".join(str(name).split())[:100], "price": round(float(price), 2), "at": at, "store": store[:60]}
+    history = [h for h in prices.get(key, {}).get("history", []) if h.get("at", "")[:10] != at[:10]]  # one point per day
+    history.append({"at": at, "price": round(float(price), 2), "store": store[:60]})
+    prices[key] = {"name": " ".join(str(name).split())[:100], "price": round(float(price), 2), "at": at, "store": store[:60], "history": history[-MAX_HISTORY:]}
     if len(prices) > MAX_PRICES:  # drop the oldest
         for old in sorted(prices, key=lambda k: prices[k]["at"])[: len(prices) - MAX_PRICES]:
             del prices[old]
@@ -114,3 +120,15 @@ async def scan(hass: HomeAssistant, media_content_id: str, entity_id: str | None
     if not isinstance(payload, dict):
         raise ValueError("the AI task did not return structured data")
     return {"store": str(payload.get("store") or "")[:60], "items": clean_items(payload.get("items"))}
+
+
+def add_purchase(purchases: list[dict[str, Any]], items: list[dict[str, Any]], store: str, at: str, who: str = "") -> dict[str, Any]:
+    """Remember one scanned receipt (what was bought, where, when, total) so it can be looked at later."""
+    entry = {
+        "id": uuid.uuid4().hex[:12], "at": at, "store": store[:60], "who": who[:60],
+        "items": [{"name": i["name"], "price": i["price"]} for i in items],
+        "total": round(sum(i["price"] for i in items), 2),
+    }
+    purchases.append(entry)
+    del purchases[: max(0, len(purchases) - MAX_PURCHASES)]
+    return entry

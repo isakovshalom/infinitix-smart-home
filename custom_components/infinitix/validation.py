@@ -240,8 +240,30 @@ def validate_prices(raw: Any) -> dict[str, dict[str, Any]]:
         price = v.get("price") if isinstance(v, dict) else None
         if not isinstance(key, str) or isinstance(price, bool) or not isinstance(price, (int, float)) or not 0 < price < 100000:
             raise ConfigError("each price needs a name key and a number between 0 and 100000")
+        history = []
+        for h in (v.get("history") or [])[-12:]:
+            hp = h.get("price") if isinstance(h, dict) else None
+            if isinstance(hp, (int, float)) and not isinstance(hp, bool) and 0 < hp < 100000:
+                history.append({"at": _text(h.get("at"), 40) or "", "price": round(float(hp), 2), "store": _text(h.get("store"), 60) or ""})
         out[key[:100]] = {"name": _text(v.get("name"), 100) or key[:100], "price": round(float(price), 2),
-                          "at": _text(v.get("at"), 40) or "", "store": _text(v.get("store"), 60) or ""}
+                          "at": _text(v.get("at"), 40) or "", "store": _text(v.get("store"), 60) or "", "history": history}
+    return out
+
+
+def validate_purchases(raw: Any) -> list[dict[str, Any]]:
+    """Receipts history: [{id, at, store, who, items: [{name, price}], total}], newest last."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > 500:
+        raise ConfigError("purchases must be a list of at most 500 receipts")
+    out = []
+    for p in raw:
+        if not isinstance(p, dict) or not isinstance(p.get("items"), list) or len(p["items"]) > 100:
+            raise ConfigError("each purchase needs an items list")
+        items = [{"name": _text(i.get("name"), 100) or "?", "price": round(float(i["price"]), 2)}
+                 for i in p["items"] if isinstance(i, dict) and isinstance(i.get("price"), (int, float)) and not isinstance(i.get("price"), bool) and 0 < i["price"] < 100000]
+        out.append({"id": _text(p.get("id"), 20) or "", "at": _text(p.get("at"), 40) or "", "store": _text(p.get("store"), 60) or "",
+                    "who": _text(p.get("who"), 60) or "", "items": items, "total": round(sum(i["price"] for i in items), 2)})
     return out
 
 
@@ -404,6 +426,7 @@ def validate_config(raw: Any) -> dict[str, Any]:
     out["scenarios"] = validate_scenarios(raw.get("scenarios"))
     out["shopping"] = validate_shopping(raw.get("shopping"))
     out["prices"] = validate_prices(raw.get("prices"))
+    out["purchases"] = validate_purchases(raw.get("purchases"))
     out["push"] = validate_push(raw.get("push"))
     out["user_notify"] = validate_user_notify(raw.get("user_notify"))
     out["music_accounts"] = validate_music_accounts(raw.get("music_accounts"))
