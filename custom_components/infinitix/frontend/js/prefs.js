@@ -5,7 +5,7 @@
 import { esc } from "./util.js";
 import { UNASSIGNED, roomName, visibleEntities } from "./logic.js";
 
-export const EMPTY = () => ({ template: null, anim: "full", compact: false, layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [] });
+export const EMPTY = () => ({ template: null, anim: "full", compact: false, layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [], scenes: [] });
 const ICONS = ["mdi:star-outline", "mdi:sofa", "mdi:bed", "mdi:silverware-fork-knife", "mdi:baby-face-outline", "mdi:desk", "mdi:car", "mdi:flower"];
 const SIZES = ["m", "l", "s"];
 
@@ -29,6 +29,7 @@ export function personalize(cfg, p, edit = false) {
 
 export const canArrange = (app) => !!app.can?.("layout");
 export const canRooms = (app) => !!app.can?.("rooms");
+export const canScenes = (app) => !!app.can?.("scenes");
 export const canEditHome = (app) => canArrange(app) || canRooms(app);
 
 async function save(app, mutate) {
@@ -93,15 +94,36 @@ function openRoomModal(app, id) {
   });
 }
 
+/** Drag a room tile onto another one (edit mode) to put it there; the arrow buttons stay for keyboard and touch. */
+export function bindDrag(app) {
+  let from = null;
+  const tile = (e) => e.target.closest?.("[data-drag]");
+  app._app.addEventListener("dragstart", (e) => { const t = tile(e); if (!t || !app._pedit) return; from = t.dataset.drag; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", from); t.classList.add("dragging"); });
+  app._app.addEventListener("dragend", (e) => { from = null; tile(e)?.classList.remove("dragging"); app._app.querySelectorAll(".drop-on").forEach((x) => x.classList.remove("drop-on")); });
+  app._app.addEventListener("dragover", (e) => { const t = tile(e); if (from && t && t.dataset.drag !== from) { e.preventDefault(); app._app.querySelectorAll(".drop-on").forEach((x) => x.classList.remove("drop-on")); t.classList.add("drop-on"); } });
+  app._app.addEventListener("drop", (e) => {
+    const t = tile(e);
+    if (!from || !t || t.dataset.drag === from) return;
+    e.preventDefault();
+    const id = from, to = t.dataset.drag; from = null;
+    const view = personalize(app._cfg, app._prefs || EMPTY(), true), ids = view.rooms.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((r) => r.id);
+    ids.splice(ids.indexOf(id), 1); ids.splice(ids.indexOf(to), 0, id);
+    save(app, (n) => { n.layout.order = ids; });
+  });
+}
+
 export function bindPrefs(app) {
   app._overlay.addEventListener("input", (e) => {
     if (!e.target.matches?.("[data-pf-q]")) return;
     const list = app._overlay.querySelector("[data-pf-list]");
-    if (list && app._pf) list.innerHTML = entityRows(app, app._pf.picked, e.target.value);
+    if (list && app._pf?.acts) list.innerHTML = sceneRows(app, app._pf.acts, e.target.value);
+    else if (list && app._pf) list.innerHTML = entityRows(app, app._pf.picked, e.target.value);
   });
   app._overlay.addEventListener("change", (e) => {
-    const eid = e.target.dataset?.pfE;
-    if (eid && app._pf) e.target.checked ? app._pf.picked.add(eid) : app._pf.picked.delete(eid);
+    const d = e.target.dataset || {};
+    if (d.pfE && app._pf?.picked) e.target.checked ? app._pf.picked.add(d.pfE) : app._pf.picked.delete(d.pfE);
+    if (d.pfS && app._pf?.acts) { const sel = app._overlay.querySelector(`[data-pf-a="${CSS.escape(d.pfS)}"]`); e.target.checked ? app._pf.acts.set(d.pfS, sel?.value || "on") : app._pf.acts.delete(d.pfS); }
+    if (d.pfA && app._pf?.acts?.has(d.pfA)) app._pf.acts.set(d.pfA, e.target.value);
   });
 }
 
@@ -138,3 +160,72 @@ export async function editAct(app, act, el) {
 }
 
 export const myTemplate = (app) => app._prefs?.template || null;
+
+// ------------------------------------------------------------------ personal scenarios
+// A personal scenario is a short list of "device + on / off / open / close" run by THIS browser with the user's own Home Assistant
+// login, so Home Assistant itself refuses anything the user may not control.  Locks, alarms and cameras cannot be added.
+const ACT_DOMAINS = ["light", "switch", "fan", "cover", "input_boolean", "scene", "script", "climate", "media_player", "humidifier"];
+const SC_ICONS = ["🎬", "🌙", "☀️", "🏠", "🚪", "🎉", "📖", "🍽️"];
+const actsFor = (dom) => (dom === "cover" ? ["open", "close"] : dom === "scene" || dom === "script" ? ["on"] : ["on", "off", "toggle"]);
+
+export function myScenesHTML(app) {
+  const list = app._prefs?.scenes || [], { t } = app;
+  const tiles = list.map((s) => `<div class="rt-wrap sc-wrap"><button class="scn-tile mine" data-act="ed-sc-run" data-sid="${esc(s.id)}"><span class="scn-ic" aria-hidden="true">${esc(s.icon || "✨")}</span><span class="scn-nm">${esc(s.name)}</span></button>${canScenes(app) ? `<button class="ig-edit" data-act="ed-sc-edit" data-sid="${esc(s.id)}" aria-label="${esc(t("ed_edit_sc"))}">✎</button>` : ""}</div>`).join("");
+  const add = canScenes(app) ? `<button class="scn-tile add" data-act="ed-sc-edit" data-sid=""><span class="scn-ic" aria-hidden="true">＋</span><span class="scn-nm">${esc(t("ed_add_sc"))}</span></button>` : "";
+  return tiles + add;
+}
+
+function sceneRows(app, acts, q = "") {
+  const cfg = app._cfg, qq = q.trim().toLowerCase();
+  return visibleEntities(cfg).filter(({ eid }) => ACT_DOMAINS.includes(eid.split(".")[0]) && app._hass.states[eid])
+    .map(({ eid }) => ({ eid, name: app._hass.states[eid].attributes.friendly_name || cfg.entities[eid]?.name || eid }))
+    .filter((x) => !qq || `${x.name} ${x.eid}`.toLowerCase().includes(qq)).slice(0, 300)
+    .map((x) => { const dom = x.eid.split(".")[0], cur = acts.get(x.eid);
+      return `<div class="ed-row row"><label class="row" style="gap:8px;flex:1;min-width:0"><input type="checkbox" class="chk" data-pf-s="${esc(x.eid)}" ${cur ? "checked" : ""}> <span>${esc(x.name)}</span></label>
+        <select class="input" style="width:auto;min-height:36px" data-pf-a="${esc(x.eid)}" aria-label="${esc(app.t("ed_action"))}">${actsFor(dom).map((a) => `<option value="${a}" ${cur === a ? "selected" : ""}>${esc(app.t(`ed_a_${a}`))}</option>`).join("")}</select></div>`; }).join("") || `<p class="muted">${esc(app.t("ed_none"))}</p>`;
+}
+
+function openSceneModal(app, id) {
+  const p = app._prefs || EMPTY(), cur = (p.scenes || []).find((s) => s.id === id) || { name: "", icon: SC_ICONS[0], actions: [] }, t = app.t;
+  const acts = new Map(cur.actions.map((a) => [a.entity_id, a.action]));
+  app._pf = { acts };
+  app.openModal({
+    title: id ? t("ed_edit_sc") : t("ed_add_sc"), wide: true,
+    body: `<div class="field"><label class="label">${esc(t("ed_room_name"))}</label><input class="input" data-mf="name" maxlength="40" value="${esc(cur.name)}"></div>
+      <div class="field"><label class="label">${esc(t("ed_icon"))}</label><select class="input" data-mf="icon">${SC_ICONS.map((i) => `<option ${i === cur.icon ? "selected" : ""}>${i}</option>`).join("")}</select></div>
+      <div class="field"><label class="label">${esc(t("ed_sc_do"))}</label><input class="input" data-pf-q placeholder="${esc(t("search"))}"><div class="ed-list" data-pf-list>${sceneRows(app, acts)}</div></div>
+      <p class="muted small">${esc(t("ed_sc_note"))}</p>`,
+    actions: [{ id: "cancel", label: t("cancel") }, ...(id ? [{ id: "del", label: t("ed_delete"), cls: "danger" }] : []), { id: "save", label: t("save"), cls: "primary" }],
+    onAction: async (act, form) => {
+      if (act === "cancel") return true;
+      const name = (form.name || "").trim();
+      if (act === "save" && (!name || !acts.size)) { app.toast(t("ed_sc_needed"), true); return false; }
+      await save(app, (n) => {
+        n.scenes = n.scenes || [];
+        if (act === "del") { n.scenes = n.scenes.filter((s) => s.id !== id); return; }
+        const sc = { id: id || `s${Math.random().toString(36).slice(2, 10)}`, name, icon: form.icon, actions: [...acts].map(([entity_id, action]) => ({ entity_id, action })) };
+        const i = n.scenes.findIndex((s) => s.id === id);
+        i >= 0 ? (n.scenes[i] = sc) : n.scenes.push(sc);
+      });
+      return true;
+    },
+  });
+}
+
+const SERVICE = { on: ["homeassistant", "turn_on"], off: ["homeassistant", "turn_off"], toggle: ["homeassistant", "toggle"] };
+async function runScene(app, id) {
+  const sc = (app._prefs?.scenes || []).find((s) => s.id === id), { t } = app;
+  if (!sc) return;
+  let bad = 0;
+  for (const a of sc.actions) {
+    const dom = a.entity_id.split(".")[0];
+    const [d, s] = dom === "cover" ? ["cover", a.action === "open" ? "open_cover" : "close_cover"] : dom === "scene" || dom === "script" ? [dom, "turn_on"] : SERVICE[a.action] || SERVICE.on;
+    try { await app._hass.callService(d, s, { entity_id: a.entity_id }); } catch { bad++; }  // Home Assistant refuses what this user may not control
+  }
+  app.toast(bad ? t("ed_sc_partial", { bad, n: sc.actions.length }) : t("sc_quick_ran", { name: sc.name }), !!bad);
+}
+
+export function sceneAct(app, act, el) {
+  if (act === "ed-sc-run") return runScene(app, el.dataset.sid);
+  if (act === "ed-sc-edit") return openSceneModal(app, el.dataset.sid || null);
+}

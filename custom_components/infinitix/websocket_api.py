@@ -1536,12 +1536,16 @@ async def ws_prefs_set(hass, connection, msg) -> None:
     new = prefs.valid(msg["prefs"])
     old = prefs.valid(manager.data.get("user_prefs", {}).get(user.id))
     if (new["rooms"] != old["rooms"] and not permissions.allowed(manager.data, user, "rooms")) or (
+        new["scenes"] != old["scenes"] and not permissions.allowed(manager.data, user, "scenes")
+    ) or (
         {k: new[k] for k in ("template", "anim", "layout")} != {k: old[k] for k in ("template", "anim", "layout")} and not permissions.allowed(manager.data, user, "layout")
     ):
         raise Unauthorized()
     if not user.is_admin:
         for room in new["rooms"]:
             room["entities"] = [e for e in room["entities"] if user.permissions.check_entity(e, "read")]
+        for sc in new["scenes"]:  # a scenario may only touch devices this user may control in Home Assistant
+            sc["actions"] = [a for a in sc["actions"] if user.permissions.check_entity(a["entity_id"], "control")]
     manager.data.setdefault("user_prefs", {})[user.id] = new
     await manager.async_save()
     connection.send_result(msg["id"], {"prefs": new})

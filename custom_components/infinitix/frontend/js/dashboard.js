@@ -80,7 +80,7 @@ function roomTile(app, cfg, r) {
     <div class="rt-top">${icon(r.icon || "mdi:door", "generic")}<span class="rt-meta" data-room-temp="${esc(r.id)}">${tmp}</span></div>
     <div><div class="rt-name">${esc(name)}</div><div class="rt-meta">${n}</div></div></button>`;
   const pen = editBtn(app, key, name, defaultKind(name)), tools = roomTools(app, r);
-  return pen || tools || (r.size && r.size !== "m") ? `<div class="rt-wrap sz-${esc(r.size || "m")} ${r.hiddenByMe ? "dimmed" : ""}">${tile}${pen}${tools}</div>` : tile;
+  return pen || tools || (r.size && r.size !== "m") ? `<div class="rt-wrap sz-${esc(r.size || "m")} ${r.hiddenByMe ? "dimmed" : ""}" ${tools && app.can?.("layout") ? `draggable="true" data-drag="${esc(r.id)}"` : ""}>${tile}${pen}${tools}</div>` : tile;
 }
 
 export function roomHTML(app, cfg, roomId, { back = true, title = true } = {}) {

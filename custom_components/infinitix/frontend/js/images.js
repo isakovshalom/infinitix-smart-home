@@ -21,7 +21,7 @@ export function bgHTML(app, key, { kind = null, thumb = true } = {}) {
   let media;
   if (e?.file) media = `<img data-img="${esc(e.file)}${thumb ? "_t" : ""}.webp" alt="" decoding="async" draggable="false">`;
   else if (e?.scene) media = scene(e.scene.kind, e.scene.style);
-  else media = scene(kind, "modern");
+  else media = scene(kind, app.classList.contains("dark") ? "dark" : "modern");
   return `<span class="ix-bg" style="${vars(p)}" aria-hidden="true">${media}</span>`;
 }
 

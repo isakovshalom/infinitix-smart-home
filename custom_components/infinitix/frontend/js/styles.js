@@ -140,6 +140,7 @@ export const CSS = `
 .ed-bar { position: absolute; inset-inline: 6px; bottom: 6px; z-index: 6; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .ed-b { min-width: 36px; height: 36px; border-radius: 18px; border: 0; cursor: pointer; background: rgba(2, 6, 24, .72); color: #fff; font-size: 14px; backdrop-filter: blur(4px); }
 .ed-b:hover, .ed-b:focus-visible { background: var(--ix-accent-ink, #00b6fe); }
+.rt-wrap[draggable="true"] { cursor: grab; } .rt-wrap.dragging { opacity: .45; } .rt-wrap.drop-on .room-tile { outline: 3px dashed var(--ix-accent); outline-offset: 3px; }
 .rt-wrap.dimmed .room-tile { opacity: .4; filter: grayscale(.7); }
 .room-grid > .rt-wrap.sz-l { grid-column: span 2; } .rt-wrap.sz-s .room-tile { min-height: 84px; }
 .rt-wrap.sz-l .room-tile { min-height: 190px; }

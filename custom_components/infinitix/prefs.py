@@ -11,6 +11,10 @@ ID_RE = re.compile(r"^[A-Za-z0-9_.\-:]{1,64}$")
 EID_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 SIZES = ("s", "m", "l")
 MAX_LIST, MAX_ROOMS, MAX_ENTITIES, MAX_NAME = 120, 20, 200, 40
+MAX_SCENES, MAX_ACTIONS = 30, 30
+SCENE_ACTIONS = ("on", "off", "toggle", "open", "close")
+# What a personal scenario may touch.  Locks, alarm panels, cameras and anything else security-related are deliberately not here.
+SCENE_DOMAINS = ("light", "switch", "fan", "cover", "input_boolean", "scene", "script", "climate", "media_player", "humidifier")
 
 
 def _ids(raw: Any) -> list[str]:
@@ -39,10 +43,20 @@ def valid(raw: Any) -> dict[str, Any]:
             continue
         ents = [e for e in dict.fromkeys(r.get("entities") if isinstance(r.get("entities"), list) else []) if isinstance(e, str) and EID_RE.match(e)]
         rooms.append({"id": r["id"], "name": _text(r["name"]), "icon": _text(r.get("icon"), 40), "entities": ents[:MAX_ENTITIES]})
+    scenes: list[dict[str, Any]] = []
+    for sc in raw.get("scenes") if isinstance(raw.get("scenes"), list) else []:
+        if not isinstance(sc, dict) or not isinstance(sc.get("id"), str) or not re.fullmatch(r"s[A-Za-z0-9_\-]{1,40}", sc["id"]) or not _text(sc.get("name")):
+            continue
+        if any(x["id"] == sc["id"] for x in scenes):
+            continue
+        acts = [{"entity_id": a["entity_id"], "action": a["action"]} for a in (sc.get("actions") if isinstance(sc.get("actions"), list) else [])
+                if isinstance(a, dict) and isinstance(a.get("entity_id"), str) and EID_RE.match(a["entity_id"]) and a["entity_id"].split(".")[0] in SCENE_DOMAINS and a.get("action") in SCENE_ACTIONS]
+        scenes.append({"id": sc["id"], "name": _text(sc["name"]), "icon": _text(sc.get("icon"), 8), "actions": acts[:MAX_ACTIONS]})
     return {
         "template": raw.get("template") if raw.get("template") in TEMPLATES else None,
         "anim": "off" if raw.get("anim") == "off" else "full",
         "compact": raw.get("compact") is True,
         "layout": {"order": _ids(layout.get("order")), "hidden": _ids(layout.get("hidden")), "size": dict(list(sizes.items())[:MAX_LIST]), "names": dict(list(names.items())[:MAX_LIST])},
         "rooms": rooms[:MAX_ROOMS],
+        "scenes": scenes[:MAX_SCENES],
     }

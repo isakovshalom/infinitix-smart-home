@@ -30,7 +30,7 @@ import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
-import { bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
+import { bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
 import { showSplash } from "./splash.js";
 import { bindEditor, hydrate as hydrateImages, imageAct, subscribeImages } from "./images.js";
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
@@ -71,7 +71,7 @@ export class InfinitixPanel extends HTMLElement {
     this._app.addEventListener("change", (e) => this._onChange(e));
     this._app.addEventListener("input", (e) => this._onInput(e));
     this._overlay.addEventListener("click", (e) => this._onOverlay(e));
-    bindEditor(this); bindPrefs(this); this._prefs = null; this._pedit = false;
+    bindEditor(this); bindPrefs(this); bindDrag(this); this._prefs = null; this._pedit = false;
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); }
       else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
@@ -506,6 +506,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("pm-")) return permsAct(this, act, el);
     if (act.startsWith("tpl-")) return templateAct(this, act, el);
     if (act.startsWith("ig-")) return imageAct(this, act, el);
+    if (act.startsWith("ed-sc-")) return sceneAct(this, act, el);
     if (act.startsWith("ed-")) return editAct(this, act, el);
     if (act.startsWith("vc-")) return voiceAct(this, act, el);
     if (act.startsWith("vs-")) return voiceSettingsAct(this, act, el);

@@ -24,6 +24,27 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.19.0 – personal scenarios, drag-and-drop in edit mode, dark default pictures (2026-12-07)
+**Built:** (1) personal scenarios: a user with the new permission `scenes` (default off) makes scenarios of "device + on / off / toggle /
+open / close"; they appear next to the home scenario buttons and are run **by the user's own browser with the user's own Home Assistant
+login**, so Home Assistant itself refuses anything that user may not control; locks, alarm panels and cameras cannot be added and the
+server drops devices the user cannot control when saving. (2) Edit mode: drag a room tile onto another (the arrow buttons stay for
+keyboard / touch). (3) Default illustrations use the dark style in dark mode.
+
+**Verified**
+- pytest **134 passed** (+1: personal scenarios need the permission and keep only devices the user may control; validation drops locks,
+  alarms and bad actions). Node 24 passed. i18n he / en / ru identical.
+- Real Home Assistant 2026.11.1 + Chromium: user "dana" (given `scenes`) creates "Night" with the Living dimmer set to *off*, the tile
+  appears, one click runs it and the light's state in Home Assistant is **off**; drag-and-drop moved a room in edit mode; dark mode,
+  tablet (820 px) and phone (390 px) screens render with no horizontal overflow.
+
+**Not verified / limits**
+- A personal scenario runs only while the user's browser is open and cannot be scheduled (no time / sunset triggers); that would need
+  server-side execution under the user's rights and was deliberately not built.
+- Restricted-policy users (not read-only, not admin) were not tested with scenarios beyond the server's `check_entity` filter.
+- Climate / media / humidifier entities are allowed in scenarios with the generic turn on / off; their special services are not used.
+- Still not built: gallery categories kids, parking, hallway, gym, storage, floors; licensed photographs; real tablet / kiosk / camera / climate / alarm hardware checks (to be done by the owner).
+
 ## 0.18.0 – INFINITIX Signature, phase 5: shared look for the everyday screens (2026-12-07)
 **Built (CSS only, Signature template only):** the shared components every secondary screen uses now follow the Signature language: bold
 page titles, pill buttons with a cyan gradient on the primary action, gradient chips, soft focus ring on inputs, scenario-idea tiles with

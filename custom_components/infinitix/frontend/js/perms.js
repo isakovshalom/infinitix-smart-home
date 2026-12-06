@@ -3,7 +3,7 @@
 
 import { esc } from "./util.js";
 
-const KEYS = ["scan", "finance", "voice", "design"];
+const KEYS = ["scan", "finance", "voice", "design", "layout", "rooms", "scenes"];
 const P = (app) => (app._pm ||= { data: null, loading: false, error: null });
 
 async function load(app, force = false) {

@@ -6,6 +6,7 @@
 // server allow-list in scenario_ops.py (the server validates again and is the authority).
 
 import { bgHTML, editBtn } from "./images.js";
+import { myScenesHTML } from "./prefs.js";
 import { esc, locale, uid } from "./util.js";
 import { translateState } from "./cards.js";
 import { UNASSIGNED, isIncluded, roomName } from "./logic.js";
@@ -433,7 +434,8 @@ export function quickHTML(app) {
   }
   if (!q.loaded) return "";
   const admin = app._isAdmin;
-  if (!q.list.length && !admin) return "";
+  const mine = myScenesHTML(app);
+  if (!q.list.length && !admin && !mine) return "";
   const tiles = q.list.map((x) => {
     const bad = x.last_run && x.last_run.ran && !x.last_run.ok;
     const key = `scenario:${x.id}`, bg = bgHTML(app, key), pen = editBtn(app, key, x.name, "living");
@@ -444,7 +446,7 @@ export function quickHTML(app) {
   const add = admin ? (q.list.length
     ? `<button class="scn-tile add" data-act="sc-quick-new"><span class="scn-ic" aria-hidden="true">＋</span><span class="scn-nm">${esc(t("sc_home_add"))}</span></button>`
     : `<button class="scn-empty" data-act="sc-quick-new"><span class="scn-ic" aria-hidden="true">＋</span><span><b>${esc(t("sc_home_empty_t"))}</b><br><span class="muted small">${esc(t("sc_home_empty_d"))}</span></span></button>`) : "";
-  return `<h2>${esc(t("sc_home_title"))}</h2><div class="scn-row">${tiles}${add}</div>`;
+  return `<h2>${esc(t("sc_home_title"))}</h2><div class="scn-row">${tiles}${mine}${add}</div>`;
 }
 
 async function quickRun(app, el) {
