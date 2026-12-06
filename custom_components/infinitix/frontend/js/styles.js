@@ -465,6 +465,13 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .vc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ix-muted); }
 .vc-dot.ok { background: var(--ix-ok); }
 .vc-dot.off { background: var(--ix-danger); }
+/* phone: the microphone moves up beside the logo (top corner) so it never covers the bottom navigation; the name pill is dropped */
+@media (max-width: 700px) {
+  .vc-dock { inset-block-start: calc(env(safe-area-inset-top, 0px) + 3px); inset-block-end: auto; inset-inline-end: 8px; padding: 0; gap: 0; background: transparent; box-shadow: none; z-index: 40; }
+  .vc-dock .vc-name, .vc-dock .vc-dot { display: none; }
+  .vc-fab { width: 38px; height: 38px; font-size: 18px; box-shadow: 0 2px 8px rgba(2, 6, 24, .25); }
+  .vc-sheet { inset-block-end: auto; inset-block-start: 52px; inset-inline-end: 8px; }
+}
 .vc-sheet { position: fixed; z-index: 31; inset-block-end: 90px; inset-inline-end: 20px; width: min(440px, calc(100vw - 32px)); background: var(--ix-surface); color: var(--ix-text); border-radius: var(--ix-radius-lg); box-shadow: var(--ix-shadow); padding: var(--ix-sp-4); }
 .vc-state { font-weight: var(--ix-fw-bold); margin-block: 8px; }
 .vc-wave { display: flex; align-items: center; justify-content: center; gap: 5px; height: 56px; --lvl: 0.15; }

@@ -24,6 +24,14 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.19.1 – microphone moved on phones (2026-12-07)
+Reported by the owner from a real phone screenshot: the voice button sat on the bottom navigation and covered its buttons. On screens up to
+700 px wide the microphone now sits in the top corner beside the logo (the name pill is hidden); the answer sheet opens below it.
+Desktop and tablet widths are unchanged.
+**Verified:** screenshot at 390 px in Chromium: the microphone is in the top corner and the whole bottom navigation is visible; no horizontal
+overflow. pytest 134 passed, Node 24 passed (no logic changed). **Not verified:** on the owner's own phone (notch / safe-area values), and
+the open answer sheet on a phone was not photographed.
+
 ## 0.19.0 – personal scenarios, drag-and-drop in edit mode, dark default pictures (2026-12-07)
 **Built:** (1) personal scenarios: a user with the new permission `scenes` (default off) makes scenarios of "device + on / off / toggle /
 open / close"; they appear next to the home scenario buttons and are run **by the user's own browser with the user's own Home Assistant
