@@ -60,6 +60,7 @@ def default_config() -> dict[str, Any]:
         "shopping_lists": {"connected": [], "default": None},
         "permissions": {"defaults": {"scan": True, "finance": False, "voice": True}, "users": {}},
         "voice_assistant": default_voice(),
+        "template": "classic",
         "prices": {},
         "purchases": [],
         "technician": {},

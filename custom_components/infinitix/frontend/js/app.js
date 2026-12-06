@@ -33,6 +33,7 @@ import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from ".
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
 import { renderCamerasPage, camerasAct, cameraField, resetCameras } from "./cameras.js";
+import { renderDesignPage, templateAct, templateOf } from "./templates.js";
 import { renderSettings, renderManage, settingsAct, settingsField, openSettings, openManage, refreshSuggestions } from "./settings.js";
 
 export class InfinitixPanel extends HTMLElement {
@@ -150,7 +151,11 @@ export class InfinitixPanel extends HTMLElement {
     if (c.theme.mode === "dark") dark = true;
     else if (c.theme.mode === "light") dark = false;
     else dark = typeof this._hass?.themes?.darkMode === "boolean" ? this._hass.themes.darkMode : !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    const tpl = templateOf(c);
+    if (tpl === "night") dark = true;                       // the night template is a dark look by definition
     this.classList.toggle("dark", dark);
+    this.classList.toggle("tpl-night", tpl === "night");
+    this.classList.toggle("tpl-hotel", tpl === "hotel");
     if (c.theme.accent) this.style.setProperty("--ix-accent", c.theme.accent); else this.style.removeProperty("--ix-accent");
   }
 
@@ -296,6 +301,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "pairing" && this._isAdmin) content = renderPairingPage(this);
     else if (v === "media" && this._isAdmin) content = renderMediaPage(this);
     else if (v === "alarm" && this._isAdmin) content = renderAlarmPage(this);
+    else if (v === "design") content = renderDesignPage(this);
     else if (v === "mynotify") content = renderMyNotify(this);
     else if (v === "prices") content = renderPricesPage(this);
     else if (v === "shopping" && this._shop) content = renderShoppingPage(this);
@@ -311,7 +317,7 @@ export class InfinitixPanel extends HTMLElement {
     const menu = menuButton(this);
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">▫</span><span>${esc(roomName(r, t))}</span></button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">⌂</span><span>${esc(t("home"))}</span></button>`;
-    const nav = dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "prices"
+    const nav = dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
@@ -485,6 +491,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("im-")) return importAct(this, act, el);
     if (act.startsWith("ls-")) return listsAct(this, act, el);
     if (act.startsWith("pm-")) return permsAct(this, act, el);
+    if (act.startsWith("tpl-")) return templateAct(this, act, el);
     if (act.startsWith("vc-")) return voiceAct(this, act, el);
     if (act.startsWith("vs-")) return voiceSettingsAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);
@@ -632,6 +639,7 @@ export class InfinitixPanel extends HTMLElement {
       actions: [
         { id: "nav", label: t("show_nav") },
         { id: "mynotify", label: t("mn_title") },
+        { id: "design", label: t("dz_title") },
         ...(this._isAdmin ? [{ id: "settings", label: t("settings") }] : []),
         ...(this._tech?.admin && !this._isAdmin ? [{ id: "tech", label: t("tl_title") }] : []),
         ...(this._isAdmin ? [{ id: "admin", label: t("tl_ha") }] : []),
@@ -641,6 +649,7 @@ export class InfinitixPanel extends HTMLElement {
         if (id === "nav") { this._navShown = true; this.render(); }
         if (id === "settings") openSettings(this);
         if (id === "mynotify") myNotifyAct(this, "mn-open", null);
+        if (id === "design") templateAct(this, "tpl-open", null);
         if (id === "admin") this._exitToAdmin();
         if (id === "tech") techLoginModal(this);
         return true;

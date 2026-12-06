@@ -174,6 +174,7 @@ function makeHass() {
           { id: "u1", name: "דנה כהן", is_admin: true, active: true, overrides: {}, effective: { scan: true, finance: true, voice: true } },
           ...[["u2", "יוסי כהן"], ["u3", "נועה כהן"]].map(([id, name]) => ({ id, name, is_admin: false, active: true, overrides: PERMS.users[id] || {}, effective: { ...PERMS.defaults, ...(PERMS.users[id] || {}) } }))] } : { mine: { scan: true, finance: false, voice: true }, keys: ["scan", "finance", "voice"] };
         case "infinitix/permissions/set": { if (msg.defaults) Object.assign(PERMS.defaults, msg.defaults); if (msg.user_id) { if (msg.perms) PERMS.users[msg.user_id] = msg.perms; else delete PERMS.users[msg.user_id]; } return { defaults: PERMS.defaults, users: PERMS.users }; }
+        case "infinitix/template/set": return { template: msg.template };
         case "infinitix/voice/get": return IS_ADMIN ? { ...VPUB(), config: clone(VOICE) } : VPUB();
         case "infinitix/voice/set": Object.assign(VOICE, clone(msg.config)); return { ...VPUB(), config: clone(VOICE) };
         case "infinitix/voice/discover": return { pipelines: [{ id: "p1", name: "Home Assistant", language: "he", conversation_engine: "conversation.home_assistant", stt_engine: null, tts_engine: null, tts_voice: null, wake_word_entity: null, wake_word_id: null }],

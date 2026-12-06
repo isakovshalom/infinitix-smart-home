@@ -24,6 +24,25 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.13.0 – design templates (2026-12-06)
+Three household-wide looks: **INFINITIX Classic**, **Night**, **Hotel minimal**. A template changes only surfaces, corner radius, spacing and depth;
+the INFINITIX logo, the cyan brand accent, the navy base and the Rubik typeface are the same in every template. The choice is stored once for the whole
+home (`template` in the integration's storage), so every device shows the same look. Any signed-in user and the technician can change it
+(menu -> Design, `infinitix/template/set`); the technician's "save config" cannot overwrite it.
+
+**Verified on a real Home Assistant 2026.11.1 (real panel, Chromium)**
+- Administrator and regular user (dana) both see the Design page (3 templates), choose a template, and the look changes at once.
+- The choice survives a page reload; the Night template adds `dark`, Hotel and Classic do not; computed background colours matched the template (#01040f / #ffffff / #f4f7f8).
+- Screenshots of Night, Hotel (settings page and the real dashboard) checked: logo and cyan accent unchanged, RTL intact.
+- pytest **126 passed** (new: default, change by a normal user, persistence, `save_config` cannot change it, unknown values rejected); i18n he/en/ru parity; demo supports the new call.
+- Bug found while testing: the new text keys collided with existing scenario-template keys (`tpl_night` = "לילה טוב"); renamed to `dz_*`.
+
+**Not verified / limits**
+- Phone, tablet and kiosk layouts of Hotel and Night were not screenshotted this round (desktop width only); the templates use the same tokens as the verified layouts.
+- Night is always dark, even when the display mode is "light" (stated in the UI).
+- Choosing a custom brand colour per customer, or adding a customer logo, is intentionally not offered (decision: INFINITIX logo only).
+- Contrast of every card type in Hotel/Night was checked visually on the home page only, not with an automated contrast audit.
+
 ## 0.12.0 – INFINITIX Voice (2026-12-06)
 Dashboard voice assistant (mic button, name, availability dot, listening / thinking / answer / error states), technician settings
 "עוזר קולי", provider fallback chain, exposure and confirmation rules, voice shopping, diagnostics. Test instance: real Home Assistant

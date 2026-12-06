@@ -121,6 +121,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_lists_get,
         ws_permissions_get,
         ws_permissions_set,
+        ws_template_set,
         ws_voice_get,
         ws_voice_set,
         ws_voice_discover,
@@ -244,6 +245,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
     clean["shopping_lists"] = _manager(hass).data.get("shopping_lists", {"connected": [], "default": None})  # edited only via infinitix/lists/*
     clean["permissions"] = _manager(hass).data.get("permissions", permissions.valid(None))  # edited only via infinitix/permissions/*
+    clean["template"] = _manager(hass).data.get("template", "classic")  # edited only via infinitix/template/set
     clean["voice_assistant"] = _manager(hass).data.get("voice_assistant", voice_assistant.default_voice())  # edited only via infinitix/voice/*
     clean["shopping_aliases"] = _manager(hass).data.get("shopping_aliases", [])  # edited only via infinitix/shopping/learn|forget
     clean["technician"] = _manager(hass).data.get("technician", {})  # edited only via infinitix/technician/*
@@ -1431,3 +1433,17 @@ def ws_voice_test_entity(hass, connection, msg) -> None:
     eid = _vcfg(hass).get("test_entity")
     row = next((r for r in voice_assistant.entity_rows(hass) if r["entity_id"] == eid), None) if eid else None
     connection.send_result(msg["id"], {"entity_id": eid, "found": row is not None, "available": bool(row and row["available"]), "exposed": bool(row and row["exposed"])})
+
+
+# ------------------------------------------------------------------ design template (0.13.0)
+TEMPLATES = ("classic", "night", "hotel")
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/template/set", vol.Required("template"): vol.In(TEMPLATES)})
+@websocket_api.async_response
+async def ws_template_set(hass, connection, msg) -> None:
+    """The look of the whole household. Any signed-in user may choose it; the logo and brand colours are not part of a template."""
+    manager = _manager(hass)
+    manager.data["template"] = msg["template"]
+    await manager.async_save()
+    connection.send_result(msg["id"], {"template": msg["template"]})

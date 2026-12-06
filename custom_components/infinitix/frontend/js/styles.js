@@ -36,6 +36,33 @@ export const CSS = `
   --ix-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .35);
 }
 
+/* ---------- design templates (0.13.0): only surfaces, radius, density and depth; logo, cyan accent, navy and Rubik stay ---------- */
+:host(.tpl-night) {
+  --ix-bg: #01040f; --ix-surface: #0a1226; --ix-surface-2: #141f36; --ix-border: #16233b; --ix-soft: #0c2a3a;
+  --ix-radius-md: 16px; --ix-radius-lg: 22px;
+  --ix-shadow: 0 0 0 1px rgba(0, 202, 236, .06), 0 10px 30px rgba(0, 0, 0, .55);
+  --ix-on: color-mix(in srgb, var(--ix-accent) 22%, var(--ix-surface));
+}
+:host(.tpl-hotel) {
+  --ix-bg: #ffffff; --ix-surface: #ffffff; --ix-surface-2: #f5f8f9; --ix-border: #cfdbe1;
+  --ix-radius-sm: 3px; --ix-radius-md: 6px; --ix-radius-lg: 8px;
+  --ix-sp-4: 20px; --ix-sp-5: 32px; --ix-sp-6: 44px; --ix-card-min: 230px;
+  --ix-shadow: none;
+}
+:host(.dark.tpl-hotel) { --ix-bg: #060b18; --ix-surface: #060b18; --ix-surface-2: #0f172b; --ix-border: #243247; }
+:host(.tpl-hotel) .tab[aria-current="page"] { background: transparent; border-radius: 0; border-color: transparent; border-block-end: 2px solid var(--ix-accent); }
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--ix-sp-4); margin-block: var(--ix-sp-4); }
+.tpl-card { text-align: start; display: flex; flex-direction: column; gap: var(--ix-sp-2); padding: var(--ix-sp-3); background: var(--ix-surface);
+  border: 2px solid var(--ix-border); border-radius: var(--ix-radius-md); min-height: var(--ix-touch); }
+.tpl-card.on { border-color: var(--ix-accent); }
+.tpl-name { font-weight: var(--ix-fw-medium); display: flex; align-items: center; gap: var(--ix-sp-2); flex-wrap: wrap; }
+.tpl-cur { font-size: var(--ix-fs-xs); color: var(--ix-accent-ink); font-weight: 400; }
+.tpl-prev { display: flex; flex-direction: column; height: 112px; overflow: hidden; border-radius: 8px; }
+.tpl-prev-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.tpl-prev-bar i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.tpl-prev-bar b { width: 46px; height: 6px; border-radius: 3px; display: block; }
+.tpl-prev-body { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; }
+
 * { box-sizing: border-box; }
 .app { font-family: var(--ix-font); color: var(--ix-text); background: var(--ix-bg); min-height: 100vh; height: 100%;
   display: flex; flex-direction: column; font-size: var(--ix-fs-md); -webkit-tap-highlight-color: transparent; }
