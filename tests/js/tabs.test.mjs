@@ -1,0 +1,23 @@
+// Fixed phone navigation (0.21.0): which button is lit for which view, and that the bar always has the same five buttons.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { phoneBarHTML, tabOf } from "../../custom_components/infinitix/frontend/js/tabs.js";
+
+const app = (view) => ({ t: (k) => k, _view: { name: view } });
+
+test("each view lights the right button", () => {
+  assert.equal(tabOf("home"), "home");
+  assert.equal(tabOf("rooms"), "rooms");
+  assert.equal(tabOf("room"), "rooms");
+  assert.equal(tabOf("scenes"), "scenes");
+  assert.equal(tabOf("security"), "security");
+  for (const v of ["more", "settings", "shopping", "design", "mynotify", "prices", "media", "alarm"]) assert.equal(tabOf(v), "more", v);
+});
+
+test("the bar has five fixed buttons and marks exactly one as current", () => {
+  for (const v of ["home", "room", "scenes", "security", "settings"]) {
+    const h = phoneBarHTML(app(v));
+    assert.equal((h.match(/class="tab"/g) || []).length, 5);
+    assert.equal((h.match(/aria-current="page"/g) || []).length, 1);
+  }
+});

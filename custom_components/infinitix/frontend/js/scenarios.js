@@ -430,7 +430,7 @@ export function quickHTML(app) {
     q.loading = true;
     app.callWS({ type: "infinitix/scenarios/quick_list" })
       .then((r) => { q.list = r.scenarios; }).catch(() => { q.list = []; })
-      .finally(() => { q.loaded = true; q.loading = false; if (app._view.name === "home") app.render(); });
+      .finally(() => { q.loaded = true; q.loading = false; if (["home", "scenes"].includes(app._view.name)) app.render(); });
   }
   if (!q.loaded) return "";
   const admin = app._isAdmin;

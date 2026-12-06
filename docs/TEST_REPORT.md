@@ -24,6 +24,28 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.21.0 – fixed bottom navigation on phones (2026-12-07)
+The phone bar is now five fixed buttons that never change with the number of rooms: **Home, Rooms, Scenarios, Security, More**.
+Rooms: one screen with all room tiles (the last room you opened is outlined). Scenarios: home scenarios flagged by the admin,
+your personal scenarios, and the Home Assistant scenes / scripts the admin put on the dashboard. Security: alarm, locks and
+cameras that are on the dashboard. More: the former side menu (shopping, notifications, design, edit my home, language, device
+type; for admins also management and settings). Tablet, desktop and kiosk navigation is unchanged.
+
+**Verified**
+- pytest **134 passed**; node tests **26 passed** (+2: which button is lit for which view; five buttons, exactly one current).
+- he / en / ru key parity (7 new keys).
+- Live HA 2026.11.1 + Chromium at 390 px, as admin and as the normal user dana: five buttons shown, each button opens its screen
+  and is highlighted; a room opened from Rooms keeps Rooms highlighted; More lists the entries each role is allowed (dana sees no
+  management entries). Screenshots of Rooms, Scenarios and More looked right.
+
+**Not verified / limits**
+- Home Assistant automations are **not** listed under Scenarios: INFINITIX never touches the user's own automations (existing
+  design rule). Only INFINITIX scenarios, personal scenarios and HA scenes / scripts appear.
+- Security screen with real alarm / lock / camera cards was not photographed (the test instance has none on the dashboard; only the
+  empty state was seen).
+- Real phone, dark mode and the Home Assistant companion app not tested here. Scenarios shows its title twice (page title + section title).
+- On phones the side drawer button is gone (More replaces it).
+
 ## 0.20.0 – owner feedback: greeting name, glass weather, thin clock, quieter cards, 3D scenarios, voice button, navigation icons (2026-12-07)
 **Built:** (1) greeting uses a first name: the user's own "name in the greeting" setting, else the Home Assistant *person* linked to the user
 (usually written in Hebrew), else the user name; (2) weather pill is semi-transparent glass with a blur, white text over a picture;

@@ -29,6 +29,7 @@ import { voiceAct, voiceHTML } from "./voice.js";
 import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
+import { phoneBarHTML, roomsPageHTML, scenesPageHTML, securityPageHTML, morePageHTML } from "./tabs.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
 import { showSplash } from "./splash.js";
@@ -247,7 +248,7 @@ export class InfinitixPanel extends HTMLElement {
       try {
         await this._loadInventory();
         if (this._isAdmin) refreshSuggestions(this);
-        if (this._view.name === "home" || this._view.name === "room") this.render();
+        if (["home", "room", "rooms", "scenes", "security"].includes(this._view.name)) this.render();
       } catch { /* ignore */ }
     }, 1500);
   }
@@ -313,6 +314,10 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "pairing" && this._isAdmin) content = renderPairingPage(this);
     else if (v === "media" && this._isAdmin) content = renderMediaPage(this);
     else if (v === "alarm" && this._isAdmin) content = renderAlarmPage(this);
+    else if (v === "rooms") content = roomsPageHTML(this, cfg);
+    else if (v === "scenes") content = scenesPageHTML(this, cfg);
+    else if (v === "security") content = securityPageHTML(this, cfg);
+    else if (v === "more") content = morePageHTML(this);
     else if (v === "design") content = renderDesignPage(this);
     else if (v === "mynotify") content = renderMyNotify(this);
     else if (v === "prices") content = renderPricesPage(this);
@@ -346,7 +351,7 @@ export class InfinitixPanel extends HTMLElement {
         <main class="content layout-rail">${content}</main></div>${floating}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
     }
     if (phone) { // phone: slim top bar, navigation at the thumb at the bottom
-      const bar = `<nav class="bottombar" aria-label="${esc(t("rooms"))}">${menu}${nav.replace('<nav class="nav"', '<div class="nav"').replace("</nav>", "</div>")}</nav>`;
+      const bar = v === "wizard" ? "" : phoneBarHTML(this);
       return `${banner}<header class="topbar">${brand}</header><main class="content layout-${esc(layout)}">${content}</main>${bar}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
     }
     const top = hideNav ? "" : `<header class="topbar">${menu}${brand}${nav}${admin}</header>`;
@@ -538,7 +543,8 @@ export class InfinitixPanel extends HTMLElement {
       case "dm-close": this._drawer = false; return this.render();
       case "dm-ha": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
       case "go-home": return this._go({ name: "home" });
-      case "open-room": return this._go({ name: "room", room: el.dataset.room });
+      case "open-room": this._lastRoom = el.dataset.room; return this._go({ name: "room", room: el.dataset.room });
+      case "nav-rooms": case "nav-scenes": case "nav-security": case "nav-more": return this._go({ name: act.slice(4) });
       case "open-settings": return this._isAdmin ? openSettings(this) : this.toast(t("admin_only"), true);
       case "toggle-edit": this._edit = !this._edit; return this.render();
       case "add-card": return this._isAdmin ? openManage(this, el.dataset.room) : undefined;

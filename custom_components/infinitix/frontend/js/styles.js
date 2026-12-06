@@ -623,4 +623,11 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .tab .ti ha-icon, .iconbtn ha-icon, .ig-edit ha-icon { --mdc-icon-size: 22px; display: inline-flex; }
 .bottombar .tab .ti { display: grid; place-items: center; height: 24px; }
 .bottombar .tab[aria-current="page"] .ti { color: var(--ix-accent-ink, #00b6fe); }
+/* 0.21.0 fixed phone navigation: five buttons that do not change with the number of rooms */
+.bottombar.fixed5 { gap: 2px; }
+.bottombar.fixed5 .tab { flex: 1 1 0; min-width: 0; padding-inline: 2px; font-size: .78rem; }
+.bottombar.fixed5 .tab span:last-child { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.room-tile.last { outline: 2px solid color-mix(in srgb, var(--ix-accent) 70%, transparent); outline-offset: 2px; }
+.more-list .dm-group { margin-block-end: 8px; }
+.more-list .dm-item { width: 100%; }
 `;

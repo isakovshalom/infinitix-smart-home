@@ -16,7 +16,7 @@ import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes,
 
 let jobId = 0;
 /** Placeholder grid whose cards are rendered later by the panel (`app._lazy`). */
-function lazyGrid(app, items, extraClass = "") {
+export function lazyGrid(app, items, extraClass = "") {
   const id = `lz${++jobId}`;
   app._lazy.push({ id, items });
   return `<div class="grid ${extraClass}" data-lazy="${id}"></div>`;
@@ -72,11 +72,11 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
   </div>`;
 }
 
-function roomTile(app, cfg, r) {
+export function roomTile(app, cfg, r) {
   const n = entitiesOfRoom(cfg, r.id).length;
   const tmp = roomTempText(app, cfg, r.id);
   const name = roomName(r, app.t), key = `room:${r.id}`, bg = bgHTML(app, key, { kind: defaultKind(name) });
-  const tile = `<button class="room-tile ${bg ? "has-bg" : ""}" data-act="open-room" data-room="${esc(r.id)}">${bg}
+  const tile = `<button class="room-tile ${bg ? "has-bg" : ""} ${app._lastRoom === r.id ? "last" : ""}" data-act="open-room" data-room="${esc(r.id)}">${bg}
     <div class="rt-top">${icon(r.icon || "mdi:door", "generic")}<span class="rt-meta" data-room-temp="${esc(r.id)}">${tmp}</span></div>
     <div><div class="rt-name">${esc(name)}</div><div class="rt-meta">${n}</div></div></button>`;
   const pen = editBtn(app, key, name, defaultKind(name)), tools = roomTools(app, r);

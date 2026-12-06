@@ -16,16 +16,14 @@ export const menuButton = (app) => app._view.name === "wizard" ? "" :
 
 const item = (act, icon, label, extra = "") => `<button class="dm-item" data-act="${act}" ${extra}><span class="dm-ic" aria-hidden="true">${icon}</span><span>${esc(label)}</span></button>`;
 
-export function drawerHTML(app) {
-  if (!app._drawer) return "";
+/** The menu entries, as HTML.  `withRooms` adds the home + room list (the side drawer); the phone "More" page leaves it out
+ *  because rooms have their own button in the bottom bar. */
+export function menuGroups(app, withRooms = true) {
   const { t } = app, cfg = app._vcfg(), admin = app._isAdmin, v = app._view.name;
   const rooms = visibleRooms(cfg);
   const group = (title, body) => body ? `<div class="dm-group"><div class="dm-title">${esc(title)}</div>${body}</div>` : "";
-  return `<div class="dm-back" data-act="dm-close"></div>
-  <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(t("dm_menu"))}">
-    <div class="dm-head"><img class="dm-logo" src="${LOGO(app.classList.contains("dark"))}" alt="INFINITIX" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'INFINITIX'}))">
-      <button class="iconbtn" data-act="dm-close" aria-label="${esc(t("close"))}">✕</button></div>
-    ${group(t("dm_home"), item("go-home", "⌂", t("home"), v === "home" ? 'aria-current="page"' : "") + rooms.map((r) => item("open-room", "▫", roomName(r, t), `data-room="${esc(r.id)}" ${v === "room" && app._view.room === r.id ? 'aria-current="page"' : ""}`)).join(""))}
+  return `
+    ${withRooms ? group(t("dm_home"), item("go-home", "⌂", t("home"), v === "home" ? 'aria-current="page"' : "") + rooms.map((r) => item("open-room", "▫", roomName(r, t), `data-room="${esc(r.id)}" ${v === "room" && app._view.room === r.id ? 'aria-current="page"' : ""}`)).join("")) : ""}
     ${group(t("dm_me"), (shoppingEid(app) ? item("mn-shop", "🛒", t("mn_shop")) : "") + (app.can("finance") ? item("ph-open", "🧾", t("ph_title")) : "") + item("mn-open", "🔔", t("mn_title")) + item("tpl-open", "🎨", t("dz_title")) + (canEditHome(app) ? item("ed-toggle", "✎", t("ed_mode"), `aria-pressed="${app._pedit}"`) : ""))}
     ${admin ? group(t("dm_manage"),
       item("toggle-edit", "✎", t("edit_mode"), `aria-pressed="${app._edit}"`) +
@@ -35,5 +33,16 @@ export function drawerHTML(app) {
     ${app._tech?.admin && !admin ? group(t("dm_system"), item("tl-login", "🔑", t("tl_title"))) : ""}
     ${group(t("dm_lang"), `<div class="row" role="group" aria-label="${esc(t("dm_lang"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${LANGUAGES.map(([k, n]) => `<button class="chip" data-act="dm-lang" data-lang="${k}" aria-pressed="${app.lang === k}" lang="${k}">${esc(n)}</button>`).join("")}</div>`)}
     ${group(t("dm_device"), `<div class="row" role="group" aria-label="${esc(t("dm_device"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${[["", t("dm_dev_auto")], ["mobile", t("screen_mobile")], ["tablet", t("screen_tablet")], ["desktop", t("screen_desktop")]].map(([k, n]) => `<button class="chip" data-act="dm-device" data-device="${k}" aria-pressed="${(app._ownDevice() || "") === k}">${esc(n)}</button>`).join("")}</div><p class="muted small" style="padding-inline:8px">${esc(t("dm_device_now", { m: t(`screen_${app._curMode || "desktop"}`) }))}</p>`)}
+`;
+}
+
+export function drawerHTML(app) {
+  if (!app._drawer) return "";
+  const { t } = app;
+  return `<div class="dm-back" data-act="dm-close"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(t("dm_menu"))}">
+    <div class="dm-head"><img class="dm-logo" src="${LOGO(app.classList.contains("dark"))}" alt="INFINITIX" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'INFINITIX'}))">
+      <button class="iconbtn" data-act="dm-close" aria-label="${esc(t("close"))}">✕</button></div>
+    ${menuGroups(app)}
   </aside>`;
 }
