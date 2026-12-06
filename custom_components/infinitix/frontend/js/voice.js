@@ -32,7 +32,7 @@ export function voiceHTML(app) {
   const c = s.cfg, name = nm(app);
   const online = app._hass.connection?.connected !== false;
   const wakeNote = c.activation === "wake_only" && !c.has_wake ? `<p class="note small" role="status">${esc(t("vv_wake_missing_dash", { n: name }))}</p>` : c.activation !== "button" ? `<p class="muted small">${esc(t("vv_wake_device_note"))}</p>` : "";
-  const dock = app._view.name === "home" ? `<div class="vc-dock"><button class="vc-fab ${s.phase === "listening" ? "on" : ""}" data-act="vc-open" aria-label="${esc(t("vv_talk", { n: name }))}" title="${esc(t("vv_talk", { n: name }))}">🎤</button>
+  const dock = app._view.name === "home" ? `<div class="vc-dock"><button class="vc-fab ${s.phase === "listening" ? "on" : ""}" data-act="vc-open" aria-label="${esc(t("vv_talk", { n: name }))}" title="${esc(t("vv_talk", { n: name }))}"><span class="vc-ring" aria-hidden="true"></span><svg class="vc-mic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></svg></button>
       <span class="vc-name">${esc(name)}</span><span class="vc-dot ${online ? "ok" : "off"}" role="img" aria-label="${esc(t(online ? "vv_available" : "vv_unavailable"))}"></span></div>` : "";
   if (!s.open) return dock;
   const phase = s.phase;

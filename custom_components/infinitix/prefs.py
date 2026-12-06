@@ -56,6 +56,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "template": raw.get("template") if raw.get("template") in TEMPLATES else None,
         "anim": "off" if raw.get("anim") == "off" else "full",
         "compact": raw.get("compact") is True,
+        "name": _text(raw.get("name"), 30),
         "layout": {"order": _ids(layout.get("order")), "hidden": _ids(layout.get("hidden")), "size": dict(list(sizes.items())[:MAX_LIST]), "names": dict(list(names.items())[:MAX_LIST])},
         "rooms": rooms[:MAX_ROOMS],
         "scenes": scenes[:MAX_SCENES],

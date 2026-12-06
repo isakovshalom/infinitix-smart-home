@@ -8,7 +8,7 @@ import { makeT, LANGUAGES, RTL_LANGS } from "./i18n.js";
 
 export const DEVICES = ["mobile", "tablet", "desktop"];
 import { esc, clamp, clone, formatClock, formatDate, greetingKey, domainOf, renumber } from "./util.js";
-import { cardHTML } from "./cards.js";
+import { cardHTML, icon } from "./cards.js";
 import { homeHTML, roomHTML, roomTempText, weatherHTML } from "./dashboard.js";
 import { UNASSIGNED, entitiesOfRoom, visibleRooms, roomName, GROUP_OF_CARD } from "./logic.js";
 import { CARD_TYPES_UI, ROOM_ICONS } from "./constants.js";
@@ -30,7 +30,7 @@ import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
-import { bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
+import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
 import { showSplash } from "./splash.js";
 import { bindEditor, hydrate as hydrateImages, imageAct, subscribeImages } from "./images.js";
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
@@ -327,8 +327,8 @@ export class InfinitixPanel extends HTMLElement {
     const phone = mode === "mobile";
     const hideNav = !phone && dash && cfg.tablet.hide_nav && !this._navShown;
     const menu = menuButton(this);
-    const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">▫</span><span>${esc(roomName(r, t))}</span></button>`).join("");
-    const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">⌂</span><span>${esc(t("home"))}</span></button>`;
+    const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(r.icon || "mdi:door", "generic")}</span><span>${esc(roomName(r, t))}</span></button>`).join("");
+    const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon("mdi:home-variant-outline", "generic")}</span><span>${esc(t("home"))}</span></button>`;
     const nav = dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = "";
@@ -464,7 +464,7 @@ export class InfinitixPanel extends HTMLElement {
     if (this._sheet === "log" || this._view.name === "home") loadLog(this, true);
     const set = (sel, text) => { const n = this._app.querySelector(sel); if (n) n.textContent = text; };
     set("[data-clock]", formatClock(now, this._lang));
-    const first = (this._hass?.user?.name || "").split(" ")[0];
+    const first = displayName(this);
     set("[data-greet]", `${this.t(greetingKey(now.getHours()))}${first ? `, ${first}` : ""}`);
     set("[data-date]", `${formatDate(now, this._lang)}${this._cfg?.home.name ? ` · ${this._cfg.home.name}` : ""}`);
   }

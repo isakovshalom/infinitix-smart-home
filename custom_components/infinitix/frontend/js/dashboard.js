@@ -9,7 +9,7 @@ import { personalCardsHTML } from "./mynotify.js";
 import { whatsOnHTML } from "./whatson.js";
 import { logCardHTML } from "./sheets.js";
 import { shopWidgetHTML } from "./shopsmart.js";
-import { addRoomTile, editBanner, roomTools } from "./prefs.js";
+import { displayName, addRoomTile, editBanner, roomTools } from "./prefs.js";
 import { bgHTML, editBtn } from "./images.js";
 import { defaultKind } from "./scenes.js";
 import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes, visibleRooms } from "./logic.js";
@@ -41,7 +41,7 @@ export function weatherHTML(app, cfg) {
 export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
   const { t } = app;
   const now = new Date();
-  const first = (app._hass.user?.name || "").split(" ")[0];
+  const first = displayName(app);
   const rooms = visibleRooms(cfg);
   const favs = favorites(cfg), sc = scenes(cfg);
   const hbg = hero ? bgHTML(app, "home:main", { kind: "facade", thumb: false }) : "";

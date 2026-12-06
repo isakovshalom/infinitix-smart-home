@@ -3,6 +3,7 @@
 // Entries reuse the existing actions, so nothing here changes what a page does.
 
 import { canEditHome } from "./prefs.js";
+import { icon } from "./cards.js";
 import { esc } from "./util.js";
 import { shoppingEid } from "./mynotify.js";
 import { LANGUAGES } from "./i18n.js";
@@ -11,7 +12,7 @@ import { roomName, visibleRooms } from "./logic.js";
 const LOGO = (dark) => new URL(`../brand/infinitix-logo${dark ? "-dark" : ""}.png`, import.meta.url).href;
 
 export const menuButton = (app) => app._view.name === "wizard" ? "" :
-  `<button class="iconbtn" data-act="dm-open" aria-label="${esc(app.t("dm_menu"))}" aria-haspopup="dialog" aria-expanded="${app._drawer ? "true" : "false"}">☰</button>`;
+  `<button class="iconbtn" data-act="dm-open" aria-label="${esc(app.t("dm_menu"))}" aria-haspopup="dialog" aria-expanded="${app._drawer ? "true" : "false"}">${icon("mdi:menu", "generic")}</button>`;
 
 const item = (act, icon, label, extra = "") => `<button class="dm-item" data-act="${act}" ${extra}><span class="dm-ic" aria-hidden="true">${icon}</span><span>${esc(label)}</span></button>`;
 

@@ -3,6 +3,7 @@
 // shows an original INFINITIX illustration; the other templates stay as they were until somebody chooses a picture.
 
 import { esc } from "./util.js";
+import { icon } from "./cards.js";
 import { scene, KINDS, STYLES, sceneName, defaultKind } from "./scenes.js";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
@@ -30,7 +31,7 @@ export const canEdit = (app) => !!app.can?.("design");
 /** Pencil button, a sibling of the tile (a button cannot sit inside a button). */
 export function editBtn(app, key, name, kind) {
   if (!canEdit(app)) return "";
-  return `<button class="ig-edit" data-act="ig-edit" data-ik="${esc(key)}" data-in="${esc(name)}" data-kind="${esc(kind || "")}" aria-label="${esc(app.t("ig_edit"))}" title="${esc(app.t("ig_edit"))}">✎</button>`;
+  return `<button class="ig-edit" data-act="ig-edit" data-ik="${esc(key)}" data-in="${esc(name)}" data-kind="${esc(kind || "")}" aria-label="${esc(app.t("ig_edit"))}" title="${esc(app.t("ig_edit"))}">${icon("mdi:pencil-outline", "generic")}</button>`;
 }
 
 /** Give every <img data-img> its picture.  The browser cannot send the HA token with a plain <img src>, so each file is fetched once. */

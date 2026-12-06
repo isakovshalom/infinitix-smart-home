@@ -2,7 +2,7 @@
 // Rubik typeface are NOT part of a template - a template only changes surfaces, radius, density and depth.
 import { canEdit, bgHTML, editBtn, entryOf } from "./images.js";
 import { defaultKind } from "./scenes.js";
-import { canArrange, canEditHome } from "./prefs.js";
+import { canArrange, canEditHome, displayName } from "./prefs.js";
 import { esc } from "./util.js";
 
 export const TEMPLATES = ["classic", "night", "hotel", "signature"];
@@ -45,6 +45,7 @@ export function renderDesignPage(app) {
         <span class="muted small">${esc(t(`dz_${k}_d`))}</span>
       </button>`).join("")}</div>
     ${canArrange(app) ? `<h2>${esc(t("dz_mine"))}</h2><p class="muted small">${esc(t("dz_mine_note"))}</p>
+      <div class="field"><label class="label" for="dz-name">${esc(t("dz_name"))}</label><input id="dz-name" class="input" maxlength="30" value="${esc(app._prefs?.name || "")}" placeholder="${esc(displayName(app))}" data-act="ed-pref" data-k="name"></div>
       <div class="field"><label class="label">${esc(t("dz_mine_tpl"))}</label><select class="input" data-act="ed-pref" data-k="template"><option value="">${esc(t("dz_mine_same"))}</option>${TEMPLATES.map((k) => `<option value="${k}" ${app._prefs?.template === k ? "selected" : ""}>${esc(t(`dz_${k}`))}</option>`).join("")}</select></div>
       <label class="row" style="min-height:44px"><input type="checkbox" class="chk" data-act="ed-pref" data-k="anim" ${app._prefs?.anim === "off" ? "" : "checked"}> ${esc(t("dz_anim"))}</label>
       <label class="row" style="min-height:44px"><input type="checkbox" class="chk" data-act="ed-pref" data-k="compact" ${app._prefs?.compact ? "checked" : ""}> ${esc(t("dz_compact"))}</label>

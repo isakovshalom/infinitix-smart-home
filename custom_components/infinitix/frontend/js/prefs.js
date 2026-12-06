@@ -5,7 +5,7 @@
 import { esc } from "./util.js";
 import { UNASSIGNED, roomName, visibleEntities } from "./logic.js";
 
-export const EMPTY = () => ({ template: null, anim: "full", compact: false, layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [], scenes: [] });
+export const EMPTY = () => ({ template: null, anim: "full", compact: false, name: "", layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [], scenes: [] });
 const ICONS = ["mdi:star-outline", "mdi:sofa", "mdi:bed", "mdi:silverware-fork-knife", "mdi:baby-face-outline", "mdi:desk", "mdi:car", "mdi:flower"];
 const SIZES = ["m", "l", "s"];
 
@@ -155,10 +155,18 @@ export async function editAct(app, act, el) {
   if (act === "ed-del") { const ok = await app._confirm(app.t("ed_delete_q")); return ok.ok ? save(app, (n) => { n.rooms = n.rooms.filter((r) => r.id !== id); }) : undefined; }
   if (act === "ed-pref") { // design page: my template and animation
     const k = el.dataset.k, v = el.value ?? el.dataset.v;
-    return save(app, (n) => { if (k === "template") n.template = v || null; else if (k === "anim") n.anim = el.checked ? "full" : "off"; else if (k === "compact") n.compact = !!el.checked; });
+    return save(app, (n) => { if (k === "template") n.template = v || null; else if (k === "name") n.name = (el.value || "").trim().slice(0, 30); else if (k === "anim") n.anim = el.checked ? "full" : "off"; else if (k === "compact") n.compact = !!el.checked; });
   }
 }
 
+/** First name for the greeting: my own setting, else the Home Assistant person linked to this user (often written in Hebrew), else the user name. */
+export function displayName(app) {
+  const mine = (app._prefs?.name || "").trim();
+  if (mine) return mine;
+  const uid = app._hass?.user?.id, st = app._hass?.states || {};
+  for (const k in st) if (k.startsWith("person.") && st[k].attributes?.user_id === uid && st[k].attributes.friendly_name) return String(st[k].attributes.friendly_name).split(" ")[0];
+  return (app._hass?.user?.name || "").split(" ")[0];
+}
 export const myTemplate = (app) => app._prefs?.template || null;
 
 // ------------------------------------------------------------------ personal scenarios

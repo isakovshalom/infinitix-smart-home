@@ -24,6 +24,25 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.20.0 – owner feedback: greeting name, glass weather, thin clock, quieter cards, 3D scenarios, voice button, navigation icons (2026-12-07)
+**Built:** (1) greeting uses a first name: the user's own "name in the greeting" setting, else the Home Assistant *person* linked to the user
+(usually written in Hebrew), else the user name; (2) weather pill is semi-transparent glass with a blur, white text over a picture;
+(3) clock in Assistant ExtraLight (SIL OFL, bundled offline in `frontend/fonts`, digits only); (4) Signature cards: smaller radii
+(8 / 12 / 16) and lighter shadows; (5) scenario buttons in two columns with a raised 3D look that presses down; (6) voice button: modern
+microphone icon, a turquoise ring that turns while listening (static under reduced motion); (7) bottom navigation, menu button and picture
+edit button use the same icon family (Material Design Icons) as the rest of the app instead of text glyphs.
+
+**Verified**
+- pytest 134 passed, Node 24 passed, i18n he / en / ru identical.
+- Chromium at 390 px against Home Assistant 2026.11.1: navigation shows one icon family (home, bed, calendar, sofa), the microphone is a
+  line icon in a dark button with a turquoise ring, the clock is thin, scenarios sit in two columns, no horizontal overflow.
+
+**Not verified**
+- The weather glass was not photographed (the test Home Assistant has no weather entity); only its CSS was written. The first-name lookup
+  through the *person* entity was not run against a real person entity (the test users have none); it falls back to the user name.
+- The ring animation while actually listening was not captured (needs a microphone); only its CSS exists.
+- Not checked on the owner's phone: Rubik / Assistant rendering of Hebrew and Latin together, and icons for rooms with unusual `mdi:` names.
+
 ## 0.19.1 – microphone moved on phones (2026-12-07)
 Reported by the owner from a real phone screenshot: the voice button sat on the bottom navigation and covered its buttons. On screens up to
 700 px wide the microphone now sits in the top corner beside the logo (the name pill is hidden); the answer sheet opens below it.
