@@ -30,6 +30,8 @@ import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
+import { bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
+import { showSplash } from "./splash.js";
 import { bindEditor, hydrate as hydrateImages, imageAct, subscribeImages } from "./images.js";
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
@@ -69,7 +71,7 @@ export class InfinitixPanel extends HTMLElement {
     this._app.addEventListener("change", (e) => this._onChange(e));
     this._app.addEventListener("input", (e) => this._onInput(e));
     this._overlay.addEventListener("click", (e) => this._onOverlay(e));
-    bindEditor(this);
+    bindEditor(this); bindPrefs(this); this._prefs = null; this._pedit = false;
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); }
       else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
@@ -146,6 +148,10 @@ export class InfinitixPanel extends HTMLElement {
   _viewCfg() { return this._view.name === "wizard" ? this._previewCfg : this._cfg; }
   _rebuildInvMap() { this._invMap = new Map(this._inv.entities.map((e) => [e.entity_id, e])); }
 
+  /** Template in force: my own choice, else the home's. */
+  _tpl() { return (!this._wiz && myTemplate(this)) || templateOf(this.effectiveCfg() || this._cfg); }
+  /** The configuration as this user sees it (order, hidden rooms, names, personal rooms). */
+  _vcfg() { return this._wiz || !this._prefs ? this._cfg : personalize(this._cfg, this._prefs, this._pedit); }
   applyTheme() {
     const c = this.effectiveCfg();
     if (!c) return;
@@ -153,12 +159,13 @@ export class InfinitixPanel extends HTMLElement {
     if (c.theme.mode === "dark") dark = true;
     else if (c.theme.mode === "light") dark = false;
     else dark = typeof this._hass?.themes?.darkMode === "boolean" ? this._hass.themes.darkMode : !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-    const tpl = templateOf(c);
+    const tpl = this._tpl();
     if (tpl === "night") dark = true;                       // the night template is a dark look by definition
     this.classList.toggle("dark", dark);
     this.classList.toggle("tpl-night", tpl === "night");
     this.classList.toggle("tpl-hotel", tpl === "hotel");
     this.classList.toggle("tpl-signature", tpl === "signature");
+    this.classList.toggle("no-anim", this._prefs?.anim === "off");
     if (c.theme.accent) this.style.setProperty("--ix-accent", c.theme.accent); else this.style.removeProperty("--ix-accent");
   }
 
@@ -205,10 +212,11 @@ export class InfinitixPanel extends HTMLElement {
       this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || { admin: r.is_admin, has_password: false, unlocked: r.is_admin };
       this.setLang(this._ownLang() || this._cfg.home.language);
       await this._loadInventory();
+      await loadPrefs(this);
       loadLists(this);
       this._loading = false;
       if (!this._cfg.wizard.completed && this._isAdmin) { startWizard(this); }
-      else this.render();
+      else { this.render(); showSplash(this); }
       if (!this._hass.__demo) { subscribeShopping(this); subscribeImages(this); }
       if (this._isAdmin && !this._hass.__demo) {
         this._hass.connection.subscribeMessage(() => this._onRegistry(), { type: "infinitix/subscribe_registry" })
@@ -290,7 +298,7 @@ export class InfinitixPanel extends HTMLElement {
 
   _shell() {
     const { t } = this;
-    const cfg = this._cfg, v = this._view.name;
+    const cfg = this._vcfg(), v = this._view.name;
     const layout = this._layout();
     const dash = v === "home" || v === "room";
     const rail = dash && layout === "rail", stage = dash && layout === "stage";
@@ -497,6 +505,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("pm-")) return permsAct(this, act, el);
     if (act.startsWith("tpl-")) return templateAct(this, act, el);
     if (act.startsWith("ig-")) return imageAct(this, act, el);
+    if (act.startsWith("ed-")) return editAct(this, act, el);
     if (act.startsWith("vc-")) return voiceAct(this, act, el);
     if (act.startsWith("vs-")) return voiceSettingsAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);

@@ -9,6 +9,7 @@ import { personalCardsHTML } from "./mynotify.js";
 import { whatsOnHTML } from "./whatson.js";
 import { logCardHTML } from "./sheets.js";
 import { shopWidgetHTML } from "./shopsmart.js";
+import { addRoomTile, editBanner, roomTools } from "./prefs.js";
 import { bgHTML, editBtn } from "./images.js";
 import { defaultKind } from "./scenes.js";
 import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes, visibleRooms } from "./logic.js";
@@ -43,8 +44,10 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
   const first = (app._hass.user?.name || "").split(" ")[0];
   const rooms = visibleRooms(cfg);
   const favs = favorites(cfg), sc = scenes(cfg);
+  const hbg = hero ? bgHTML(app, "home:main", { kind: "facade", thumb: false }) : "";
   return `<div class="page">
-    ${hero ? `<div class="hero">
+    ${hero ? editBanner(app) : ""}
+    ${hero ? `<div class="hero ${hbg ? "has-bg hero-img" : ""}">${hbg}${hbg ? editBtn(app, "home:main", cfg.home.name || t("brand"), "facade") : ""}
       <div><div class="greet" data-greet>${esc(t(greetingKey(now.getHours())))}${first ? `, ${esc(first)}` : ""}</div>
         <div class="date" data-date>${esc(formatDate(now, app.lang))}${cfg.home.name ? ` · ${esc(cfg.home.name)}` : ""}</div></div>
       <div class="row" style="gap:16px">${weatherHTML(app, cfg)}<div class="clock" data-clock aria-live="off">${esc(formatClock(now, app.lang))}</div></div>
@@ -60,7 +63,7 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
       </div>
       <div class="home-main">
         ${roomsGrid ? `<h2 class="first">${esc(t("rooms"))}</h2>
-        ${rooms.length ? `<div class="grid room-grid">${rooms.map((r) => roomTile(app, cfg, r)).join("")}</div>` : `<div class="empty">${esc(t("no_rooms"))}</div>`}` : ""}
+        ${rooms.length ? `<div class="grid room-grid">${rooms.map((r) => roomTile(app, cfg, r)).join("")}${addRoomTile(app)}</div>` : `<div class="empty">${esc(t("no_rooms"))}</div>`}` : ""}
         <h2>${esc(t("favorites"))}</h2>
         ${favs.length ? lazyGrid(app, favs) : `<div class="empty">${esc(t("no_favorites"))}</div>`}
         ${sc.length ? `<h2>${esc(t("scenes"))}</h2>${lazyGrid(app, sc)}` : ""}
@@ -76,8 +79,8 @@ function roomTile(app, cfg, r) {
   const tile = `<button class="room-tile ${bg ? "has-bg" : ""}" data-act="open-room" data-room="${esc(r.id)}">${bg}
     <div class="rt-top">${icon(r.icon || "mdi:door", "generic")}<span class="rt-meta" data-room-temp="${esc(r.id)}">${tmp}</span></div>
     <div><div class="rt-name">${esc(name)}</div><div class="rt-meta">${n}</div></div></button>`;
-  const pen = editBtn(app, key, name, defaultKind(name));
-  return pen ? `<div class="rt-wrap">${tile}${pen}</div>` : tile;
+  const pen = editBtn(app, key, name, defaultKind(name)), tools = roomTools(app, r);
+  return pen || tools || (r.size && r.size !== "m") ? `<div class="rt-wrap sz-${esc(r.size || "m")} ${r.hiddenByMe ? "dimmed" : ""}">${tile}${pen}${tools}</div>` : tile;
 }
 
 export function roomHTML(app, cfg, roomId, { back = true, title = true } = {}) {

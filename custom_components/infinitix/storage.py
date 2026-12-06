@@ -62,6 +62,7 @@ def default_config() -> dict[str, Any]:
         "voice_assistant": default_voice(),
         "template": "classic",
         "images": {},
+        "user_prefs": {},
         "prices": {},
         "purchases": [],
         "technician": {},

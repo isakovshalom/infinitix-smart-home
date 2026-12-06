@@ -123,7 +123,7 @@ function makeHass() {
       await delay(60);
       switch (msg.type) {
         case "infinitix/get_config": { const mgr = IS_ADMIN && (!TECH.has || TECH.unlocked); const cfgOut = clone(stored); if (!FIN()) { delete cfgOut.prices; delete cfgOut.purchases; cfgOut.shopping = { ...(cfgOut.shopping || {}), budget: null }; }
-          return { config: cfgOut, is_admin: mgr, perms: { scan: true, finance: FIN(), voice: true, design: true }, tech: { admin: IS_ADMIN, has_password: TECH.has, unlocked: mgr }, options: {} }; }
+          return { config: cfgOut, is_admin: mgr, perms: { scan: true, finance: FIN(), voice: true, design: true, layout: true, rooms: true }, tech: { admin: IS_ADMIN, has_password: TECH.has, unlocked: mgr }, options: {} }; }
         case "logbook/get_events": { // demo only: invented history for the first few entities
           const ids = (msg.entity_ids || []).slice(0, 9), now = Date.now() / 1000, sts = ["on", "off", "on", "off", "on", "off", "on", "off", "on"];
           return ids.map((eid, i) => ({ when: now - (i + 1) * 1450 - (i > 6 ? 86400 : 0), entity_id: eid, state: eid.startsWith("lock.") ? "locked" : eid.startsWith("cover.") ? "open" : eid.startsWith("climate.") ? "cool" : eid.startsWith("media_player.") ? "playing" : sts[i] }));
@@ -176,6 +176,8 @@ function makeHass() {
         case "infinitix/permissions/set": { if (msg.defaults) Object.assign(PERMS.defaults, msg.defaults); if (msg.user_id) { if (msg.perms) PERMS.users[msg.user_id] = msg.perms; else delete PERMS.users[msg.user_id]; } return { defaults: PERMS.defaults, users: PERMS.users }; }
         case "infinitix/image/set_scene": { (stored.images ||= {})[msg.key] = { scene: msg.scene, ...Object.fromEntries(Object.entries(msg.params || {})), v: 1 }; return { key: msg.key }; }
         case "infinitix/image/params": { const e = (stored.images ||= {})[msg.key]; if (!e) throw new Error("no picture"); Object.assign(e, msg.params); return { key: msg.key }; }
+        case "infinitix/prefs/get": return { prefs: stored.__prefs || { template: null, anim: "full", layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [] } };
+        case "infinitix/prefs/set": stored.__prefs = msg.prefs; return { prefs: msg.prefs };
         case "infinitix/image/clear": { delete (stored.images ||= {})[msg.key]; return { key: msg.key }; }
         case "infinitix/template/set": return { template: msg.template };
         case "infinitix/voice/get": return IS_ADMIN ? { ...VPUB(), config: clone(VOICE) } : VPUB();

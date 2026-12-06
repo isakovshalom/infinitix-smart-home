@@ -1,0 +1,55 @@
+"""Personal settings and personal rooms (0.15.0): validation, privacy between users, permissions, entity access."""
+
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.infinitix import prefs
+from custom_components.infinitix.const import DOMAIN
+
+
+async def _setup(hass, tmp_path):
+    hass.config.config_dir = str(tmp_path)
+    entry = MockConfigEntry(domain=DOMAIN, data={}, title="INFINITIX Smart Home")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def _call(ws, i, **kw):
+    await ws.send_json({"id": i, **kw})
+    return await ws.receive_json()
+
+
+def test_validation_drops_junk_and_limits():
+    v = prefs.valid({"template": "evil", "anim": "x", "layout": {"order": ["a", "a", "../x", 5, "b"], "hidden": "no", "size": {"a": "l", "b": "xl"}, "names": {"a": "  Hi   there ", "b": ""}},
+                     "rooms": [{"id": "uabc", "name": " Kids ", "entities": ["light.a", "light.a", "bad id", 7]}, {"id": "room1", "name": "x"}, {"id": "uabc", "name": "dup"}]})
+    assert v["template"] is None and v["anim"] == "full"
+    assert v["layout"] == {"order": ["a", "b"], "hidden": [], "size": {"a": "l"}, "names": {"a": "Hi there"}}
+    assert v["rooms"] == [{"id": "uabc", "name": "Kids", "icon": "", "entities": ["light.a"]}]
+    assert len(prefs.valid({"rooms": [{"id": f"u{i}", "name": "n"} for i in range(50)]})["rooms"]) == prefs.MAX_ROOMS
+    assert prefs.valid(None)["rooms"] == []
+
+
+async def test_prefs_are_private_permissioned_and_entity_checked(hass, hass_ws_client, hass_read_only_access_token, hass_read_only_user, tmp_path):
+    await _setup(hass, tmp_path)
+    hass.states.async_set("light.kids", "on")
+    admin_ws, user_ws = await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)
+    # default: a normal user may arrange (layout) but not create rooms
+    r = await _call(user_ws, 1, type="infinitix/prefs/set", prefs={"anim": "off", "layout": {"hidden": ["room1"]}})
+    assert r["success"] and r["result"]["prefs"]["anim"] == "off"
+    denied = await _call(user_ws, 2, type="infinitix/prefs/set", prefs={"anim": "off", "layout": {"hidden": ["room1"]}, "rooms": [{"id": "uk", "name": "Kids", "entities": ["light.kids"]}]})
+    assert denied["success"] is False and denied["error"]["code"] == "unauthorized"
+    # nobody else sees them: the admin has their own, and get_config carries nobody's
+    assert (await _call(admin_ws, 1, type="infinitix/prefs/get"))["result"]["prefs"]["anim"] == "full"
+    assert "user_prefs" not in (await _call(admin_ws, 2, type="infinitix/get_config"))["result"]["config"]
+    # the permission can be given; only entities the user may read stay in a personal room
+    assert (await _call(admin_ws, 3, type="infinitix/permissions/set", defaults={"rooms": True}))["success"]
+    ok = await _call(user_ws, 3, type="infinitix/prefs/set", prefs={"anim": "off", "layout": {"hidden": ["room1"]}, "rooms": [{"id": "uk", "name": "Kids", "entities": ["light.kids"]}]})
+    assert ok["success"] and ok["result"]["prefs"]["rooms"][0]["name"] == "Kids"
+    assert (await _call(user_ws, 4, type="infinitix/prefs/get"))["result"]["prefs"]["rooms"][0]["id"] == "uk"
+    # save_config by an administrator must not wipe anybody's personal settings
+    cfg = (await _call(admin_ws, 4, type="infinitix/get_config"))["result"]["config"]
+    assert (await _call(admin_ws, 5, type="infinitix/save_config", config=cfg))["success"]
+    assert (await _call(user_ws, 5, type="infinitix/prefs/get"))["result"]["prefs"]["rooms"][0]["id"] == "uk"
+    # layout permission off -> arrangement refused
+    assert (await _call(admin_ws, 6, type="infinitix/permissions/set", defaults={"layout": False}))["success"]
+    assert (await _call(user_ws, 6, type="infinitix/prefs/set", prefs={"anim": "full"}))["success"] is False

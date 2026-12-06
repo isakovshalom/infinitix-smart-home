@@ -2,6 +2,7 @@
 // everything the system offers; administrator-only entries appear only for administrators.
 // Entries reuse the existing actions, so nothing here changes what a page does.
 
+import { canEditHome } from "./prefs.js";
 import { esc } from "./util.js";
 import { shoppingEid } from "./mynotify.js";
 import { LANGUAGES } from "./i18n.js";
@@ -16,7 +17,7 @@ const item = (act, icon, label, extra = "") => `<button class="dm-item" data-act
 
 export function drawerHTML(app) {
   if (!app._drawer) return "";
-  const { t } = app, cfg = app._cfg, admin = app._isAdmin, v = app._view.name;
+  const { t } = app, cfg = app._vcfg(), admin = app._isAdmin, v = app._view.name;
   const rooms = visibleRooms(cfg);
   const group = (title, body) => body ? `<div class="dm-group"><div class="dm-title">${esc(title)}</div>${body}</div>` : "";
   return `<div class="dm-back" data-act="dm-close"></div>
@@ -24,7 +25,7 @@ export function drawerHTML(app) {
     <div class="dm-head"><img class="dm-logo" src="${LOGO(app.classList.contains("dark"))}" alt="INFINITIX" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'INFINITIX'}))">
       <button class="iconbtn" data-act="dm-close" aria-label="${esc(t("close"))}">✕</button></div>
     ${group(t("dm_home"), item("go-home", "⌂", t("home"), v === "home" ? 'aria-current="page"' : "") + rooms.map((r) => item("open-room", "▫", roomName(r, t), `data-room="${esc(r.id)}" ${v === "room" && app._view.room === r.id ? 'aria-current="page"' : ""}`)).join(""))}
-    ${group(t("dm_me"), (shoppingEid(app) ? item("mn-shop", "🛒", t("mn_shop")) : "") + (app.can("finance") ? item("ph-open", "🧾", t("ph_title")) : "") + item("mn-open", "🔔", t("mn_title")) + item("tpl-open", "🎨", t("dz_title")))}
+    ${group(t("dm_me"), (shoppingEid(app) ? item("mn-shop", "🛒", t("mn_shop")) : "") + (app.can("finance") ? item("ph-open", "🧾", t("ph_title")) : "") + item("mn-open", "🔔", t("mn_title")) + item("tpl-open", "🎨", t("dz_title")) + (canEditHome(app) ? item("ed-toggle", "✎", t("ed_mode"), `aria-pressed="${app._pedit}"`) : ""))}
     ${admin ? group(t("dm_manage"),
       item("toggle-edit", "✎", t("edit_mode"), `aria-pressed="${app._edit}"`) +
       item("s-manage", "☰", t("manage_entities")) + item("s-scenarios", "▶", t("sc_title")) + item("s-cameras", "📷", t("cam_add_btn")) +

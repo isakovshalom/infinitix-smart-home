@@ -4,7 +4,6 @@
 
 import { esc } from "./util.js";
 import { scene, KINDS, STYLES, sceneName, defaultKind } from "./scenes.js";
-import { templateOf } from "./templates.js";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 const MAX = 12 * 1024 * 1024;
@@ -17,7 +16,7 @@ const vars = (p) => `--z:${num(p.zoom, 1)};--x:${num(p.x, 0)};--y:${num(p.y, 0)}
 /** The picture layer of a tile / header.  "" when nothing should be drawn (so the old look is untouched). */
 export function bgHTML(app, key, { kind = null, thumb = true } = {}) {
   const e = entryOf(app, key);
-  if (!e && !(kind && templateOf(app._cfg) === "signature")) return "";
+  if (!e && !(kind && app._tpl() === "signature")) return "";
   const p = e || {};
   let media;
   if (e?.file) media = `<img data-img="${esc(e.file)}${thumb ? "_t" : ""}.webp" alt="" decoding="async" draggable="false">`;

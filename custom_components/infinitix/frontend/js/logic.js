@@ -22,6 +22,7 @@ export function visibleEntities(cfg) {
 }
 
 export function entitiesOfRoom(cfg, roomId) {
+  if (cfg._personal?.[roomId]) return visibleEntities(cfg).filter((e) => cfg._personal[roomId].has(e.eid)); // a personal room (prefs.js)
   return visibleEntities(cfg).filter((e) => (e.pref.room || UNASSIGNED) === roomId);
 }
 

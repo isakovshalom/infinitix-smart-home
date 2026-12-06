@@ -24,6 +24,31 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.15.0 – INFINITIX Signature, phase 2: opening screen, home banner, personal edit mode and personal rooms (2026-12-07)
+**Built:** opening screen (once per browser session, real brand logo over an optional picture, no animation under reduced motion);
+home banner picture (`home:main`) and opening-screen picture (`home:splash`), both changed with the same picture editor; per-user
+settings stored on the server by Home Assistant user id (template, animations on/off, order / hidden / size / names of rooms,
+personal rooms); edit mode on the home screen; permissions `layout` (default on) and `rooms` (default off); personal rooms hold only
+devices the technician exposed AND the user may read.
+
+**Verified**
+- pytest: **133 passed** (+2: validation of junk / duplicates / limits; privacy between users, permission refusals, administrator
+  `save_config` does not wipe anybody's settings, `get_config` carries nobody's settings). Node tests 20 passed; i18n he / en / ru identical.
+- Real Home Assistant 2026.11.1 + Chromium: opening screen shows the real logo and disappears by itself; banner shows with edit button;
+  user "dana": edit mode moves, hides (dimmed in edit mode), resizes and renames rooms; the administrator's screen stays unchanged;
+  settings survive a page reload; without `rooms` there is no "add room" tile; after the administrator grants `rooms`, dana creates a
+  personal room with two of the 12 devices offered and its page shows exactly those 2 cards.
+
+**Not verified / limits**
+- **Scenario creation by normal users is NOT in this release.** Scenarios are a home-wide list that runs actions with the system's
+  rights, so letting any user create them would need running them with that user's own Home Assistant permissions. That needs its own design.
+- Entity filtering for a user with a *restricted* Home Assistant policy (not read-only) was not tested; the server uses Home Assistant's
+  own `check_entity` for it.
+- Personal arrangement covers rooms (order, hide, size, name, personal rooms). Cards inside a room, favourites and the other screens
+  are not yet rearrangeable; drag-and-drop is not implemented (move buttons are used), nor is the technician's default-vs-user split of
+  the design settings category.
+- Dark mode, tablet / kiosk and real touch devices were not re-photographed; phone camera not tried.
+
 ## 0.14.0 – INFINITIX Signature, phase 1: pictures for rooms and scenarios (2026-12-06)
 Scope of this release (phase 1 of the approved Signature brief): server-side pictures per room / scenario / home, built-in INFINITIX
 gallery, picture editor, room tiles + room header + scenario buttons with pictures. **Not in this release:** splash screen, hero banner

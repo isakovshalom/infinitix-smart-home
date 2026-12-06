@@ -72,6 +72,21 @@ export const CSS = `
   @media (hover: hover) { :host(.tpl-signature) .ix-card:hover, :host(.tpl-signature) .room-tile:hover { transform: translateY(-3px); } }
 }
 
+
+/* ---------- personal edit mode (prefs.js) ---------- */
+:host(.no-anim) *, :host(.no-anim) *::before, :host(.no-anim) *::after { animation: none !important; transition: none !important; }
+.ed-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ix-sp-3); padding: var(--ix-sp-3) var(--ix-sp-4); margin-block-end: var(--ix-sp-4); border-radius: var(--ix-radius-md); background: var(--ix-soft); border: 1px dashed var(--ix-accent); }
+.ed-banner span { flex: 1; min-width: 180px; }
+.ed-bar { position: absolute; inset-inline: 6px; bottom: 6px; z-index: 6; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.ed-b { min-width: 36px; height: 36px; border-radius: 18px; border: 0; cursor: pointer; background: rgba(2, 6, 24, .72); color: #fff; font-size: 14px; backdrop-filter: blur(4px); }
+.ed-b:hover, .ed-b:focus-visible { background: var(--ix-accent-ink, #00b6fe); }
+.rt-wrap.dimmed .room-tile { opacity: .4; filter: grayscale(.7); }
+.room-grid > .rt-wrap.sz-l { grid-column: span 2; } .rt-wrap.sz-s .room-tile { min-height: 84px; }
+.rt-wrap.sz-l .room-tile { min-height: 190px; }
+.ed-add { border: 2px dashed var(--ix-border); background: transparent; align-items: center; justify-content: center; color: var(--ix-muted); box-shadow: none; }
+.ed-plus { font-size: 2rem; line-height: 1; }
+.ed-list { max-height: 260px; overflow: auto; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-md); padding: 4px 8px; margin-block-start: 6px; }
+.ed-row { min-height: 40px; gap: 8px; justify-content: flex-start !important; margin: 0 !important; }
 /* ---------- pictures of rooms and scenarios (images.js) ---------- */
 .has-bg { position: relative; overflow: hidden; isolation: isolate; color: #fff; }
 .has-bg > :not(.ix-bg):not(.ig-edit) { position: relative; z-index: 2; }
@@ -86,6 +101,18 @@ export const CSS = `
   background: rgba(2, 6, 24, .55); color: #fff; backdrop-filter: blur(4px); opacity: .85; }
 .ig-edit:hover, .ig-edit:focus-visible { opacity: 1; background: var(--ix-accent-ink, #00b6fe); }
 .sc-wrap .ig-edit { top: 4px; inset-inline-end: 4px; width: 28px; height: 28px; font-size: 13px; }
+.splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #020618; color: #fff; isolation: isolate; cursor: pointer; }
+.splash .ix-bg::after { background: rgba(2, 6, 24, .55); }
+.splash-in { position: relative; z-index: 2; display: grid; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
+.splash-logo { width: min(280px, 62vw); height: auto; }
+.splash-t { color: #9fb4cc; letter-spacing: .08em; font-size: var(--ix-fs-sm); }
+.splash-bar { width: 140px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .15); overflow: hidden; } .splash-bar i { display: block; height: 100%; width: 100%; background: #00caec; transform-origin: left; }
+.splash.out { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .splash { transition: opacity .5s; } .splash-logo { animation: spIn .9s cubic-bezier(.2, .7, .2, 1) both; } .splash-bar i { animation: spBar 1.6s ease-out both; } }
+@keyframes spIn { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes spBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.hero.hero-img { min-height: 190px; padding: var(--ix-sp-5); border-radius: var(--ix-radius-lg); align-items: flex-end; }
+.hero.hero-img .date, .hero.hero-img .weather, .hero.hero-img .clock, .hero.hero-img .greet { color: #fff; text-shadow: 0 1px 4px rgba(2, 6, 24, .65); }
 .rhero { position: relative; border-radius: var(--ix-radius-lg); padding: var(--ix-sp-5) var(--ix-sp-4); min-height: 120px; display: flex; align-items: flex-end; margin-block-end: var(--ix-sp-4); }
 .rhero > .row { width: 100%; }
 .scn-tile.has-bg { min-height: 84px; }

@@ -1,5 +1,7 @@
 // Design templates (0.13.0): the look of the whole household. The INFINITIX logo, the cyan brand accent, the navy base and the
 // Rubik typeface are NOT part of a template - a template only changes surfaces, radius, density and depth.
+import { canEdit } from "./images.js";
+import { canArrange, canEditHome } from "./prefs.js";
 import { esc } from "./util.js";
 
 export const TEMPLATES = ["classic", "night", "hotel", "signature"];
@@ -31,6 +33,13 @@ export function renderDesignPage(app) {
         <span class="tpl-name">${esc(t(`dz_${k}`))}${k === cur ? ` <span class="tpl-cur">${esc(t("dz_current"))}</span>` : ""}</span>
         <span class="muted small">${esc(t(`dz_${k}_d`))}</span>
       </button>`).join("")}</div>
+    ${canArrange(app) ? `<h2>${esc(t("dz_mine"))}</h2><p class="muted small">${esc(t("dz_mine_note"))}</p>
+      <div class="field"><label class="label">${esc(t("dz_mine_tpl"))}</label><select class="input" data-act="ed-pref" data-k="template"><option value="">${esc(t("dz_mine_same"))}</option>${TEMPLATES.map((k) => `<option value="${k}" ${app._prefs?.template === k ? "selected" : ""}>${esc(t(`dz_${k}`))}</option>`).join("")}</select></div>
+      <label class="row" style="min-height:44px"><input type="checkbox" class="chk" data-act="ed-pref" data-k="anim" ${app._prefs?.anim === "off" ? "" : "checked"}> ${esc(t("dz_anim"))}</label>
+      ${canEditHome(app) ? `<button class="btn" data-act="ed-toggle">${esc(t("ed_mode"))}</button>` : ""}` : ""}
+    ${canEdit(app) ? `<h2>${esc(t("dz_pics"))}</h2><div class="row">
+      <button class="btn" data-act="ig-edit" data-ik="home:main" data-in="${esc(t("dz_banner"))}" data-kind="facade">${esc(t("dz_banner"))}</button>
+      <button class="btn" data-act="ig-edit" data-ik="home:splash" data-in="${esc(t("dz_splash"))}" data-kind="facade">${esc(t("dz_splash"))}</button></div>` : ""}
     <p class="muted small">${esc(t("dz_core_note"))}</p>
     <p class="muted small">${esc(t("dz_fixed"))}</p>
     ${cur === "night" ? `<p class="muted small">${esc(t("dz_night_dark"))}</p>` : ""}

@@ -33,7 +33,7 @@ from homeassistant.helpers import (
 
 from .camera_brands import async_add_brand, catalogue, detect_brand
 from .cameras import CameraError, async_add_camera, async_discover
-from . import images, permissions, receipts, voice_assistant
+from . import images, permissions, prefs, receipts, voice_assistant
 from .const import DOMAIN
 from .discovery import (
     collect_inventory,
@@ -126,6 +126,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_image_params,
         ws_image_clear,
         ws_image_subscribe,
+        ws_prefs_get,
+        ws_prefs_set,
         ws_voice_get,
         ws_voice_set,
         ws_voice_discover,
@@ -188,6 +190,7 @@ def ws_get_config(hass, connection, msg) -> None:
         data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases")}
     data = {k: v for k, v in data.items() if k != "technician"}  # the hash never leaves the server
     data["images"] = images.public(data.get("images", {}))
+    data.pop("user_prefs", None)  # personal; each user reads only their own through infinitix/prefs/get
     perms = permissions.effective(_manager(hass).data, connection.user)
     if not perms["finance"]:  # money information is not sent to users who may not see it
         data = {k: v for k, v in data.items() if k not in ("prices", "purchases")}
@@ -250,6 +253,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
     clean["shopping_lists"] = _manager(hass).data.get("shopping_lists", {"connected": [], "default": None})  # edited only via infinitix/lists/*
     clean["permissions"] = _manager(hass).data.get("permissions", permissions.valid(None))  # edited only via infinitix/permissions/*
+    clean["user_prefs"] = _manager(hass).data.get("user_prefs", {})
     clean["images"] = _manager(hass).data.get("images", {})  # edited only via infinitix/image/* and the upload view
     clean["template"] = _manager(hass).data.get("template", "classic")  # edited only via infinitix/template/set
     clean["voice_assistant"] = _manager(hass).data.get("voice_assistant", voice_assistant.default_voice())  # edited only via infinitix/voice/*
@@ -1513,3 +1517,31 @@ def ws_image_subscribe(hass, connection, msg) -> None:
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, images.SIGNAL, _forward)
     connection.send_result(msg["id"])
+
+
+# ------------------------------------------------------------------ personal settings (0.15.0)
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/prefs/get"})
+@callback
+def ws_prefs_get(hass, connection, msg) -> None:
+    """The signed-in user's own settings (nobody can read another user's)."""
+    connection.send_result(msg["id"], {"prefs": prefs.valid(_manager(hass).data.get("user_prefs", {}).get(connection.user.id))})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/prefs/set", vol.Required("prefs"): dict})
+@websocket_api.async_response
+async def ws_prefs_set(hass, connection, msg) -> None:
+    """Save the caller's own settings.  Arrangement needs the `layout` permission, personal rooms need `rooms`; every device in a
+    personal room must be one this user may already read in Home Assistant."""
+    manager, user = _manager(hass), connection.user
+    new = prefs.valid(msg["prefs"])
+    old = prefs.valid(manager.data.get("user_prefs", {}).get(user.id))
+    if (new["rooms"] != old["rooms"] and not permissions.allowed(manager.data, user, "rooms")) or (
+        {k: new[k] for k in ("template", "anim", "layout")} != {k: old[k] for k in ("template", "anim", "layout")} and not permissions.allowed(manager.data, user, "layout")
+    ):
+        raise Unauthorized()
+    if not user.is_admin:
+        for room in new["rooms"]:
+            room["entities"] = [e for e in room["entities"] if user.permissions.check_entity(e, "read")]
+    manager.data.setdefault("user_prefs", {})[user.id] = new
+    await manager.async_save()
+    connection.send_result(msg["id"], {"prefs": new})
