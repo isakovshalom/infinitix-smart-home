@@ -215,8 +215,16 @@ export function cardHTML(ctx, eid, pref) {
         <button class="iconbtn" data-act="e-edit" aria-label="${esc(ctx.t("entity_settings"))}">✎</button>
       </div>` : "";
 
+  // level (0-100) and mode, for the Signature look: bulb glow, shutter position, heating / cooling tint, alarm state, playing equaliser
+  let lvl = 0;
+  if (st && !unavail) {
+    const a = st.attributes;
+    if (type === "light") lvl = st.state === "on" ? Math.round(((num(a.brightness) ?? 255) / 255) * 100) : 0;
+    else if (type === "cover") lvl = num(a.current_position) ?? (st.state === "open" ? 100 : 0);
+  }
+  const mode = st && !unavail ? (type === "climate" ? (st.attributes.hvac_action && st.attributes.hvac_action !== "idle" ? st.attributes.hvac_action : st.state) : st.state) : "";
   return `<div class="ix-card size-${esc(pref.size || "m")} ${active ? "is-on" : ""} ${unavail ? "unavail" : ""} ${ctx.inert ? "inert" : ""}"
-      data-eid="${esc(eid)}" data-card="${esc(type)}">
+      data-eid="${esc(eid)}" data-card="${esc(type)}" data-mode="${esc(mode)}" style="--lvl:${lvl}">
     <div class="card-head">${icon(ic, type)}<div class="card-title" title="${esc(name)}">${esc(name)}</div>${parts.right ?? ""}</div>
     ${status}${parts.body ?? ""}${edit}</div>`;
 }

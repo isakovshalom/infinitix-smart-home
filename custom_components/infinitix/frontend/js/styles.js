@@ -73,6 +73,37 @@ export const CSS = `
 }
 
 
+
+/* ---------- Signature device cards: the card itself shows the state ---------- */
+:host(.tpl-signature) .ix-card { overflow: hidden; isolation: isolate; }
+:host(.tpl-signature) .ix-card > * { position: relative; z-index: 2; }
+:host(.tpl-signature) .ix-card::before { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; transition: opacity .5s, height .6s cubic-bezier(.2, .7, .2, 1); }
+:host(.tpl-signature) .ix-card .card-title { font-weight: var(--ix-fw-medium); }
+:host(.tpl-signature) .ix-card .card-state { font-size: var(--ix-fs-sm); }
+/* light: a warm glow whose strength follows the brightness */
+:host(.tpl-signature) .ix-card[data-card="light"]::before { background: radial-gradient(130px 110px at 88% -8%, rgba(255, 205, 110, calc(var(--lvl, 0) * .0075)), transparent 70%); }
+:host(.tpl-signature) .ix-card[data-card="light"].is-on .ico { color: #f5b335; filter: drop-shadow(0 0 calc(var(--lvl, 0) * .09px) rgba(255, 190, 70, .9)); }
+/* shutters: slats come down over the card; 100 = open */
+:host(.tpl-signature) .ix-card[data-card="cover"]::before { height: calc((100 - var(--lvl, 100)) * 1%); inset-block-end: auto; opacity: .22;
+  background: repeating-linear-gradient(to bottom, var(--ix-muted) 0 5px, transparent 5px 9px); border-block-end: 3px solid var(--ix-muted); }
+/* climate: tint by what it is doing */
+:host(.tpl-signature) .ix-card[data-card="climate"][data-mode="heat"]::before, :host(.tpl-signature) .ix-card[data-card="climate"][data-mode="heating"]::before { background: linear-gradient(160deg, rgba(255, 140, 60, .22), transparent 65%); }
+:host(.tpl-signature) .ix-card[data-card="climate"][data-mode="cool"]::before, :host(.tpl-signature) .ix-card[data-card="climate"][data-mode="cooling"]::before { background: linear-gradient(160deg, rgba(0, 182, 254, .24), transparent 65%); }
+:host(.tpl-signature) .ix-card[data-card="climate"] .stepper .val { font-size: var(--ix-fs-xl); font-weight: 300; font-variant-numeric: tabular-nums; }
+:host(.tpl-signature) .ix-card[data-card="climate"] .stepper .btn { border-radius: 50%; width: 44px; min-width: 44px; padding: 0; }
+/* alarm: a coloured edge that says armed / disarmed / triggered */
+:host(.tpl-signature) .ix-card[data-card="alarm"]::before { inset-inline-end: auto; width: 6px; background: var(--ix-ok); }
+:host(.tpl-signature) .ix-card[data-card="alarm"]:not([data-mode="disarmed"])::before { background: var(--ix-warn, #f59e0b); }
+:host(.tpl-signature) .ix-card[data-card="alarm"][data-mode="triggered"]::before { background: var(--ix-danger); }
+/* cameras and music */
+:host(.tpl-signature) .ix-card[data-card="camera"] .cam-wrap, :host(.tpl-signature) .ix-card[data-card="camera"] .cam { border-radius: var(--ix-radius-md); overflow: hidden; }
+:host(.tpl-signature) .ix-card[data-card="media_player"][data-mode="playing"]::before { inset-block-start: auto; height: 46px; opacity: .5;
+  background: linear-gradient(to top, color-mix(in srgb, var(--ix-accent) 40%, transparent), transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  :host(.tpl-signature) .ix-card[data-card="alarm"][data-mode="triggered"]::before { animation: ixPulse 1s ease-in-out infinite; }
+  :host(.tpl-signature) .ix-card[data-card="media_player"][data-mode="playing"]::before { animation: ixPulse 2.4s ease-in-out infinite; }
+}
+@keyframes ixPulse { 50% { opacity: .35; } }
 /* ---------- personal edit mode (prefs.js) ---------- */
 :host(.no-anim) *, :host(.no-anim) *::before, :host(.no-anim) *::after { animation: none !important; transition: none !important; }
 .ed-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ix-sp-3); padding: var(--ix-sp-3) var(--ix-sp-4); margin-block-end: var(--ix-sp-4); border-radius: var(--ix-radius-md); background: var(--ix-soft); border: 1px dashed var(--ix-accent); }
@@ -115,6 +146,7 @@ export const CSS = `
 .hero.hero-img .date, .hero.hero-img .weather, .hero.hero-img .clock, .hero.hero-img .greet { color: #fff; text-shadow: 0 1px 4px rgba(2, 6, 24, .65); }
 .rhero { position: relative; border-radius: var(--ix-radius-lg); padding: var(--ix-sp-5) var(--ix-sp-4); min-height: 120px; display: flex; align-items: flex-end; margin-block-end: var(--ix-sp-4); }
 .rhero > .row { width: 100%; }
+.rhero .iconbtn { background: rgba(2, 6, 24, .55); color: #fff; border-color: transparent; }
 .scn-tile.has-bg { min-height: 84px; }
 :host(.tpl-signature) .room-tile.has-bg { min-height: 150px; border: 0; }
 :host(.tpl-signature) .room-tile.has-bg .rt-top svg, :host(.tpl-signature) .room-tile.has-bg .rt-top * { color: #fff; }

@@ -24,6 +24,24 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.16.0 – INFINITIX Signature, phase 3: device cards that show their state (2026-12-07)
+**Built (Signature template only; other templates unchanged):** every card now carries its level and mode (`--lvl`, `data-mode`) and
+the Signature style draws them: light = warm glow and amber bulb that follow the brightness; shutters = slats lowering over the card with
+the position; climate = warm / cool tint by what it is doing, large round-button temperature stepper; alarm = coloured edge for
+disarmed / armed / triggered (pulses unless reduced motion); camera = rounded picture; music = soft lift while playing. Room banner back
+button made visible on the picture. No device logic or Home Assistant call changed.
+
+**Verified**
+- Node tests: **24 passed** (+4 on the level / mode values for light, cover, climate, alarm, media, unavailable). pytest: 133 passed (unchanged).
+- Real Home Assistant 2026.11.1 + Chromium, Signature template: a dimmer at 47 % shows the amber glow and bulb (`--lvl:47`), a closed
+  shutter shows the lowered slats (`--lvl:0`); sensors and switches render as before; no console error from INFINITIX.
+
+**Not verified**
+- The test Home Assistant has no climate, alarm panel, camera or media player, so their **styling was not seen on screen**; only the
+  values it depends on are unit-tested. Please check them on a real installation.
+- Dark mode, tablet / kiosk and touch were not re-photographed.
+- Still not built: the settings category "Design and personalisation", restyle of the remaining screens, user-created scenarios, drag-and-drop.
+
 ## 0.15.0 – INFINITIX Signature, phase 2: opening screen, home banner, personal edit mode and personal rooms (2026-12-07)
 **Built:** opening screen (once per browser session, real brand logo over an optional picture, no animation under reduced motion);
 home banner picture (`home:main`) and opening-screen picture (`home:splash`), both changed with the same picture editor; per-user
