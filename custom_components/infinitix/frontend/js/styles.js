@@ -74,6 +74,29 @@ export const CSS = `
 
 
 
+
+/* ---------- Signature: shared components used by every other screen (shopping, notifications, scenarios, settings, ...) ---------- */
+:host(.tpl-signature) h1 { font-size: var(--ix-fs-xl); font-weight: var(--ix-fw-bold); letter-spacing: -.02em; }
+:host(.tpl-signature) .btn { border-radius: var(--ix-radius-pill); transition: transform .2s, box-shadow .2s, background .2s; }
+:host(.tpl-signature) .btn.primary { background: linear-gradient(135deg, #00caec, #00b6fe); border-color: transparent; color: #022; box-shadow: 0 6px 18px color-mix(in srgb, #00b6fe 35%, transparent); }
+:host(.tpl-signature) .iconbtn { background: color-mix(in srgb, var(--ix-surface) 85%, transparent); backdrop-filter: blur(6px); }
+:host(.tpl-signature) .chip[aria-pressed="true"], :host(.tpl-signature) .chip.on { background: linear-gradient(135deg, #00caec, #00b6fe); border-color: transparent; color: #022; }
+:host(.tpl-signature) .input, :host(.tpl-signature) select, :host(.tpl-signature) textarea { border-radius: var(--ix-radius-md); transition: box-shadow .2s, border-color .2s; }
+:host(.tpl-signature) .input:focus, :host(.tpl-signature) select:focus, :host(.tpl-signature) textarea:focus { outline: none; border-color: var(--ix-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ix-accent) 28%, transparent); }
+:host(.tpl-signature) .tpl { border-radius: var(--ix-radius-lg); background: linear-gradient(160deg, var(--ix-surface), color-mix(in srgb, var(--ix-accent) 4%, var(--ix-surface-2))); box-shadow: var(--ix-shadow); }
+:host(.tpl-signature) .tpl .tpl-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-size: 1.4em; background: color-mix(in srgb, var(--ix-accent) 14%, transparent); }
+:host(.tpl-signature) .erow { border-radius: var(--ix-radius-md); background: color-mix(in srgb, var(--ix-surface) 92%, transparent); }
+:host(.tpl-signature) .badge { letter-spacing: .02em; }
+:host(.tpl-signature) .scn-tile { border-radius: var(--ix-radius-lg); overflow: hidden; }
+:host(.tpl-signature) .scn-tile .scn-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--ix-accent) 14%, transparent); }
+:host(.tpl-signature) .scn-tile.has-bg .scn-ic { background: rgba(255, 255, 255, .18); }
+:host(.tpl-signature) .toast { border-radius: var(--ix-radius-pill); backdrop-filter: blur(8px); }
+:host(.tpl-signature) .modal { border-radius: calc(var(--ix-radius-lg) + 4px); }
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) { :host(.tpl-signature) .tpl:hover, :host(.tpl-signature) .scn-tile:hover, :host(.tpl-signature) .erow:hover { transform: translateY(-2px); }
+    :host(.tpl-signature) .btn:hover { transform: translateY(-1px); } }
+  :host(.tpl-signature) .tpl, :host(.tpl-signature) .scn-tile, :host(.tpl-signature) .erow { transition: transform .25s cubic-bezier(.2, .7, .2, 1), box-shadow .25s; }
+}
 /* ---------- Signature device cards: the card itself shows the state ---------- */
 :host(.tpl-signature) .ix-card { overflow: hidden; isolation: isolate; }
 :host(.tpl-signature) .ix-card > * { position: relative; z-index: 2; }

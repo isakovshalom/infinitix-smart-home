@@ -24,6 +24,22 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.18.0 – INFINITIX Signature, phase 5: shared look for the everyday screens (2026-12-07)
+**Built (CSS only, Signature template only):** the shared components every secondary screen uses now follow the Signature language: bold
+page titles, pill buttons with a cyan gradient on the primary action, gradient chips, soft focus ring on inputs, scenario-idea tiles with
+an icon badge, list rows and home scenario buttons with rounded surfaces, lift on hover (not under reduced motion), rounded modals and
+toasts. Because the components are shared this reaches shopping, notifications, scenarios, settings, voice and the wizard pages. No
+markup, logic or Home Assistant call changed.
+
+**Verified**
+- pytest 133 passed, Node 24 passed (no code changed). Real Home Assistant 2026.11.1 + Chromium, Signature template: screenshots of the
+  scenarios screen (ideas tiles with icon badges, gradient surfaces) and the shopping screen render correctly.
+
+**Not verified / not done**
+- Screens were not individually redesigned (layout is unchanged); only the shared components changed. Notifications, settings, wizard,
+  technician screens and the scenario editor were not individually re-photographed in this release.
+- Dark mode, tablet / kiosk, touch devices not re-photographed. Still not built: user-created scenarios, drag-and-drop.
+
 ## 0.17.0 – INFINITIX Signature, phase 4: "Design and personalisation" hub (2026-12-07)
 **Built:** the design page became one hub, reachable from the menu and from Settings: home template; "only for me" (own template,
 animations on / off, compact view, edit mode, reset of all personal settings; personal rooms are kept on reset); pictures (home banner,
