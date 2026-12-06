@@ -51,6 +51,26 @@ export const CSS = `
 }
 :host(.dark.tpl-hotel) { --ix-bg: #060b18; --ix-surface: #060b18; --ix-surface-2: #0f172b; --ix-border: #243247; }
 :host(.tpl-hotel) .tab[aria-current="page"] { background: transparent; border-radius: 0; border-color: transparent; border-block-end: 2px solid var(--ix-accent); }
+
+/* ---- INFINITIX Signature: premium look - Bento depth, rounded corners, soft gradients; brand cyan and navy unchanged ---- */
+:host(.tpl-signature) {
+  --ix-bg: #f4f6f8; --ix-surface: #ffffff; --ix-surface-2: #eaf1f4; --ix-soft: #d9f5f9; --ix-border: #dbe6ea; --ix-muted: #5b6b7e;
+  --ix-radius-sm: 12px; --ix-radius-md: 20px; --ix-radius-lg: 28px;
+  --ix-shadow: 0 1px 2px rgba(16, 28, 44, .06), 0 8px 18px rgba(16, 28, 44, .07), 0 24px 48px rgba(16, 28, 44, .05);
+  --ix-card-min: 190px;
+}
+:host(.dark.tpl-signature) { --ix-bg: #0b111b; --ix-surface: #101c2c; --ix-surface-2: #17263a; --ix-soft: #0f2c3a; --ix-border: #1c2c42; --ix-muted: #8fa3bb;
+  --ix-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 28px rgba(0, 0, 0, .45), 0 28px 56px rgba(0, 0, 0, .3); }
+:host(.tpl-signature) .app { background: radial-gradient(1200px 520px at 85% -10%, color-mix(in srgb, var(--ix-accent) 12%, transparent), transparent 60%), var(--ix-bg); }
+:host(.tpl-signature) .ix-card, :host(.tpl-signature) .panel, :host(.tpl-signature) .room-tile, :host(.tpl-signature) .lg-card {
+  background: linear-gradient(160deg, var(--ix-surface), color-mix(in srgb, var(--ix-accent) 5%, var(--ix-surface-2))); border-color: color-mix(in srgb, var(--ix-border) 80%, transparent); }
+:host(.tpl-signature) .topbar { background: color-mix(in srgb, var(--ix-surface) 88%, transparent); backdrop-filter: blur(8px); border-block-end-color: transparent; box-shadow: 0 1px 0 var(--ix-border), 0 10px 24px rgba(16, 28, 44, .05); }
+:host(.tpl-signature) .brand::after { content: "SIGNATURE"; font-size: .56em; font-weight: 600; letter-spacing: .32em; color: var(--ix-accent-ink); margin-inline-start: var(--ix-sp-2); opacity: .9; }
+:host(.tpl-signature) .hero .greet { letter-spacing: -.02em; }
+@media (prefers-reduced-motion: no-preference) {
+  :host(.tpl-signature) .ix-card, :host(.tpl-signature) .room-tile, :host(.tpl-signature) .lg-card { transition: transform .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s; }
+  @media (hover: hover) { :host(.tpl-signature) .ix-card:hover, :host(.tpl-signature) .room-tile:hover { transform: translateY(-3px); } }
+}
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--ix-sp-4); margin-block: var(--ix-sp-4); }
 .tpl-card { text-align: start; display: flex; flex-direction: column; gap: var(--ix-sp-2); padding: var(--ix-sp-3); background: var(--ix-surface);
   border: 2px solid var(--ix-border); border-radius: var(--ix-radius-md); min-height: var(--ix-touch); }

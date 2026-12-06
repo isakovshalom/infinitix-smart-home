@@ -156,6 +156,7 @@ export class InfinitixPanel extends HTMLElement {
     this.classList.toggle("dark", dark);
     this.classList.toggle("tpl-night", tpl === "night");
     this.classList.toggle("tpl-hotel", tpl === "hotel");
+    this.classList.toggle("tpl-signature", tpl === "signature");
     if (c.theme.accent) this.style.setProperty("--ix-accent", c.theme.accent); else this.style.removeProperty("--ix-accent");
   }
 

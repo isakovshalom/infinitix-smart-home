@@ -23,12 +23,14 @@ async def test_template_default_choice_by_normal_user_and_persistence(hass, hass
     assert (await _call(user, 1, type="infinitix/get_config"))["result"]["config"]["template"] == "classic"
     # a normal (non-admin) user may choose the look of the house
     assert (await _call(user, 2, type="infinitix/template/set", template="night"))["result"] == {"template": "night"}
+    assert (await _call(user, 5, type="infinitix/template/set", template="signature"))["result"] == {"template": "signature"}
+    assert (await _call(user, 6, type="infinitix/template/set", template="night"))["success"]
     # everybody sees it, and the technician's "save config" does not reset it
     assert (await _call(admin, 1, type="infinitix/get_config"))["result"]["config"]["template"] == "night"
     cfg = (await _call(admin, 2, type="infinitix/get_config"))["result"]["config"]
     cfg["template"] = "hotel"  # a client cannot sneak a template in through save_config
     assert (await _call(admin, 3, type="infinitix/save_config", config=cfg))["success"]
-    assert (await _call(user, 3, type="infinitix/get_config"))["result"]["config"]["template"] == "night"
+    assert (await _call(user, 7, type="infinitix/get_config"))["result"]["config"]["template"] == "night"
     assert hass.data[DOMAIN]["manager"].data["template"] == "night"
 
 

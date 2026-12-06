@@ -24,6 +24,22 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.13.1 – named templates + INFINITIX Signature (2026-12-06)
+Templates now have brand names: **INFINITIX Core** (was Classic), **Midnight** (Night), **Atelier** (Hotel minimal) and the new **Signature**.
+Stored values stay `classic|night|hotel|signature`, so nothing saved earlier changes meaning.
+Signature = the premium look from the SIGNATURE brief that can be done as a skin: Bento cards with layered depth and soft cyan-tinted gradients,
+larger rounded corners, a light radial glow behind the page, a frosted top bar with the word SIGNATURE next to the logo, gentle card lift on hover
+(only when the device has hover and the user has not asked for reduced motion). Brand cyan, navy and the typeface are unchanged.
+
+**Verified (real Home Assistant 2026.11.1, real panel)**: Signature can be chosen, is applied at load from the stored value, shows on desktop and phone
+(screenshots checked, RTL intact); pytest **126 passed** (signature accepted, unknown values still rejected); i18n he/en/ru parity.
+Bug found: the first build stored the choice but never applied the class - caught by the browser check, fixed.
+
+**NOT part of this release (from the SIGNATURE brief; needs the prototype -> approval stage first)**: splash screen, hero banner with a house photo,
+photo room cards, the built-in INFINITIX Gallery (needs licensed or generated images - none exist yet), photo upload/crop/brightness editor, room open/close
+shared-element animation, redesigned device cards (shutter/AC/alarm/camera/music), dashboard Edit Mode with drag and resize, "עיצוב והתאמה אישית" settings category.
+Not screenshotted: tablet and kiosk in Signature, dark mode of Signature.
+
 ## 0.13.0 – design templates (2026-12-06)
 Three household-wide looks: **INFINITIX Classic**, **Night**, **Hotel minimal**. A template changes only surfaces, corner radius, spacing and depth;
 the INFINITIX logo, the cyan brand accent, the navy base and the Rubik typeface are the same in every template. The choice is stored once for the whole
