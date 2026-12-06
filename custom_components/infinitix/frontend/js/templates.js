@@ -1,6 +1,7 @@
 // Design templates (0.13.0): the look of the whole household. The INFINITIX logo, the cyan brand accent, the navy base and the
 // Rubik typeface are NOT part of a template - a template only changes surfaces, radius, density and depth.
-import { canEdit } from "./images.js";
+import { canEdit, bgHTML, editBtn, entryOf } from "./images.js";
+import { defaultKind } from "./scenes.js";
 import { canArrange, canEditHome } from "./prefs.js";
 import { esc } from "./util.js";
 
@@ -23,6 +24,16 @@ function preview(k) {
     <span class="tpl-prev-body">${k === "hotel" ? card("100%") + card("100%") : k === "signature" ? card("100%") + card("48%") + card("48%") : card("48%") + card("48%")}<span style="display:block;height:8px;width:38%;background:#00caec;border-radius:${p.radius}px"></span></span></div>`;
 }
 
+function picRows(app) {
+  const rows = [...(app._cfg.rooms || []).filter((r) => r.id !== "__unassigned__").map((r) => ({ key: `room:${r.id}`, name: r.name || r.id, kind: defaultKind(r.name || "") })),
+    ...((app._quick?.list || []).map((x) => ({ key: `scenario:${x.id}`, name: x.name, kind: null })))];
+  return rows.map((x) => {
+    const set = !!entryOf(app, x.key);
+    return `<div class="pic-row"><span class="pic-th">${bgHTML(app, x.key, { kind: x.kind || "living" }) || ""}</span><span class="pic-nm">${esc(x.name)}<small class="muted">${esc(t_(app, set))}</small></span>${editBtn(app, x.key, x.name, x.kind).replace("ig-edit", "ig-edit pic-pen")}</div>`;
+  }).join("");
+}
+const t_ = (app, set) => app.t(set ? "dz_pic_set" : "dz_pic_default");
+
 export function renderDesignPage(app) {
   const { t } = app, cur = templateOf(app._cfg);
   return `<div class="page"><h1>${esc(t("dz_title"))}</h1>
@@ -36,10 +47,12 @@ export function renderDesignPage(app) {
     ${canArrange(app) ? `<h2>${esc(t("dz_mine"))}</h2><p class="muted small">${esc(t("dz_mine_note"))}</p>
       <div class="field"><label class="label">${esc(t("dz_mine_tpl"))}</label><select class="input" data-act="ed-pref" data-k="template"><option value="">${esc(t("dz_mine_same"))}</option>${TEMPLATES.map((k) => `<option value="${k}" ${app._prefs?.template === k ? "selected" : ""}>${esc(t(`dz_${k}`))}</option>`).join("")}</select></div>
       <label class="row" style="min-height:44px"><input type="checkbox" class="chk" data-act="ed-pref" data-k="anim" ${app._prefs?.anim === "off" ? "" : "checked"}> ${esc(t("dz_anim"))}</label>
-      ${canEditHome(app) ? `<button class="btn" data-act="ed-toggle">${esc(t("ed_mode"))}</button>` : ""}` : ""}
+      <label class="row" style="min-height:44px"><input type="checkbox" class="chk" data-act="ed-pref" data-k="compact" ${app._prefs?.compact ? "checked" : ""}> ${esc(t("dz_compact"))}</label>
+      <div class="row" style="justify-content:flex-start">${canEditHome(app) ? `<button class="btn" data-act="ed-toggle">${esc(t("ed_mode"))}</button>` : ""}<button class="btn" data-act="ed-reset-all">${esc(t("dz_reset"))}</button></div>` : ""}
     ${canEdit(app) ? `<h2>${esc(t("dz_pics"))}</h2><div class="row">
       <button class="btn" data-act="ig-edit" data-ik="home:main" data-in="${esc(t("dz_banner"))}" data-kind="facade">${esc(t("dz_banner"))}</button>
-      <button class="btn" data-act="ig-edit" data-ik="home:splash" data-in="${esc(t("dz_splash"))}" data-kind="facade">${esc(t("dz_splash"))}</button></div>` : ""}
+      <button class="btn" data-act="ig-edit" data-ik="home:splash" data-in="${esc(t("dz_splash"))}" data-kind="facade">${esc(t("dz_splash"))}</button></div>
+      <h3>${esc(t("dz_rooms_pics"))}</h3><div class="pic-list">${picRows(app)}</div>` : ""}
     <p class="muted small">${esc(t("dz_core_note"))}</p>
     <p class="muted small">${esc(t("dz_fixed"))}</p>
     ${cur === "night" ? `<p class="muted small">${esc(t("dz_night_dark"))}</p>` : ""}

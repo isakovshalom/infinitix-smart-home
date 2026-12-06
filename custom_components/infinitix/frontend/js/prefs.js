@@ -5,7 +5,7 @@
 import { esc } from "./util.js";
 import { UNASSIGNED, roomName, visibleEntities } from "./logic.js";
 
-export const EMPTY = () => ({ template: null, anim: "full", layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [] });
+export const EMPTY = () => ({ template: null, anim: "full", compact: false, layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [] });
 const ICONS = ["mdi:star-outline", "mdi:sofa", "mdi:bed", "mdi:silverware-fork-knife", "mdi:baby-face-outline", "mdi:desk", "mdi:car", "mdi:flower"];
 const SIZES = ["m", "l", "s"];
 
@@ -110,6 +110,10 @@ const move = (arr, id, d) => { const i = arr.indexOf(id), j = i + d; if (i < 0 |
 export async function editAct(app, act, el) {
   const id = el?.dataset?.room, p = app._prefs || EMPTY();
   if (act === "ed-toggle") { app._pedit = !app._pedit; app._dismissDrawer?.(); app._drawer = false; app._view = { name: "home" }; return app.render(); }
+  if (act === "ed-reset-all") {
+    const ok = await app._confirm(app.t("dz_reset_q"));
+    return ok.ok ? save(app, (n) => { const rooms = n.rooms; Object.assign(n, EMPTY()); n.rooms = rooms; }) : undefined;
+  }
   if (act === "ed-room") return openRoomModal(app, id || null);
   if (act === "ed-reset") {
     const ok = await app._confirm(app.t("ed_reset_q"));
@@ -129,7 +133,7 @@ export async function editAct(app, act, el) {
   if (act === "ed-del") { const ok = await app._confirm(app.t("ed_delete_q")); return ok.ok ? save(app, (n) => { n.rooms = n.rooms.filter((r) => r.id !== id); }) : undefined; }
   if (act === "ed-pref") { // design page: my template and animation
     const k = el.dataset.k, v = el.value ?? el.dataset.v;
-    return save(app, (n) => { if (k === "template") n.template = v || null; else if (k === "anim") n.anim = el.checked ? "full" : "off"; });
+    return save(app, (n) => { if (k === "template") n.template = v || null; else if (k === "anim") n.anim = el.checked ? "full" : "off"; else if (k === "compact") n.compact = !!el.checked; });
   }
 }
 

@@ -15,7 +15,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.16.0";
+const FRONTEND_VERSION = "0.17.0";
 
 export async function openSettings(app) {
   app._view = { name: "settings" };
@@ -43,6 +43,7 @@ export function renderSettings(app) {
   const opts = (items, cur) => items.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
   return `<div class="page">
     <h1>${esc(t("settings"))}</h1>
+    <div class="panel"><h2 style="margin-block-start:0">${esc(t("dz_title"))}</h2><p class="muted">${esc(t("dz_note"))}</p><button class="btn primary" data-act="tpl-open">${esc(t("dz_title"))}</button></div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("s_general"))}</h2>
       <div class="field"><label class="label" for="s-name">${esc(t("home_name"))}</label><input id="s-name" class="input" data-field="s.home.name" value="${esc(c.home.name)}" maxlength="60"></div>
       <div class="field"><label class="label">${esc(t("language"))}</label><select data-act="s-lang">${opts(LANGUAGES, c.home.language)}</select></div>

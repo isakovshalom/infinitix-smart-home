@@ -104,6 +104,12 @@ export const CSS = `
   :host(.tpl-signature) .ix-card[data-card="media_player"][data-mode="playing"]::before { animation: ixPulse 2.4s ease-in-out infinite; }
 }
 @keyframes ixPulse { 50% { opacity: .35; } }
+
+.pic-list { display: grid; gap: 8px; margin-block: var(--ix-sp-3); }
+.pic-row { position: relative; display: flex; align-items: center; gap: var(--ix-sp-3); padding: 6px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-md); background: var(--ix-surface); }
+.pic-th { position: relative; width: 96px; height: 54px; border-radius: 10px; overflow: hidden; flex: none; background: var(--ix-surface-2); }
+.pic-nm { flex: 1; display: grid; } .pic-pen { position: static !important; flex: none; }
+:host(.compact) { --ix-sp-4: 10px; --ix-sp-5: 12px; --ix-card-min: 160px; }
 /* ---------- personal edit mode (prefs.js) ---------- */
 :host(.no-anim) *, :host(.no-anim) *::before, :host(.no-anim) *::after { animation: none !important; transition: none !important; }
 .ed-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ix-sp-3); padding: var(--ix-sp-3) var(--ix-sp-4); margin-block-end: var(--ix-sp-4); border-radius: var(--ix-radius-md); background: var(--ix-soft); border: 1px dashed var(--ix-accent); }

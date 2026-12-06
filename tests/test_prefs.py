@@ -22,7 +22,8 @@ async def _call(ws, i, **kw):
 def test_validation_drops_junk_and_limits():
     v = prefs.valid({"template": "evil", "anim": "x", "layout": {"order": ["a", "a", "../x", 5, "b"], "hidden": "no", "size": {"a": "l", "b": "xl"}, "names": {"a": "  Hi   there ", "b": ""}},
                      "rooms": [{"id": "uabc", "name": " Kids ", "entities": ["light.a", "light.a", "bad id", 7]}, {"id": "room1", "name": "x"}, {"id": "uabc", "name": "dup"}]})
-    assert v["template"] is None and v["anim"] == "full"
+    assert v["template"] is None and v["anim"] == "full" and v["compact"] is False
+    assert prefs.valid({"compact": True})["compact"] is True and prefs.valid({"compact": "yes"})["compact"] is False
     assert v["layout"] == {"order": ["a", "b"], "hidden": [], "size": {"a": "l"}, "names": {"a": "Hi there"}}
     assert v["rooms"] == [{"id": "uabc", "name": "Kids", "icon": "", "entities": ["light.a"]}]
     assert len(prefs.valid({"rooms": [{"id": f"u{i}", "name": "n"} for i in range(50)]})["rooms"]) == prefs.MAX_ROOMS

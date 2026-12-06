@@ -24,6 +24,25 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.17.0 – INFINITIX Signature, phase 4: "Design and personalisation" hub (2026-12-07)
+**Built:** the design page became one hub, reachable from the menu and from Settings: home template; "only for me" (own template,
+animations on / off, compact view, edit mode, reset of all personal settings; personal rooms are kept on reset); pictures (home banner,
+opening screen, and a list of every room and scenario with its picture and a change button). New personal setting `compact`.
+
+**Verified**
+- pytest: 133 passed (validation test extended for `compact`). Node tests 24 passed. i18n he / en / ru identical.
+- Real Home Assistant 2026.11.1 + Chromium: administrator sees the hub with 4 picture rows and the personal controls; user "dana" sees the
+  personal controls and no picture section (no `design` permission); compact view switches on, "reset all" switches it off after a
+  confirmation, and it persists across a page reload.
+
+**Not verified / limits**
+- Technician *defaults* vs user adjustments are limited to: the home template is the default, a user's own choice overrides it. There is no
+  separate technician-only default for animations or compact view.
+- Gallery management is the picker inside the picture editor (6 styles x 12 kinds, original illustrations); there is no separate
+  upload library, and no licensed photographs yet.
+- Kiosk option, card-size choice for all cards, dark mode, tablet and touch were not covered or re-photographed.
+- Still not built: restyle of the remaining screens, user-created scenarios, drag-and-drop.
+
 ## 0.16.0 – INFINITIX Signature, phase 3: device cards that show their state (2026-12-07)
 **Built (Signature template only; other templates unchanged):** every card now carries its level and mode (`--lvl`, `data-mode`) and
 the Signature style draws them: light = warm glow and amber bulb that follow the brightness; shutters = slats lowering over the card with
