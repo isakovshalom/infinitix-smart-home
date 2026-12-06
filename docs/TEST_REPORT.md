@@ -24,6 +24,33 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.14.0 – INFINITIX Signature, phase 1: pictures for rooms and scenarios (2026-12-06)
+Scope of this release (phase 1 of the approved Signature brief): server-side pictures per room / scenario / home, built-in INFINITIX
+gallery, picture editor, room tiles + room header + scenario buttons with pictures. **Not in this release:** splash screen, hero banner
+picture, edit mode (drag / resize / hide), redesign of device cards (light, shutters, AC, alarm, cameras, music), the settings category
+"Design and personalisation", restyle of the remaining screens, the other gallery categories (kids, parking, hallway, gym, storage, floors).
+
+**Verified**
+- pytest (HA 2026.x test harness): **131 passed** (+5: image processing / resize / thumbnail / garbage refused, key + scene + parameter
+  validation, upload permission 403 for a normal user, serving + cache header, replace and clear delete the old files, traversal / bad
+  names refused, `save_config` cannot wipe pictures, 415 / 400 / 422 / 413 for bad type / key / content / size, subscription event).
+  Node parser tests: 20 passed. i18n he / en / ru key sets identical.
+- Real Home Assistant 2026.11.1 + Chromium (Playwright): administrator picks a gallery style and zoom, saves; uploads a 3000x2000 JPEG
+  (stored as 1920 px WebP + 480 px thumbnail); tiles show the thumbnail (naturalWidth 480), the room header shows the full image
+  (1920); user "dana" (no `design` permission) sees every picture, has no edit buttons, and her upload is answered 403; an
+  unauthenticated request for a picture is 401. Pictures and files survived a Home Assistant restart. A change made by the
+  administrator appeared in dana's already-open page within about 2.5 s without reload (event subscription).
+- No request to any host except Home Assistant itself came from INFINITIX code (the one external URL in the log is Home Assistant's own
+  frontend source-map reference).
+
+**Not verified / limits**
+- No licensed photographs: the gallery holds original illustrations (6 styles x 12 kinds) drawn by code. Licensed photos can be added later.
+- HEIC: Home Assistant ships Pillow without HEIC support, so the server answers 422 with a clear message; the browser cannot preview HEIC.
+- Camera capture depends on the browser / phone (the file input uses `capture`); not tried on a real phone.
+- Dark mode, tablet / kiosk layouts and the other templates with pictures were not re-photographed; real tablet performance not measured.
+- New permission `design` (default off for normal users; administrators always) is enforced on the server for upload, gallery choice,
+  adjustment and removal.
+
 ## 0.13.1 – named templates + INFINITIX Signature (2026-12-06)
 Templates now have brand names: **INFINITIX Core** (was Classic), **Midnight** (Night), **Atelier** (Hotel minimal) and the new **Signature**.
 Stored values stay `classic|night|hotel|signature`, so nothing saved earlier changes meaning.

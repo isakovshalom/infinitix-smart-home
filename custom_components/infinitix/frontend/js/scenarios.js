@@ -5,6 +5,7 @@
 // page only edits them; run times shown come from the server.  The OPS table below mirrors the
 // server allow-list in scenario_ops.py (the server validates again and is the authority).
 
+import { bgHTML, editBtn } from "./images.js";
 import { esc, locale, uid } from "./util.js";
 import { translateState } from "./cards.js";
 import { UNASSIGNED, isIncluded, roomName } from "./logic.js";
@@ -435,8 +436,10 @@ export function quickHTML(app) {
   if (!q.list.length && !admin) return "";
   const tiles = q.list.map((x) => {
     const bad = x.last_run && x.last_run.ran && !x.last_run.ok;
-    return `<button class="scn-tile ${q.busy === x.id ? "busy" : ""}" data-act="sc-quick" data-qid="${esc(x.id)}" ${q.busy ? "disabled" : ""}>
+    const key = `scenario:${x.id}`, bg = bgHTML(app, key), pen = editBtn(app, key, x.name, "living");
+    const tile = `<button class="scn-tile ${q.busy === x.id ? "busy" : ""} ${bg ? "has-bg" : ""}" data-act="sc-quick" data-qid="${esc(x.id)}" ${q.busy ? "disabled" : ""}>${bg}
       <span class="scn-ic" aria-hidden="true">${esc(x.icon || "✨")}</span><span class="scn-nm">${esc(x.name)}</span>${bad ? `<span class="scn-bad" role="img" aria-label="${esc(t("failed"))}">!</span>` : ""}</button>`;
+    return pen ? `<div class="rt-wrap sc-wrap">${tile}${pen}</div>` : tile;
   }).join("");
   const add = admin ? (q.list.length
     ? `<button class="scn-tile add" data-act="sc-quick-new"><span class="scn-ic" aria-hidden="true">＋</span><span class="scn-nm">${esc(t("sc_home_add"))}</span></button>`

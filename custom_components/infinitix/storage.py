@@ -61,6 +61,7 @@ def default_config() -> dict[str, Any]:
         "permissions": {"defaults": {"scan": True, "finance": False, "voice": True}, "users": {}},
         "voice_assistant": default_voice(),
         "template": "classic",
+        "images": {},
         "prices": {},
         "purchases": [],
         "technician": {},

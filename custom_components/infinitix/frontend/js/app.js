@@ -30,6 +30,7 @@ import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
+import { bindEditor, hydrate as hydrateImages, imageAct, subscribeImages } from "./images.js";
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
 import { renderCamerasPage, camerasAct, cameraField, resetCameras } from "./cameras.js";
@@ -68,6 +69,7 @@ export class InfinitixPanel extends HTMLElement {
     this._app.addEventListener("change", (e) => this._onChange(e));
     this._app.addEventListener("input", (e) => this._onInput(e));
     this._overlay.addEventListener("click", (e) => this._onOverlay(e));
+    bindEditor(this);
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); }
       else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
@@ -171,7 +173,7 @@ export class InfinitixPanel extends HTMLElement {
   _renderModal() {
     const m = this._modal;
     if (!m) { this._overlay.innerHTML = ""; return; }
-    this._overlay.innerHTML = `<div class="overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(m.title)}"><h3>${esc(m.title)}</h3>${m.body || ""}
+    this._overlay.innerHTML = `<div class="overlay"><div class="modal${m.wide ? " wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(m.title)}"><h3>${esc(m.title)}</h3>${m.body || ""}
       <div class="row">${m.actions.map((a) => `<button class="btn ${a.cls || ""}" data-ma="${esc(a.id)}">${esc(a.label)}</button>`).join("")}</div></div></div>`;
   }
   async _onOverlay(e) {
@@ -207,7 +209,7 @@ export class InfinitixPanel extends HTMLElement {
       this._loading = false;
       if (!this._cfg.wizard.completed && this._isAdmin) { startWizard(this); }
       else this.render();
-      if (!this._hass.__demo) subscribeShopping(this);
+      if (!this._hass.__demo) { subscribeShopping(this); subscribeImages(this); }
       if (this._isAdmin && !this._hass.__demo) {
         this._hass.connection.subscribeMessage(() => this._onRegistry(), { type: "infinitix/subscribe_registry" })
           .then((u) => { this._unsubRegistry = u; }).catch(() => {});
@@ -383,6 +385,7 @@ export class InfinitixPanel extends HTMLElement {
     const mb = this._app.querySelector("ha-menu-button");
     if (mb) { mb.hass = this._hass; mb.narrow = this._narrow; }
     fillSheet(this);
+    hydrateImages(this);
     this._postRender?.();
     this._postRender = null;
   }
@@ -493,6 +496,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("ls-")) return listsAct(this, act, el);
     if (act.startsWith("pm-")) return permsAct(this, act, el);
     if (act.startsWith("tpl-")) return templateAct(this, act, el);
+    if (act.startsWith("ig-")) return imageAct(this, act, el);
     if (act.startsWith("vc-")) return voiceAct(this, act, el);
     if (act.startsWith("vs-")) return voiceSettingsAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);

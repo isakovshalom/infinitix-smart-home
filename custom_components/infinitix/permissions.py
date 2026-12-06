@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
-KEYS = ("scan", "finance", "voice")
-DEFAULTS = {"scan": True, "finance": False, "voice": True}  # a normal user may scan and talk, but does not see prices / budget / spending
+KEYS = ("scan", "finance", "voice", "design")
+DEFAULTS = {"scan": True, "finance": False, "voice": True, "design": False}  # a normal user may scan and talk, but does not see prices / budget / spending
 MAX_USERS = 200
 
 

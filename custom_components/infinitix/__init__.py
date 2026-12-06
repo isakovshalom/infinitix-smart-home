@@ -27,6 +27,7 @@ from .scenarios import JEWISH_DOMAIN, ScenarioRunner
 from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
+from .images import ImageFileView, ImageUploadView
 from .receipt_view import ReceiptScanView
 from .websocket_api import async_register_commands
 
@@ -52,6 +53,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         )
         async_register_commands(hass)
         hass.http.register_view(ReceiptScanView())
+        hass.http.register_view(ImageUploadView())
+        hass.http.register_view(ImageFileView())
         domain_data["static_registered"] = True
     return True
 

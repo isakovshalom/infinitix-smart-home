@@ -33,7 +33,7 @@ from homeassistant.helpers import (
 
 from .camera_brands import async_add_brand, catalogue, detect_brand
 from .cameras import CameraError, async_add_camera, async_discover
-from . import permissions, receipts, voice_assistant
+from . import images, permissions, receipts, voice_assistant
 from .const import DOMAIN
 from .discovery import (
     collect_inventory,
@@ -122,6 +122,10 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_permissions_get,
         ws_permissions_set,
         ws_template_set,
+        ws_image_set_scene,
+        ws_image_params,
+        ws_image_clear,
+        ws_image_subscribe,
         ws_voice_get,
         ws_voice_set,
         ws_voice_discover,
@@ -183,6 +187,7 @@ def ws_get_config(hass, connection, msg) -> None:
     if not mgr:  # members and a locked technician never see other people's music choices or phone service names
         data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases")}
     data = {k: v for k, v in data.items() if k != "technician"}  # the hash never leaves the server
+    data["images"] = images.public(data.get("images", {}))
     perms = permissions.effective(_manager(hass).data, connection.user)
     if not perms["finance"]:  # money information is not sent to users who may not see it
         data = {k: v for k, v in data.items() if k not in ("prices", "purchases")}
@@ -245,6 +250,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["user_notify"] = _manager(hass).data.get("user_notify", {})  # edited via infinitix/user_notify/set
     clean["shopping_lists"] = _manager(hass).data.get("shopping_lists", {"connected": [], "default": None})  # edited only via infinitix/lists/*
     clean["permissions"] = _manager(hass).data.get("permissions", permissions.valid(None))  # edited only via infinitix/permissions/*
+    clean["images"] = _manager(hass).data.get("images", {})  # edited only via infinitix/image/* and the upload view
     clean["template"] = _manager(hass).data.get("template", "classic")  # edited only via infinitix/template/set
     clean["voice_assistant"] = _manager(hass).data.get("voice_assistant", voice_assistant.default_voice())  # edited only via infinitix/voice/*
     clean["shopping_aliases"] = _manager(hass).data.get("shopping_aliases", [])  # edited only via infinitix/shopping/learn|forget
@@ -1447,3 +1453,63 @@ async def ws_template_set(hass, connection, msg) -> None:
     manager.data["template"] = msg["template"]
     await manager.async_save()
     connection.send_result(msg["id"], {"template": msg["template"]})
+
+
+# ------------------------------------------------------------------ pictures of rooms / scenarios (0.14.0)
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/image/set_scene", vol.Required("key"): str, vol.Required("scene"): dict, vol.Optional("params"): dict})
+@_require_perm("design")
+@websocket_api.async_response
+async def ws_image_set_scene(hass, connection, msg) -> None:
+    """Choose a gallery illustration for a room / scenario (no upload involved)."""
+    try:
+        key, scene, params = images.valid_key(msg["key"]), images.valid_scene(msg["scene"]), images.valid_params(msg.get("params"))
+        await images.set_entry(hass, key, {"scene": scene, **params})
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_image", str(err))
+        return
+    connection.send_result(msg["id"], {"key": key})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/image/params", vol.Required("key"): str, vol.Required("params"): dict})
+@_require_perm("design")
+@websocket_api.async_response
+async def ws_image_params(hass, connection, msg) -> None:
+    """Adjust zoom / position / brightness / overlay of the picture a key already has."""
+    try:
+        key = images.valid_key(msg["key"])
+        cur = _manager(hass).data.get("images", {}).get(key)
+        if not cur:
+            raise ValueError("no picture is set for this item")
+        await images.set_entry(hass, key, {**{k: v for k, v in cur.items() if k in ("file", "scene")}, **images.valid_params({**cur, **msg["params"]})})
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_image", str(err))
+        return
+    connection.send_result(msg["id"], {"key": key})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/image/clear", vol.Required("key"): str})
+@_require_perm("design")
+@websocket_api.async_response
+async def ws_image_clear(hass, connection, msg) -> None:
+    """Back to the default picture."""
+    try:
+        key = images.valid_key(msg["key"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_image", str(err))
+        return
+    await images.set_entry(hass, key, None)
+    connection.send_result(msg["id"], {"key": key})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/image/subscribe"})
+@callback
+def ws_image_subscribe(hass, connection, msg) -> None:
+    """Tell every open panel (any signed-in user) that pictures changed, so devices stay in sync without a reload."""
+    from homeassistant.helpers.dispatcher import async_dispatcher_connect
+
+    @callback
+    def _forward() -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], {"changed": True}))
+
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, images.SIGNAL, _forward)
+    connection.send_result(msg["id"])

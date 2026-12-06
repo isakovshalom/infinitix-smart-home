@@ -9,6 +9,8 @@ import { personalCardsHTML } from "./mynotify.js";
 import { whatsOnHTML } from "./whatson.js";
 import { logCardHTML } from "./sheets.js";
 import { shopWidgetHTML } from "./shopsmart.js";
+import { bgHTML, editBtn } from "./images.js";
+import { defaultKind } from "./scenes.js";
 import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes, visibleRooms } from "./logic.js";
 
 let jobId = 0;
@@ -70,9 +72,12 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
 function roomTile(app, cfg, r) {
   const n = entitiesOfRoom(cfg, r.id).length;
   const tmp = roomTempText(app, cfg, r.id);
-  return `<button class="room-tile" data-act="open-room" data-room="${esc(r.id)}">
+  const name = roomName(r, app.t), key = `room:${r.id}`, bg = bgHTML(app, key, { kind: defaultKind(name) });
+  const tile = `<button class="room-tile ${bg ? "has-bg" : ""}" data-act="open-room" data-room="${esc(r.id)}">${bg}
     <div class="rt-top">${icon(r.icon || "mdi:door", "generic")}<span class="rt-meta" data-room-temp="${esc(r.id)}">${tmp}</span></div>
-    <div><div class="rt-name">${esc(roomName(r, app.t))}</div><div class="rt-meta">${n}</div></div></button>`;
+    <div><div class="rt-name">${esc(name)}</div><div class="rt-meta">${n}</div></div></button>`;
+  const pen = editBtn(app, key, name, defaultKind(name));
+  return pen ? `<div class="rt-wrap">${tile}${pen}</div>` : tile;
 }
 
 export function roomHTML(app, cfg, roomId, { back = true, title = true } = {}) {
@@ -81,11 +86,13 @@ export function roomHTML(app, cfg, roomId, { back = true, title = true } = {}) {
   if (!room) return `<div class="page"><div class="empty">${esc(t("none_in_room"))}</div></div>`;
   const groups = groupEntities(entitiesOfRoom(cfg, roomId));
   const tmp = roomTempText(app, cfg, roomId);
-  return `<div class="page">
-    <div class="row spread" style="margin-block-end:8px">
+  const rname = roomName(room, t), rkey = `room:${roomId}`, rbg = bgHTML(app, rkey, { kind: defaultKind(rname), thumb: false });
+  const head = `<div class="row spread" style="margin-block-end:8px">
       <div class="row">${back ? `<button class="iconbtn" data-act="go-home" aria-label="${esc(t("back"))}">${app.dir === "rtl" ? "→" : "←"}</button>` : ""}
-        ${title ? `<h1>${esc(roomName(room, t))}</h1>` : ""}</div>
-      <span class="muted" data-room-temp="${esc(roomId)}">${tmp}</span></div>
+        ${title ? `<h1>${esc(rname)}</h1>` : ""}</div>
+      <span class="muted" data-room-temp="${esc(roomId)}">${tmp}</span></div>`;
+  return `<div class="page">
+    ${rbg ? `<div class="rhero has-bg">${rbg}${head}${editBtn(app, rkey, rname, defaultKind(rname))}</div>` : head}
     ${groups.length ? groups.map((g) => `<h2>${esc(t(`g_${g.group}`))}</h2>${lazyGrid(app, g.items)}`).join("") : `<div class="empty">${esc(t("none_in_room"))}</div>`}
   </div>`;
 }

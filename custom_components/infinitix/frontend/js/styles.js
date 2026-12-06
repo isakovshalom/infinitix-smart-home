@@ -71,6 +71,39 @@ export const CSS = `
   :host(.tpl-signature) .ix-card, :host(.tpl-signature) .room-tile, :host(.tpl-signature) .lg-card { transition: transform .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s; }
   @media (hover: hover) { :host(.tpl-signature) .ix-card:hover, :host(.tpl-signature) .room-tile:hover { transform: translateY(-3px); } }
 }
+
+/* ---------- pictures of rooms and scenarios (images.js) ---------- */
+.has-bg { position: relative; overflow: hidden; isolation: isolate; color: #fff; }
+.has-bg > :not(.ix-bg):not(.ig-edit) { position: relative; z-index: 2; }
+.has-bg .rt-meta, .has-bg .rt-name, .has-bg .scn-nm, .has-bg h1, .has-bg .muted { color: #fff; text-shadow: 0 1px 3px rgba(2, 6, 24, .6); }
+.ix-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; background: var(--ix-surface-2); }
+.ix-bg > img, .ix-bg > svg { width: 100%; height: 100%; object-fit: cover; display: block; transform-origin: center;
+  transform: translate(calc(var(--x, 0) * 18%), calc(var(--y, 0) * 18%)) scale(var(--z, 1)); filter: brightness(var(--b, 1)); }
+.ix-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(2, 6, 24, var(--o, .35)), rgba(2, 6, 24, calc(var(--o, .35) * .25))); }
+.ix-bg.broken > img { display: none; }
+.rt-wrap { position: relative; display: flex; } .rt-wrap > .room-tile, .rt-wrap > .scn-tile { flex: 1; }
+.ig-edit { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 5; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; font-size: 17px;
+  background: rgba(2, 6, 24, .55); color: #fff; backdrop-filter: blur(4px); opacity: .85; }
+.ig-edit:hover, .ig-edit:focus-visible { opacity: 1; background: var(--ix-accent-ink, #00b6fe); }
+.sc-wrap .ig-edit { top: 4px; inset-inline-end: 4px; width: 28px; height: 28px; font-size: 13px; }
+.rhero { position: relative; border-radius: var(--ix-radius-lg); padding: var(--ix-sp-5) var(--ix-sp-4); min-height: 120px; display: flex; align-items: flex-end; margin-block-end: var(--ix-sp-4); }
+.rhero > .row { width: 100%; }
+.scn-tile.has-bg { min-height: 84px; }
+:host(.tpl-signature) .room-tile.has-bg { min-height: 150px; border: 0; }
+:host(.tpl-signature) .room-tile.has-bg .rt-top svg, :host(.tpl-signature) .room-tile.has-bg .rt-top * { color: #fff; }
+@media (prefers-reduced-motion: no-preference) { .ix-bg > img, .ix-bg > svg { transition: transform .6s cubic-bezier(.2, .7, .2, 1); } .room-tile.has-bg:hover .ix-bg > *, .scn-tile.has-bg:hover .ix-bg > * { transform: translate(calc(var(--x, 0) * 18%), calc(var(--y, 0) * 18%)) scale(calc(var(--z, 1) * 1.06)); } }
+/* editor */
+.modal.wide { width: min(640px, 100%); max-height: 92vh; overflow: auto; }
+.modal.wide > .row:last-child { position: sticky; bottom: calc(var(--ix-sp-5) * -1); background: var(--ix-surface); padding-block: var(--ix-sp-3); margin-block-end: calc(var(--ix-sp-5) * -1); }
+.ig-prev { position: relative; aspect-ratio: 16 / 9; border-radius: var(--ix-radius-md); overflow: hidden; touch-action: none; cursor: grab; color: #fff; margin-block-end: var(--ix-sp-3); isolation: isolate; }
+.ig-prev-t { position: absolute; inset-inline: 12px; bottom: 10px; z-index: 2; font-size: var(--ix-fs-lg); text-shadow: 0 1px 4px rgba(2, 6, 24, .7); }
+.ig-tabs, .ig-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: var(--ix-sp-3); }
+.ig-ths { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.ig-th { padding: 0; border: 2px solid var(--ix-border); border-radius: var(--ix-radius-md); overflow: hidden; background: var(--ix-surface); cursor: pointer; text-align: center; font-size: var(--ix-fs-sm); color: var(--ix-text); }
+.ig-th svg { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; } .ig-th.on { border-color: var(--ix-accent); }
+.ig-drop { border: 2px dashed var(--ix-border); border-radius: var(--ix-radius-md); padding: var(--ix-sp-5); text-align: center; }
+.ig-ranges { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 16px; margin-block-start: var(--ix-sp-3); }
+.ig-r { display: grid; gap: 2px; font-size: var(--ix-fs-sm); } .ig-r input { width: 100%; min-height: 32px; }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--ix-sp-4); margin-block: var(--ix-sp-4); }
 .tpl-card { text-align: start; display: flex; flex-direction: column; gap: var(--ix-sp-2); padding: var(--ix-sp-3); background: var(--ix-surface);
   border: 2px solid var(--ix-border); border-radius: var(--ix-radius-md); min-height: var(--ix-touch); }
