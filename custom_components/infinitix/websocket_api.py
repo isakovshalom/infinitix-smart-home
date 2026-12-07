@@ -43,6 +43,7 @@ from .discovery import (
 )
 from .portability import apply_import, export_config, plan_import, validate_export
 from . import alarms, lists, media, music, pairing, technician, user_notify
+from .auditlog import CATEGORIES as AUDIT_CATEGORIES
 from .validation import MAX_ALIASES, ConfigError, validate_aliases, validate_config, validate_scenarios, validate_user_notify
 
 
@@ -55,16 +56,38 @@ def _is_manager(hass: HomeAssistant, connection) -> bool:
     return connection.user.is_admin and technician.allowed(hass, _manager(hass).data, connection.user.id)
 
 
+def _audit(hass: HomeAssistant):
+    """The audit log (None while the integration is not loaded)."""
+    return hass.data.get(DOMAIN, {}).get("audit")
+
+
+def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = "", ok: bool = True) -> None:
+    log = _audit(hass)
+    if log is not None:
+        log.record(cat, action, user_id=connection.user.id, user_name=connection.user.name, detail=detail, ok=ok)
+
+
+# administrator commands that only read: they are not written to the audit log (it would drown the real changes)
+_AUDIT_SKIP = frozenset({
+    "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list",
+})
+
+
 def _require_tech(func):
     """Like websocket_api.require_admin, and additionally the technician login when one is set."""
 
     @wraps(func)
     def wrapper(hass, connection, msg):
+        kind = str(msg.get("type", "")).removeprefix("infinitix/")
         if not connection.user.is_admin:
+            _note(hass, connection, "denied", kind, ok=False)
             raise Unauthorized()
         if not technician.allowed(hass, _manager(hass).data, connection.user.id):
             connection.send_error(msg["id"], "technician_locked", "technician login required")
             return None
+        if kind not in _AUDIT_SKIP and (log := _audit(hass)) is not None:
+            log.record_command(connection.user, kind, msg)
         return func(hass, connection, msg)
 
     return wrapper
@@ -77,6 +100,7 @@ def _require_perm(key: str):
         @wraps(func)
         def wrapper(hass, connection, msg):
             if not permissions.allowed(_manager(hass).data, connection.user, key):
+                _note(hass, connection, "denied", str(msg.get("type", "")).removeprefix("infinitix/"), f"needs {key}", ok=False)
                 raise Unauthorized()
             return func(hass, connection, msg)
 
@@ -148,6 +172,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_shopping_learn,
         ws_shopping_forget,
         ws_tech_status,
+        ws_audit_list,
         ws_tech_login,
         ws_tech_lock,
         ws_tech_set,
@@ -186,6 +211,8 @@ def ws_get_config(hass, connection, msg) -> None:
     """Return the stored configuration (readable by every logged-in user)."""
     data = _manager(hass).data
     mgr = _is_manager(hass, connection)
+    if (log := _audit(hass)) is not None:
+        log.record_session(connection.user)
     if not mgr:  # members and a locked technician never see other people's music choices or phone service names
         data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases")}
     data = {k: v for k, v in data.items() if k != "technician"}  # the hash never leaves the server
@@ -651,6 +678,7 @@ async def ws_scenarios_quick_run(hass, connection, msg) -> None:
     if runner is None or scenario is None or not scenario.get("dashboard"):
         connection.send_error(msg["id"], "not_found", "no such dashboard scenario")
         return
+    _note(hass, connection, "config", "scenarios/quick_run", f"scenario_id={scenario['id']}")
     result = await runner.async_run(scenario["id"], reason=f"button:{connection.user.name}", force=True)
     connection.send_result(msg["id"], {"last_run": result})
 
@@ -674,6 +702,7 @@ def ws_alerts_list(hass, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_alerts_dismiss(hass, connection, msg) -> None:
     runner = _runner(hass)
+    _note(hass, connection, "config", "alerts/dismiss", f"scenario_id={msg['scenario_id']}")
     ok = bool(runner and await runner.async_dismiss(msg["scenario_id"]))
     if not ok:
         connection.send_error(msg["id"], "not_found", "no such active alert")
@@ -1058,6 +1087,26 @@ async def ws_user_notify_test(hass, connection, msg) -> None:
     connection.send_result(msg["id"], {"results": results})
 
 
+# ---- audit log ------------------------------------------------------------------------------------------------
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/audit/list",
+        vol.Optional("cat"): vol.In(AUDIT_CATEGORIES),
+        vol.Optional("before"): vol.All(int, vol.Range(min=1)),
+        vol.Optional("limit", default=100): vol.All(int, vol.Range(min=1, max=500)),
+    }
+)
+@_require_tech
+@callback
+def ws_audit_list(hass, connection, msg) -> None:
+    """Who did what (administrators with the technician login only).  There is deliberately no command to edit or clear it."""
+    log = _audit(hass)
+    if log is None:
+        connection.send_error(msg["id"], "not_loaded", "audit log is not loaded")
+        return
+    connection.send_result(msg["id"], log.list(msg.get("cat"), msg.get("before"), msg["limit"]))
+
+
 # ---- technician login ----------------------------------------------------------------------------------------
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/technician/status"})
@@ -1081,14 +1130,17 @@ async def ws_tech_login(hass, connection, msg) -> None:
         return
     left = technician.lockout_left(hass, uid)
     if left:
+        _note(hass, connection, "technician", "login_blocked", f"locked out, {left}s left", ok=False)
         connection.send_error(msg["id"], "locked_out", str(left))
         return
     ok = await hass.async_add_executor_job(technician.check_password, msg["password"], data["technician"])
     if not ok:
         lock_for = technician.register_failure(hass, uid)
+        _note(hass, connection, "technician", "login_locked_out" if lock_for else "login_failed", ok=False)
         connection.send_error(msg["id"], "locked_out" if lock_for else "wrong_password", str(lock_for or ""))
         return
     technician.unlock(hass, uid)
+    _note(hass, connection, "technician", "login")
     connection.send_result(msg["id"], {"unlocked": True, "minutes": technician.UNLOCK_SECONDS // 60})
 
 
@@ -1096,6 +1148,7 @@ async def ws_tech_login(hass, connection, msg) -> None:
 @callback
 def ws_tech_lock(hass, connection, msg) -> None:
     technician.lock(hass, connection.user.id)
+    _note(hass, connection, "technician", "lock")
     connection.send_result(msg["id"], {})
 
 
@@ -1123,8 +1176,11 @@ async def ws_tech_set(hass, connection, msg) -> None:
         ok = "current_password" in msg and await hass.async_add_executor_job(technician.check_password, msg["current_password"], manager.data["technician"])
         if not ok:
             lock_for = technician.register_failure(hass, uid)
+            _note(hass, connection, "technician", "password_change_refused", ok=False)
             connection.send_error(msg["id"], "locked_out" if lock_for else "wrong_password", str(lock_for or ""))
             return
+    changed = technician.has_password(manager.data)
+    _note(hass, connection, "technician", "password_removed" if new is None else "password_changed" if changed else "password_set")
     if new is None:
         manager.data["technician"] = {}
         technician.lock(hass, uid)
@@ -1452,8 +1508,10 @@ TEMPLATES = ("classic", "night", "hotel", "signature")
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/template/set", vol.Required("template"): vol.In(TEMPLATES)})
 @websocket_api.async_response
 async def ws_template_set(hass, connection, msg) -> None:
-    """The look of the whole household. Any signed-in user may choose it; the logo and brand colours are not part of a template."""
+    """The look of the whole household. Any signed-in user may choose it (a product decision, kept in 0.22.0; every change is now in the
+    audit log with who made it); the logo and brand colours are not part of a template."""
     manager = _manager(hass)
+    _note(hass, connection, "config", "template/set", f"template={msg['template']}")
     manager.data["template"] = msg["template"]
     await manager.async_save()
     connection.send_result(msg["id"], {"template": msg["template"]})
@@ -1468,6 +1526,7 @@ async def ws_image_set_scene(hass, connection, msg) -> None:
     try:
         key, scene, params = images.valid_key(msg["key"]), images.valid_scene(msg["scene"]), images.valid_params(msg.get("params"))
         await images.set_entry(hass, key, {"scene": scene, **params})
+        _note(hass, connection, "config", "image/set_scene", f"key={key}")
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_image", str(err))
         return
@@ -1498,6 +1557,7 @@ async def ws_image_clear(hass, connection, msg) -> None:
     """Back to the default picture."""
     try:
         key = images.valid_key(msg["key"])
+        _note(hass, connection, "config", "image/clear", f"key={key}")
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_image", str(err))
         return

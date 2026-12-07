@@ -25,6 +25,7 @@ import { smartAct, refreshShopWidget } from "./shopsmart.js";
 import { importAct } from "./shopimport.js";
 import { listsAct, loadLists, unwatch } from "./lists.js";
 import { permsAct } from "./perms.js";
+import { auditAct } from "./auditui.js";
 import { voiceAct, voiceHTML } from "./voice.js";
 import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
@@ -518,6 +519,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("im-")) return importAct(this, act, el);
     if (act.startsWith("ls-")) return listsAct(this, act, el);
     if (act.startsWith("pm-")) return permsAct(this, act, el);
+    if (act.startsWith("au-")) return auditAct(this, act, el);
     if (act.startsWith("tpl-")) return templateAct(this, act, el);
     if (act.startsWith("ig-")) return imageAct(this, act, el);
     if (act.startsWith("ed-sc-")) return sceneAct(this, act, el);

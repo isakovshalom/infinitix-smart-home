@@ -1,5 +1,6 @@
 // Settings (admin), "manage entities" editor, export / import with re-mapping.
 
+import { renderAuditPanel } from "./auditui.js";
 import { techPasswordPanel } from "./techlogin.js";
 import { resetScenarios } from "./scenarios.js";
 import { esc, clone } from "./util.js";
@@ -15,7 +16,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.21.4";
+const FRONTEND_VERSION = "0.22.0";
 
 export async function openSettings(app) {
   app._view = { name: "settings" };
@@ -57,6 +58,7 @@ export function renderSettings(app) {
       <p class="muted small">${esc(t("sidebar_hint"))}</p>
       <button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button></div>
     ${techPasswordPanel(app)}
+    ${renderAuditPanel(app)}
 
     ${renderPush(app)}
     ${renderListsPanel(app)}
@@ -85,7 +87,8 @@ export function renderSettings(app) {
         <button class="btn" data-act="s-import-pick">${esc(t("import"))}</button>
         <input type="file" accept="application/json,.json" data-act="s-import-file" hidden></div></div>
     ${app._import ? renderImport(app) : ""}
-    <p class="muted small">${esc(t("version"))}: ${FRONTEND_VERSION}</p></div>`;
+    <p class="muted small">${esc(t("version"))}: ${FRONTEND_VERSION}</p>
+    <p class="muted small">${esc(t("about_ha"))}</p></div>`;
 }
 
 // ------------------------------------------------------------------ manage entities

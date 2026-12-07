@@ -20,12 +20,14 @@ import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 
 MIN_LEN, MAX_LEN = 6, 128
 ITERATIONS = 260_000
 UNLOCK_SECONDS = 30 * 60
 MAX_FAILS = 5
 LOCKOUT_SECONDS = 5 * 60
+LOCK_STORAGE_KEY = "infinitix.techlock"  # wrong-password counters survive a restart, so a restart is not a way around the lockout
 
 
 def hash_password(password: str, salt: bytes | None = None) -> dict[str, str]:
@@ -52,6 +54,38 @@ def _state(hass: HomeAssistant) -> dict[str, dict]:
     return hass.data.setdefault("infinitix_technician", {"unlocked": {}, "fails": {}})
 
 
+def _lock_store(hass: HomeAssistant) -> Store:
+    st = _state(hass)
+    if "store" not in st:
+        st["store"] = Store(hass, 1, LOCK_STORAGE_KEY)
+    return st["store"]
+
+
+async def async_load_lockouts(hass: HomeAssistant) -> None:
+    """Restore the wrong-password counters and running lockouts saved before a restart."""
+    try:
+        saved = await _lock_store(hass).async_load() or {}
+    except Exception:  # a damaged file must not stop the integration; counters simply start from zero
+        saved = {}
+    now_wall, now_mono = time.time(), time.monotonic()
+    fails = _state(hass)["fails"]
+    for uid, rec in saved.items():
+        try:
+            count, until = int(rec["count"]), float(rec["until"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        left = until - now_wall
+        fails[uid] = (count, now_mono + left if left > 0 else 0.0)
+
+
+def _save_lockouts(hass: HomeAssistant) -> None:
+    def data() -> dict[str, Any]:
+        now_wall, now_mono = time.time(), time.monotonic()
+        return {uid: {"count": c, "until": now_wall + max(0.0, u - now_mono)} for uid, (c, u) in _state(hass)["fails"].items() if c or u > now_mono}
+
+    _lock_store(hass).async_delay_save(data, 1)
+
+
 def is_unlocked(hass: HomeAssistant, user_id: str, refresh: bool = True) -> bool:
     st = _state(hass)
     until = st["unlocked"].get(user_id, 0)
@@ -71,7 +105,8 @@ def allowed(hass: HomeAssistant, data: dict[str, Any], user_id: str, refresh: bo
 def unlock(hass: HomeAssistant, user_id: str) -> None:
     st = _state(hass)
     st["unlocked"][user_id] = time.monotonic() + UNLOCK_SECONDS
-    st["fails"].pop(user_id, None)
+    if st["fails"].pop(user_id, None) is not None:
+        _save_lockouts(hass)
 
 
 def lock(hass: HomeAssistant, user_id: str) -> None:
@@ -90,6 +125,8 @@ def register_failure(hass: HomeAssistant, user_id: str) -> int:
     count += 1
     if count >= MAX_FAILS:
         fails[user_id] = (0, time.monotonic() + LOCKOUT_SECONDS)
+        _save_lockouts(hass)
         return LOCKOUT_SECONDS
     fails[user_id] = (count, until)
+    _save_lockouts(hass)
     return 0

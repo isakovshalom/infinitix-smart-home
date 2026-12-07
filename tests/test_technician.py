@@ -88,3 +88,24 @@ def test_config_validation_keeps_only_a_well_formed_record():
     assert validate_config({})["technician"] == {}
     with pytest.raises(ConfigError):
         validate_config({"technician": {"salt": "x", "hash": "y"}})
+
+
+async def test_lockout_survives_a_restart(hass, hass_ws_client, hass_storage):
+    """0.22.0: the wrong-password counter and the 5-minute lockout are saved, so restarting is not a way around them."""
+    import time
+    from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
+
+    await _setup(hass)
+    admin = await hass_ws_client(hass)
+    await _call(admin, 1, type="infinitix/technician/set", password="correct horse")
+    await _call(admin, 2, type="infinitix/technician/lock")
+    for i in range(5):
+        await _call(admin, 10 + i, type="infinitix/technician/login", password="nope")
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)  # what HA does on shutdown: pending delayed saves are written
+    await hass.async_block_till_done()
+    saved = hass_storage[technician.LOCK_STORAGE_KEY]["data"]
+    assert saved and all(r["until"] > time.time() for r in saved.values())
+    technician._state(hass)["fails"].clear()  # what a restart does to memory
+    await technician.async_load_lockouts(hass)
+    r = await _call(admin, 30, type="infinitix/technician/login", password="correct horse")
+    assert r["error"]["code"] == "locked_out"

@@ -170,6 +170,18 @@ function makeHass() {
         case "infinitix/prices/list": return { prices: FIN() ? clone(prices) : {}, hidden: !FIN() };
         case "infinitix/prices/set": if (msg.price == null) delete prices[msg.name]; else prices[msg.name] = { price: msg.price, store: "" }; return { prices: clone(prices) };
         case "infinitix/receipt/status": return { available: true, has_ai: true, has_media_dir: true, ai_entities: IS_ADMIN ? [{ entity_id: "ai_task.demo", name: "Demo AI" }] : [] };
+        case "infinitix/audit/list": { // fictional entries, newest last in this table
+          const T = (m) => new Date(Date.now() - m * 60000).toISOString();
+          const all = [
+            { cat: "access", action: "login_new_device", user: "דנה כהן", detail: "iPhone של דנה", m: 600 }, { cat: "users", action: "user_created", user: "נועה", detail: "", m: 420 },
+            { cat: "users", action: "user_admin_changed", user: "נועה", detail: "False -> True", m: 419 }, { cat: "technician", action: "login_failed", user: "אבי הטכנאי", detail: "", ok: false, m: 200 },
+            { cat: "technician", action: "login", user: "אבי הטכנאי", detail: "", m: 198 }, { cat: "config", action: "permissions/set", user: "אבי הטכנאי", detail: "", n: 3, m: 190 },
+            { cat: "security", action: "alarm_control_panel.alarm_disarm", user: "דנה כהן", detail: "alarm_control_panel.home", m: 60 }, { cat: "security", action: "lock.unlock", user: "יוסי", detail: "lock.front_door", m: 30 },
+            { cat: "denied", action: "permissions/set", user: "נועה", detail: "", ok: false, m: 12 }, { cat: "access", action: "panel_open", user: "דנה כהן", detail: "admin", m: 2 },
+          ].map((e, i) => ({ id: i + 1, ts: T(e.m), ok: true, user_id: "u" + i, ...e }));
+          const rows = all.filter((e) => (!msg.cat || e.cat === msg.cat) && (!msg.before || e.id < msg.before));
+          return { entries: rows.slice(-(msg.limit || 100)).reverse(), more: false, total: all.length, max: 2000 };
+        }
         case "infinitix/permissions/get": return IS_ADMIN ? { mine: { scan: true, finance: true, voice: true }, keys: ["scan", "finance", "voice"], defaults: PERMS.defaults, users: [
           { id: "u1", name: "דנה כהן", is_admin: true, active: true, overrides: {}, effective: { scan: true, finance: true, voice: true } },
           ...[["u2", "יוסי כהן"], ["u3", "נועה כהן"]].map(([id, name]) => ({ id, name, is_admin: false, active: true, overrides: PERMS.users[id] || {}, effective: { ...PERMS.defaults, ...(PERMS.users[id] || {}) } }))] } : { mine: { scan: true, finance: false, voice: true }, keys: ["scan", "finance", "voice"] };

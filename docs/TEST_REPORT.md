@@ -24,6 +24,34 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.22.0 – audit log, lockout that survives a restart, attribution (2026-12-07)
+Follows the independent audit in `reports/audit/` (S-01, S-02, S-05, U-01, L-03, L-06). Nothing else in the product changed.
+
+**New: audit log** (`auditlog.py`, its own file `.storage/infinitix.audit`, newest 2,000 entries, no command to edit or clear it, visible only to an
+administrator who passed the technician login, shown in Settings with filters, "more", and a CSV download that neutralises spreadsheet formulas).
+It records: panel opened (once per 6 h per person), **new device signed in** (a new refresh token, checked once a minute), session ended, technician
+login ok / wrong password / blocked / locked out / lock, technician password set / changed / removed / refused, **user created / removed / renamed /
+administrator or active changed**, **long-lived token created / deleted**, **alarm armed / disarmed and lock locked / unlocked by a signed-in person**
+(entity only, never the code), every administrator command that changes something (command name + entity / key / scenario id, never the payload;
+the same change repeated within a minute is one line "x3"), dashboard scenario pressed, look of the house, pictures, alert dismissed, and attempts
+by a non-administrator (denied).
+**Limits, by design of Home Assistant:** a failed sign-in to an account is not visible to an integration; "who" created or changed a user is not
+known (the event carries no actor); a login that re-uses an existing token (the phone app) is not a new sign-in. The log is not tamper-proof
+against someone with access to the server's files.
+
+**Changed:** the technician wrong-password counter and the 5-minute lockout are saved (`.storage/infinitix.techlock`), so a restart no longer resets
+them. Phone microphone button and the image-edit button are 44 px (the small edit button on dense tiles keeps its look and gets a larger tap area).
+A Home Assistant attribution / trademark line in Settings and `THIRD_PARTY_NOTICES.md` in the integration folder.
+**Not changed on purpose:** any signed-in user can still choose the look of the house (a product decision recorded in the test suite); it is now logged.
+Alert dismissal and shopping-alias learning stay open to every signed-in user; dismissal is logged.
+
+**Verified:** pytest **144 passed** (+10: 9 audit, 1 lockout restart), node **29 passed** (+3), key parity he/en/ru for the new strings.
+Live HA 2026.11.1: creating / renaming / promoting / deleting a user through HA's own API appears as four entries; a new sign-in (Dana, Admin) appears
+within a minute; `alarm_disarm` with a code and `lock.unlock` through the WebSocket are logged without the code; the panel in Chromium shows the rows,
+the "users" filter and the CSV download; the two page errors on load come from Home Assistant's own frontend (`frontend_latest/app.*.js`) and were there before.
+**Not verified:** real phones and tablets, a real alarm / lock, an installation with many users, behaviour after months of use (rotation is unit-tested),
+dark mode of the new panel.
+
 ## 0.21.4 – back to the HTTPS voice path (2026-12-07)
 Owner decision: Roni should use the system's speech engine over a secure (HTTPS) connection, with OpenAI as the speech-to-text engine;
 the owner handles the secure connection. The 0.21.3 browser fallback for a missing HTTPS connection is **removed**: on an `http://` page Roni

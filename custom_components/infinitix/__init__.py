@@ -27,6 +27,8 @@ from .scenarios import JEWISH_DOMAIN, ScenarioRunner
 from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
+from . import technician
+from .auditlog import AuditLog
 from .images import ImageFileView, ImageUploadView
 from .receipt_view import ReceiptScanView
 from .websocket_api import async_register_commands
@@ -64,6 +66,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager = ConfigManager(hass)
     await manager.async_load()  # raises (entry fails to load) on a newer-than-known schema
     domain_data["manager"] = manager
+    await technician.async_load_lockouts(hass)
+    audit = AuditLog(hass)
+    await audit.async_load()
+    domain_data["audit"] = audit
+    await audit.async_start()
+    entry.async_on_unload(audit.async_stop)
     domain_data["options"] = _options(entry)
 
     await _async_register_panel(hass, entry)
@@ -142,6 +150,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("shopping", None)
     hass.data[DOMAIN].pop("push", None)
     hass.data[DOMAIN].pop("manager", None)
+    hass.data[DOMAIN].pop("audit", None)
     hass.data[DOMAIN].pop("options", None)
     return True
 

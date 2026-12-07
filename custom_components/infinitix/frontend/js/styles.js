@@ -158,7 +158,7 @@ export const CSS = `
 .ix-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(2, 6, 24, var(--o, .35)), rgba(2, 6, 24, calc(var(--o, .35) * .25))); }
 .ix-bg.broken > img { display: none; }
 .rt-wrap { position: relative; display: flex; } .rt-wrap > .room-tile, .rt-wrap > .scn-tile { flex: 1; }
-.ig-edit { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 5; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; font-size: 17px;
+.ig-edit { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 5; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; font-size: 17px;
   background: rgba(2, 6, 24, .55); color: #fff; backdrop-filter: blur(4px); opacity: .85; }
 .ig-edit:hover, .ig-edit:focus-visible { opacity: 1; background: var(--ix-accent-ink, #00b6fe); }
 .sc-wrap .ig-edit { top: 4px; inset-inline-end: 4px; width: 28px; height: 28px; font-size: 13px; }
@@ -469,7 +469,7 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 @media (max-width: 700px) {
   .vc-dock { inset-block-start: calc(env(safe-area-inset-top, 0px) + 3px); inset-block-end: auto; inset-inline-end: 8px; padding: 0; gap: 0; background: transparent; box-shadow: none; z-index: 40; }
   .vc-dock .vc-name, .vc-dock .vc-dot { display: none; }
-  .vc-fab { width: 38px; height: 38px; font-size: 18px; box-shadow: 0 2px 8px rgba(2, 6, 24, .25); }
+  .vc-fab { width: 44px; height: 44px; font-size: 18px; box-shadow: 0 2px 8px rgba(2, 6, 24, .25); }
   .vc-sheet { inset-block-end: auto; inset-block-start: 52px; inset-inline-end: 8px; }
 }
 .vc-sheet { position: fixed; z-index: 31; inset-block-end: 90px; inset-inline-end: 20px; width: min(440px, calc(100vw - 32px)); background: var(--ix-surface); color: var(--ix-text); border-radius: var(--ix-radius-lg); box-shadow: var(--ix-shadow); padding: var(--ix-sp-4); }
@@ -644,4 +644,13 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .mode-desktop .topbar { padding-inline-end: 72px; }
 .mode-desktop .topbar .nav.sections { justify-content: center; }
 .mode-desktop .topbar .nav.sections .tab .ti { display: inline-grid; place-items: center; }
+/* audit log (0.22.0) */
+.au-list { display: grid; gap: 6px; margin-block-start: 10px; max-height: 520px; overflow: auto; }
+.au-row { display: grid; grid-template-columns: 9.5em 1fr; gap: 10px; padding: 8px 10px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-sm); background: var(--ix-surface); }
+.au-row.bad { border-color: var(--ix-warn, #f5a524); }
+.au-when { color: var(--ix-muted, #5b6b7f); font-size: .82rem; }
+.au-detail { overflow-wrap: anywhere; direction: ltr; text-align: start; }
+@media (max-width: 560px) { .au-row { grid-template-columns: 1fr; gap: 2px; } }
+/* small hit areas on dense tiles: the visible size stays, the tappable area grows to 44px */
+.sc-wrap .ig-edit::after { content: ""; position: absolute; inset: -8px; }
 `;
