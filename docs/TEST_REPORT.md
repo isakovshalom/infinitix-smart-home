@@ -24,6 +24,22 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.21.4 – back to the HTTPS voice path (2026-12-07)
+Owner decision: Roni should use the system's speech engine over a secure (HTTPS) connection, with OpenAI as the speech-to-text engine;
+the owner handles the secure connection. The 0.21.3 browser fallback for a missing HTTPS connection is **removed**: on an `http://` page Roni
+shows "this browser or connection does not support the microphone (HTTPS needed)" again. The older fallback is kept: if the pipeline has no
+speech-to-text engine, the browser recogniser is used and Roni says so. The "no speech-to-text engine found" text in the voice settings now
+explains how to get one.
+
+**Facts about OpenAI speech-to-text (web search, not tested here):** Home Assistant's own OpenAI integration is a conversation agent; a
+speech-to-text entity for OpenAI Whisper comes from a **community integration** (for example `openai_stt` or `ha-openai-whisper-stt-api`,
+installed through HACS), or from a Wyoming OpenAI proxy. No code change in INFINITIX is needed: once such an `stt.*` entity exists it is listed
+in the voice settings (Technician: voice assistant) and can be chosen, or used by "create a dedicated pipeline". Hebrew quality and
+cost depend on the OpenAI model and were not tested. I did not install or test any of these components.
+
+**Verified:** page without microphone access shows the HTTPS message and nothing else (Chromium, live HA); pytest 134, node 26, key parity.
+**Not verified:** a real HTTPS install, a real OpenAI STT component, Hebrew speech through it.
+
 ## 0.21.3 – Roni microphone works without HTTPS (2026-12-07)
 Owner's photo showed Roni's message "this browser or connection does not support the microphone (secure connection / HTTPS needed)".
 Browsers only give `getUserMedia` to HTTPS pages (or localhost), so the Assist-pipeline path cannot start on an `http://192.168...`
