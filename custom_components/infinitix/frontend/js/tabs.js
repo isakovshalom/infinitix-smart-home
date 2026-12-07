@@ -21,11 +21,14 @@ const TABS = [
   ["more", "nav-more", "mdi:dots-horizontal", "nav_more"],
 ];
 
-export function phoneBarHTML(app) {
+/** The five section buttons.  Phone and tablet show them in a bottom bar; desktop shows them in the top bar. */
+export function sectionTabsHTML(app) {
   const cur = tabOf(app._view.name), { t } = app;
-  return `<nav class="bottombar fixed5" aria-label="${esc(t("nav_main"))}">${TABS.map(([id, act, ic, key]) =>
-    `<button class="tab" data-act="${act}" aria-current="${cur === id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(ic, "generic")}</span><span>${esc(t(key))}</span></button>`).join("")}</nav>`;
+  return TABS.map(([id, act, ic, key]) =>
+    `<button class="tab" data-act="${act}" aria-current="${cur === id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(ic, "generic")}</span><span>${esc(t(key))}</span></button>`).join("");
 }
+
+export const phoneBarHTML = (app) => `<nav class="bottombar fixed5" aria-label="${esc(app.t("nav_main"))}">${sectionTabsHTML(app)}</nav>`;
 
 const head = (t, title) => `<div class="row spread" style="margin-block-end:8px"><h1>${esc(title)}</h1></div>`;
 

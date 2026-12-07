@@ -29,7 +29,7 @@ import { voiceAct, voiceHTML } from "./voice.js";
 import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
-import { phoneBarHTML, roomsPageHTML, scenesPageHTML, securityPageHTML, morePageHTML } from "./tabs.js";
+import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityPageHTML, morePageHTML } from "./tabs.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
 import { showSplash } from "./splash.js";
@@ -98,7 +98,7 @@ export class InfinitixPanel extends HTMLElement {
 
   connectedCallback() {
     this._langAttrs(); // attributes must not be set in the constructor (custom element rules)
-    this._onResize = () => { clearTimeout(this._rz); this._rz = setTimeout(() => { if (!this._loading && this._curMode && this._mode() !== this._curMode) this.render(); }, 150); };
+    this._onResize = () => { this._fitDock(); clearTimeout(this._rz); this._rz = setTimeout(() => { if (!this._loading && this._curMode && this._mode() !== this._curMode) this.render(); }, 150); };
     window.addEventListener("resize", this._onResize);
     this._onVis = () => { if (!document.hidden && this._cfg && !this._loading) loadLists(this, true); }; // back from Home Assistant's own pages: refresh the lists
     document.addEventListener("visibilitychange", this._onVis);
@@ -271,6 +271,12 @@ export class InfinitixPanel extends HTMLElement {
   }
 
   // ------------------------------------------------------------ rendering
+  /** The panel sits beside Home Assistant's own sidebar; the fixed microphone must sit in the panel's corner, not the window's. */
+  _fitDock() {
+    const r = this.getBoundingClientRect(), w = window.innerWidth;
+    this.style.setProperty("--ix-vend", `${Math.max(0, Math.round(this.dir === "rtl" ? r.left : w - r.right))}px`);
+  }
+
   render() {
     this._token++;
     this._lazy = [];
@@ -284,6 +290,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (!this._cfg.wizard.completed && !this._isAdmin) html = `<div class="content"><div class="page"><div class="empty">${esc(this.t("setup_needed_user"))}</div></div></div>`;
     else html = this._shell();
     this._app.innerHTML = html;
+    this._fitDock();
     const sc = this._app.querySelector(".content");
     if (sc) sc.scrollTop = key === this._viewKey ? prevScroll : 0;
     this._viewKey = key;
@@ -330,11 +337,13 @@ export class InfinitixPanel extends HTMLElement {
 
     const mode = this._mode(); this._curMode = mode;
     const phone = mode === "mobile";
-    const hideNav = !phone && dash && cfg.tablet.hide_nav && !this._navShown;
+    const bar5 = phone || (mode === "tablet" && !rail); // phone and tablet: fixed bottom bar
+    const hideNav = !bar5 && dash && cfg.tablet.hide_nav && !this._navShown;
     const menu = menuButton(this);
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(r.icon || "mdi:door", "generic")}</span><span>${esc(roomName(r, t))}</span></button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon("mdi:home-variant-outline", "generic")}</span><span>${esc(t("home"))}</span></button>`;
-    const nav = dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "design" || v === "prices"
+    const deskTabs = mode === "desktop" && !rail && !stage;
+    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
@@ -350,7 +359,7 @@ export class InfinitixPanel extends HTMLElement {
         <nav class="rail-nav">${homeTab}${roomTabs}</nav><div class="rail-admin">${menu}</div></aside>
         <main class="content layout-rail">${content}</main></div>${floating}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
     }
-    if (phone) { // phone: slim top bar, navigation at the thumb at the bottom
+    if (bar5) { // phone / tablet: slim top bar, navigation at the thumb at the bottom
       const bar = v === "wizard" ? "" : phoneBarHTML(this);
       return `${banner}<header class="topbar">${brand}</header><main class="content layout-${esc(layout)}">${content}</main>${bar}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
     }

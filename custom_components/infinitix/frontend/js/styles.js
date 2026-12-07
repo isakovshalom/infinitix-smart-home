@@ -630,4 +630,18 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .room-tile.last { outline: 2px solid color-mix(in srgb, var(--ix-accent) 70%, transparent); outline-offset: 2px; }
 .more-list .dm-group { margin-block-end: 8px; }
 .more-list .dm-item { width: 100%; }
+/* 0.21.1 tablet + desktop: the microphone sits in the top corner everywhere; tablets get the bottom bar, desktops get the five sections in the top bar */
+@media (min-width: 701px) {
+  .vc-dock { inset-block-start: calc(env(safe-area-inset-top, 0px) + 8px); inset-block-end: auto; inset-inline-end: calc(12px + var(--ix-vend, 0px)); padding: 0; gap: 0; background: transparent; box-shadow: none; z-index: 40; }
+  .vc-dock .vc-name, .vc-dock .vc-dot { display: none; }
+  .vc-fab { width: 46px; height: 46px; box-shadow: 0 2px 8px rgba(2, 6, 24, .25); }
+  .vc-sheet { inset-block-end: auto; inset-block-start: 62px; inset-inline-end: calc(12px + var(--ix-vend, 0px)); }
+}
+.mode-tablet .topbar { justify-content: center; padding-block: 10px; }
+.mode-tablet .content { padding-block-end: calc(104px + env(safe-area-inset-bottom)); }
+.mode-tablet .bottombar.fixed5 { justify-content: center; gap: 8px; }
+.mode-tablet .bottombar.fixed5 .tab { flex: 0 1 190px; min-height: 64px; font-size: 1rem; }
+.mode-desktop .topbar { padding-inline-end: 72px; }
+.mode-desktop .topbar .nav.sections { justify-content: center; }
+.mode-desktop .topbar .nav.sections .tab .ti { display: inline-grid; place-items: center; }
 `;

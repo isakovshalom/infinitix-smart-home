@@ -24,6 +24,19 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.21.1 – tablet and desktop navigation, microphone corner (2026-12-07)
+From the owner's tablet photo: the Roni microphone sat at the bottom-left on tablets and desktops and got in the way, and tablets had
+no bottom buttons. Now: **tablet** uses the same fixed bottom bar as the phone (Home, Rooms, Scenarios, Security, More; larger, centred;
+the "hide navigation on tablet" option no longer hides it). **Desktop** shows the same five sections in the top bar instead of one tab per
+room. The **microphone** is a round button in the top corner in every mode (the name pill is gone above 700 px, as on phones). Because the
+panel sits beside Home Assistant's own sidebar, the button is offset by the panel's position (`--ix-vend`, updated on render and resize)
+so it never lands on HA's sidebar. Kiosk / rail layout keeps its side rail.
+
+**Verified** (Chromium against live HA 2026.11.1, admin): tablet 800x1280 – five bottom buttons, mic top corner; desktop 1400x900 – five
+top-bar sections, mic at the panel corner (x=268, next to HA's 256 px sidebar), Scenarios highlights; phone unchanged. pytest 134, node 26.
+**Not verified:** a real tablet or the companion app (the photo shows the old build); kiosk rail layout; dark mode; RTL vs LTR dock offset
+checked in Hebrew only.
+
 ## 0.21.0 – fixed bottom navigation on phones (2026-12-07)
 The phone bar is now five fixed buttons that never change with the number of rooms: **Home, Rooms, Scenarios, Security, More**.
 Rooms: one screen with all room tiles (the last room you opened is outlined). Scenarios: home scenarios flagged by the admin,
