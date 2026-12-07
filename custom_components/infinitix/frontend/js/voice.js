@@ -37,7 +37,7 @@ export function voiceHTML(app) {
   if (!s.open) return dock;
   const phase = s.phase;
   let body = "";
-  if (phase === "listening") body = `${bars()}<p class="vc-state" role="status">${esc(t("vv_listening", { n: name }))}</p>${s.partial ? `<p class="muted"><q>${esc(s.partial)}</q></p>` : ""}
+  if (phase === "listening") body = `${bars()}<p class="vc-state" role="status">${esc(t("vv_listening", { n: name }))}</p>${s.partial ? `<p class="muted"><q>${esc(s.partial)}</q></p>` : ""}${s.viaBrowser ? `<p class="muted small">${esc(t(s.viaBrowser === "mic_unsupported" ? "vv_browser_stt_https" : "vv_browser_stt_nostt"))}</p>` : ""}
     <div class="row"><button class="btn primary" data-act="vc-stop">${esc(t("vv_stop"))}</button><button class="btn" data-act="vc-cancel">${esc(t("cancel"))}</button></div>`;
   else if (phase === "thinking") body = `<div class="vc-think" aria-hidden="true"><span></span><span></span><span></span></div><p class="vc-state" role="status">${esc(t("vv_thinking", { n: name }))}</p>${s.heard ? `<p class="muted small">${esc(t("vc_heard"))}: <q>${esc(s.heard)}</q></p>` : ""}`;
   else if (phase === "confirm") body = `<p class="vc-state" role="alert">${esc(t("vv_confirm", { x: s.confirm.entities.join(", ") }))}</p><div class="row"><button class="btn primary" data-act="vc-yes">${esc(t("vv_yes"))}</button><button class="btn" data-act="vc-no">${esc(t("vv_no"))}</button></div>`;
@@ -60,15 +60,21 @@ const fail = (app, e) => set(app, { phase: "error", err: toErr(e), heard: V(app)
 async function activate(app) {
   const s = V(app), cfg = s.cfg;
   stopAudio();
-  Object.assign(s, { open: true, phase: "listening", heard: "", reply: "", err: null, partial: "", confirm: null, ttsErr: null, ctl: {} });
+  Object.assign(s, { viaBrowser: null, open: true, phase: "listening", heard: "", reply: "", err: null, partial: "", confirm: null, ttsErr: null, ctl: {} });
   app.render();
   const onLevel = (lvl) => app._app.querySelector(".vc-wave")?.style.setProperty("--lvl", String(Math.min(1, lvl * 8)));
   let text = "";
   try {
     try { text = await listenViaPipeline(app, cfg, s.ctl, { onLevel }); }
     catch (e) {
-      // no speech-to-text in the pipeline: use the browser's recogniser instead (the technician sees this in diagnostics)
-      if (e.code === "stt_unavailable") { report(app, "stt-fallback-browser", true, 0); text = await browserListen(app, s.ctl); } else throw e;
+      // No secure connection (HTTPS), or no speech-to-text in the pipeline: use the browser's own recogniser instead
+      // (the technician sees this in diagnostics).  If the browser has none either, show the original, clearer reason.
+      if (e.code === "stt_unavailable" || e.code === "mic_unsupported") {
+        report(app, "stt-fallback-browser", true, 0, e.code);
+        s.viaBrowser = e.code; app.render();
+        try { text = await browserListen(app, s.ctl); }
+        catch (e2) { if (e2.code === "stt_unavailable") throw e; throw e2; }
+      } else throw e;
     }
   } catch (e) { if (e.code === "cancelled") return set(app, { open: false, phase: "idle" }); return fail(app, e); }
   if (!text.trim()) return fail(app, { code: "nothing_heard" });

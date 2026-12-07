@@ -24,6 +24,23 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.21.3 – Roni microphone works without HTTPS (2026-12-07)
+Owner's photo showed Roni's message "this browser or connection does not support the microphone (secure connection / HTTPS needed)".
+Browsers only give `getUserMedia` to HTTPS pages (or localhost), so the Assist-pipeline path cannot start on an `http://192.168...`
+address. Now, when the microphone cannot start for that reason (`mic_unsupported`), or the pipeline has no speech-to-text, Roni uses the
+browser's own recogniser (`SpeechRecognition`, the same one the shopping-list microphone uses), then sends the text to the conversation
+agent as usual. The window says why ("recognised by the browser because the connection is not secure"). If the browser has no recogniser
+either, the original clear message is shown. A denied permission is still reported as denied. The technician's diagnostics log the
+fallback (`stt-fallback-browser`, with the reason).
+
+**Verified** (Chromium, live HA 2026.11.1): with `navigator.mediaDevices` removed (what an insecure page looks like) and a fake
+`SpeechRecognition` that returns "מה השעה": the note appears while listening, the text is sent, Roni answers "9:31 …". pytest 134, node 26,
+he / en / ru key parity.
+**Not verified:** real Chrome / Android recognition on an `http://` address (it depends on the browser: Chrome asks for permission
+each time on a non-secure page and needs Google's online service; Safari / iOS and some Android WebViews, including the companion app,
+may have no `SpeechRecognition` at all, so there Roni still shows the "needs HTTPS" message). Hebrew accuracy of the browser recogniser.
+A page opened through `http://` still cannot use the wake word or the system's own speech engine: that needs HTTPS.
+
 ## 0.21.2 – "Home Assistant" / "HA" replaced by INFINITIX in the user and technician UI (2026-12-07)
 Owner request: the words Home Assistant / HA should read INFINITIX everywhere the user or technician sees text. Done in all three
 languages (he / en / ru: the i18n files, about 330 strings), in the provider label of the voice settings, in the demo data and in the
