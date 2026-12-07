@@ -103,7 +103,7 @@ def process(blob: bytes, dest: Path) -> str:
             bg.paste(img, mask=img.getchannel("A"))
             img = bg
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, SyntaxError) as err:
-        raise ValueError("this file is not a readable JPEG, PNG or WebP picture (HEIC needs a Home Assistant with HEIC support)") from err
+        raise ValueError("this file is not a readable JPEG, PNG or WebP picture (HEIC needs a INFINITIX with HEIC support)") from err
     name = uuid.uuid4().hex
     dest.mkdir(parents=True, exist_ok=True)
     big = img.copy()

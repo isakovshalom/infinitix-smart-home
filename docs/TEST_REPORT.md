@@ -24,6 +24,21 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.21.2 – "Home Assistant" / "HA" replaced by INFINITIX in the user and technician UI (2026-12-07)
+Owner request: the words Home Assistant / HA should read INFINITIX everywhere the user or technician sees text. Done in all three
+languages (he / en / ru: the i18n files, about 330 strings), in the provider label of the voice settings, in the demo data and in the
+server messages that reach the screen (lists, receipts, images, phone notifications, the default voice agent name). Sentences that
+turned self-contradictory ("INFINITIX does not keep what is sent to INFINITIX") were reworded by hand (camera password, Halacha times,
+technician-lock honesty note, voice entity exposure, list creation, alarm and music notes, notification services).
+
+**Verified:** pytest 134 passed, node 26 passed, he / en / ru key parity, no "Home Assistant" or "HA" text left in the i18n files.
+**Not changed on purpose:** code identifiers and service names (`homeassistant.turn_on`, `ha-icon`, `conversation.home_assistant`, the
+`homeassistant.local` URL example), code comments and documentation, the word **Assist** (HA's voice feature) and **Music Assistant**
+(a separate product), and the names of other Home Assistant products shown by Home Assistant itself.
+**Things to review:** a few instructions now name INFINITIX where the real step happens in Home Assistant: "install the INFINITIX app on
+your phone" (the phone app is still Home Assistant's companion app), "Open in INFINITIX" buttons that lead to Home Assistant's own screens,
+and "reset from INFINITIX" for a forgotten technician password. Not screenshot-checked screen by screen.
+
 ## 0.21.1 – tablet and desktop navigation, microphone corner (2026-12-07)
 From the owner's tablet photo: the Roni microphone sat at the bottom-left on tablets and desktops and got in the way, and tablets had
 no bottom buttons. Now: **tablet** uses the same fixed bottom bar as the phone (Home, Rooms, Scenarios, Security, More; larger, centred;

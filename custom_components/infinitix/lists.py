@@ -102,7 +102,7 @@ def discover(hass: HomeAssistant, data: dict[str, Any]) -> list[dict[str, Any]]:
 def _ref_for(hass: HomeAssistant, entity_id: str) -> dict[str, Any]:
     entry = er.async_get(hass).async_get(entity_id)
     if entry is None and hass.states.get(entity_id) is None:
-        raise ListError("not_found", "no such to-do list in Home Assistant")
+        raise ListError("not_found", "no such to-do list in INFINITIX")
     return {"id": entry.id if entry else None, "entity_id": entity_id}
 
 
@@ -173,19 +173,19 @@ async def async_create(hass: HomeAssistant, name: str) -> dict[str, Any]:
     try:
         result = await hass.config_entries.flow.async_init("local_todo", context={"source": "user"})
         if result.get("type") != "form":
-            raise ListError("flow_failed", "Home Assistant's Local To-do is not available")
+            raise ListError("flow_failed", "INFINITIX's Local To-do is not available")
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"todo_list_name": name})
     except ListError:
         raise
     except Exception as err:  # noqa: BLE001 - unknown flow / not installed / invalid
-        raise ListError("flow_failed", f"could not start Home Assistant's Local To-do: {err}"[:300]) from err
+        raise ListError("flow_failed", f"could not start INFINITIX's Local To-do: {err}"[:300]) from err
     if result.get("type") == "abort":
         reason = result.get("reason", "")
         raise ListError("exists" if reason == "already_configured" else "flow_failed",
-                        "a list with this name already exists in Home Assistant" if reason == "already_configured" else f"Home Assistant refused: {reason}")
+                        "a list with this name already exists in INFINITIX" if reason == "already_configured" else f"INFINITIX refused: {reason}")
     entry = result.get("result")
     if result.get("type") != "create_entry" or entry is None:
-        raise ListError("flow_failed", "Home Assistant did not create the list")
+        raise ListError("flow_failed", "INFINITIX did not create the list")
     reg = er.async_get(hass)
     for _ in range(40):  # the entity appears a moment after the entry is set up
         found = [e for e in er.async_entries_for_config_entry(reg, entry.entry_id) if e.domain == "todo"]
@@ -202,7 +202,7 @@ def rename(hass: HomeAssistant, entity_id: str, name: str) -> dict[str, Any]:
     reg = er.async_get(hass)
     entry = reg.async_get(entity_id)
     if entry is None:
-        raise ListError("no_registry", "this list has no registry entry, so Home Assistant cannot rename it from here; rename it in Home Assistant")
+        raise ListError("no_registry", "this list has no registry entry, so INFINITIX cannot rename it from here; rename it in INFINITIX")
     reg.async_update_entity(entity_id, name=name)
     if entry.platform == "local_todo" and entry.config_entry_id:
         ce = hass.config_entries.async_get_entry(entry.config_entry_id)

@@ -1051,7 +1051,7 @@ async def ws_user_notify_test(hass, connection, msg) -> None:
 
     phones = [p["service"] for p in user_notify.phones_of(hass, uid)]
     if not phones:
-        connection.send_error(msg["id"], "no_phone", "no phone with the Home Assistant app is registered for this user")
+        connection.send_error(msg["id"], "no_phone", "no phone with the INFINITIX app is registered for this user")
         return
     lang = _manager(hass).data.get("home", {}).get("language", "he")
     results = await user_notify.async_send(hass, phones, {"title": "INFINITIX", "message": _T.get(lang, _T["en"])["test"]})

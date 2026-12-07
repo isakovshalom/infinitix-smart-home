@@ -155,9 +155,9 @@ def ai_entities(hass: HomeAssistant) -> list[dict[str, str]]:
 async def scan(hass: HomeAssistant, media_content_id: str, entity_id: str | None, smart: bool = False) -> dict[str, Any]:
     """Ask the configured AI Task entity to read the receipt photo.  Raises ValueError with a readable message."""
     if not media_content_id.startswith("media-source://media_source/"):
-        raise ValueError("the image must be uploaded to Home Assistant's media folder first")
+        raise ValueError("the image must be uploaded to INFINITIX's media folder first")
     if not hass.services.has_service("ai_task", "generate_data"):
-        raise ValueError("Home Assistant's AI Task is not set up (add an AI integration such as Google, OpenAI or Anthropic)")
+        raise ValueError("INFINITIX's AI Task is not set up (add an AI integration such as Google, OpenAI or Anthropic)")
     data: dict[str, Any] = {
         "task_name": "INFINITIX image import" if smart else "INFINITIX receipt",
         "instructions": SMART_INSTRUCTIONS if smart else INSTRUCTIONS,

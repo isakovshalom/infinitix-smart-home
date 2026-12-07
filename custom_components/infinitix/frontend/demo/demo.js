@@ -149,7 +149,7 @@ function makeHass() {
         }
         case "infinitix/user_notify/test": {
           const row = msg.user_id ? Object.values(people).find((p) => p.user_id === msg.user_id) : people.me;
-          if (!row.phones.length) throw Object.assign(new Error("no phone with the Home Assistant app is registered for this user"), { code: "no_phone" });
+          if (!row.phones.length) throw Object.assign(new Error("no phone with the INFINITIX app is registered for this user"), { code: "no_phone" });
           return { results: Object.fromEntries(row.phones.map((p) => [p.service, "ok"])) };
         }
         case "todo/item/list": return { items: clone(tdo(msg.entity_id)) };
@@ -182,8 +182,8 @@ function makeHass() {
         case "infinitix/template/set": return { template: msg.template };
         case "infinitix/voice/get": return IS_ADMIN ? { ...VPUB(), config: clone(VOICE) } : VPUB();
         case "infinitix/voice/set": Object.assign(VOICE, clone(msg.config)); return { ...VPUB(), config: clone(VOICE) };
-        case "infinitix/voice/discover": return { pipelines: [{ id: "p1", name: "Home Assistant", language: "he", conversation_engine: "conversation.home_assistant", stt_engine: null, tts_engine: null, tts_voice: null, wake_word_entity: null, wake_word_id: null }],
-          agents: [{ entity_id: "conversation.home_assistant", name: "Home Assistant", provider: "assist", available: true }], stt: [], tts: [], wake_word: [], satellites: [],
+        case "infinitix/voice/discover": return { pipelines: [{ id: "p1", name: "INFINITIX", language: "he", conversation_engine: "conversation.home_assistant", stt_engine: null, tts_engine: null, tts_voice: null, wake_word_entity: null, wake_word_id: null }],
+          agents: [{ entity_id: "conversation.home_assistant", name: "INFINITIX", provider: "assist", available: true }], stt: [], tts: [], wake_word: [], satellites: [],
           integrations: { openai: false, gemini: false }, setup_domain: { openai: "openai_conversation", gemini: "google_generative_ai_conversation" } };
         case "infinitix/voice/entities": return { entities: Object.entries(states).filter(([e]) => /^(light|switch|cover|lock|climate)\./.test(e)).map(([e, st]) => ({ entity_id: e, name: st.attributes?.friendly_name || e, domain: e.split(".")[0], area_id: null, area: null, available: st.state !== "unavailable", exposed: VEXP[e] ?? true, policy: null })), policy: clone(VOICE.confirm) };
         case "infinitix/voice/expose": Object.assign(VEXP, msg.changes); return { changed: Object.keys(msg.changes).length };
@@ -197,7 +197,7 @@ function makeHass() {
         case "infinitix/voice/diag_report": VDIAG.unshift({ at: Date.now() / 1000, stage: msg.stage, ok: msg.ok, ms: msg.ms, error: msg.error }); return {};
         case "infinitix/voice/assign": return { assigned: 0 };
         case "infinitix/voice/test_entity": return { entity_id: VOICE.test_entity, found: true, exposed: VEXP[VOICE.test_entity] ?? true, available: true };
-        case "assist_pipeline/pipeline/list": return { pipelines: [{ id: "p1", name: "Home Assistant" }], preferred_pipeline: "p1" };
+        case "assist_pipeline/pipeline/list": return { pipelines: [{ id: "p1", name: "INFINITIX" }], preferred_pipeline: "p1" };
         case "assist_pipeline/pipeline/create": return { id: "p2", ...msg };
         case "infinitix/receipt/scan": return msg.smart ? { image_type: "printed_list", store: "", date: "", total: null, items: [{ name: "חלב", quantity: 2, unit: "בקבוק", price: null, confidence: 0.95 }, { name: "ביצים", quantity: 1, unit: "", price: null, confidence: 0.7 }, { name: "xq7z לא קריא", quantity: null, unit: "", price: null, confidence: 0.3 }] } : { store: "", items: [] };
         case "infinitix/shopping/learn": { const cur = (window.__aliases ||= []); for (const a of msg.aliases) { const k = cur.findIndex((x) => x.alias === a.alias); k >= 0 ? (cur[k] = a) : cur.push(a); } return { aliases: cur }; }

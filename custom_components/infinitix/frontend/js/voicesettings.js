@@ -8,7 +8,7 @@ import { listenViaPipeline, browserListen, speak, toErr } from "./voicepipe.js";
 import { startMic } from "./voiceaudio.js";
 
 const DOMAINS = ["light", "switch", "climate", "media_player", "lock", "alarm_control_panel", "cover", "scene", "todo"];
-const PROV = { assist: "Home Assistant Assist", openai: "OpenAI", gemini: "Google Gemini" };
+const PROV = { assist: "INFINITIX Assist", openai: "OpenAI", gemini: "Google Gemini" };
 const VS = (app) => (app._vs ||= { open: false, d: null, cfg: null, ents: null, staged: {}, q: "", dom: "", area: "", busy: false, msg: "", err: "", diag: null, tests: {}, dirty: false, loaded: false });
 
 async function load(app, force = false) {

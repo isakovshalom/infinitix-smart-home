@@ -51,10 +51,10 @@ class ReceiptScanView(HomeAssistantView):
         if not permissions.allowed(cfg, user, "scan"):
             return self.json_message("scanning is not allowed for this user", HTTPStatus.FORBIDDEN, "forbidden")
         if not receipts.ai_entities(hass):
-            return self.json_message("Home Assistant's AI Task is not set up", HTTPStatus.CONFLICT, "no_ai")
+            return self.json_message("INFINITIX's AI Task is not set up", HTTPStatus.CONFLICT, "no_ai")
         dirs = hass.config.media_dirs
         if not dirs:
-            return self.json_message("Home Assistant has no media folder configured", HTTPStatus.CONFLICT, "no_media_dir")
+            return self.json_message("INFINITIX has no media folder configured", HTTPStatus.CONFLICT, "no_media_dir")
         key, base = next(iter(dirs.items()))
         smart, entity_id, blob, ctype = False, None, b"", ""
         try:

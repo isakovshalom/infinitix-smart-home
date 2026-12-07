@@ -144,7 +144,7 @@ async def discover(hass: HomeAssistant) -> dict[str, Any]:
         pipelines = [{"id": p.id, "name": p.name, "language": p.language, "conversation_engine": p.conversation_engine, "stt_engine": p.stt_engine,
                       "tts_engine": p.tts_engine, "tts_voice": p.tts_voice, "wake_word_entity": p.wake_word_entity, "wake_word_id": p.wake_word_id}
                      for p in async_get_pipelines(hass)]
-    agents = [{"entity_id": NATIVE_AGENT, "name": "Home Assistant", "provider": "assist", "available": True}]
+    agents = [{"entity_id": NATIVE_AGENT, "name": "INFINITIX", "provider": "assist", "available": True}]
     for a in _named(hass, "conversation"):
         if a["entity_id"] != NATIVE_AGENT:
             agents.append({**a, "provider": provider_of(hass, a["entity_id"])})
