@@ -6,13 +6,14 @@ import { icon, translateState } from "./cards.js";
 import { alertsHTML, quickHTML } from "./scenarios.js";
 import { myMusicHTML } from "./music.js";
 import { personalCardsHTML } from "./mynotify.js";
-import { whatsOnHTML } from "./whatson.js";
+import { whatsOnHTML, activity } from "./whatson.js";
+import { statusHTML } from "./status.js";
 import { logCardHTML } from "./sheets.js";
 import { shopWidgetHTML } from "./shopsmart.js";
 import { displayName, addRoomTile, editBanner, roomTools } from "./prefs.js";
 import { bgHTML, editBtn } from "./images.js";
 import { defaultKind } from "./scenes.js";
-import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes, visibleRooms } from "./logic.js";
+import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes, visibleEntities, visibleRooms } from "./logic.js";
 
 let jobId = 0;
 /** Placeholder grid whose cards are rendered later by the panel (`app._lazy`). */
@@ -53,10 +54,11 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
       <div class="row" style="gap:16px">${weatherHTML(app, cfg)}<div class="clock" data-clock aria-live="off">${esc(formatClock(now, app.lang))}</div></div>
     </div>` : ""}
     ${alertsHTML(app)}
+    ${hero ? statusHTML(app, cfg) : ""}
+    ${hero || roomsGrid ? `<div class="home-scenes">${quickHTML(app)}</div>` : ""}
     <div class="home-cols">
       <div class="home-side">
         ${hero || roomsGrid ? whatsOnHTML(app, cfg) + logCardHTML(app) : ""}
-        ${hero || roomsGrid ? quickHTML(app) : ""}
         ${hero || roomsGrid ? shopWidgetHTML(app) : ""}
         ${personalCardsHTML(app, !(hero || roomsGrid))}
         ${hero || roomsGrid ? myMusicHTML(app, lazyGrid) : ""}
@@ -66,19 +68,42 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
         ${rooms.length ? `<div class="grid room-grid">${rooms.map((r) => roomTile(app, cfg, r)).join("")}${addRoomTile(app)}</div>` : `<div class="empty">${esc(t("no_rooms"))}</div>`}` : ""}
         <h2>${esc(t("favorites"))}</h2>
         ${favs.length ? lazyGrid(app, favs) : `<div class="empty">${esc(t("no_favorites"))}</div>`}
-        ${sc.length ? `<h2>${esc(t("scenes"))}</h2>${lazyGrid(app, sc)}` : ""}
+        ${sc.length ? `<h2>${esc(t("scenes"))}</h2>${lazyGrid(app, sc, "scene-rail")}` : ""}
       </div>
     </div>
   </div>`;
 }
 
+/** How many things are on in each room right now ({roomId: n}); computed once per state snapshot. */
+export function roomOnMap(app, cfg) {
+  const states = app._hass.states, c = app._roomOn;
+  if (c && c.states === states && c.cfg === cfg) return c.map;
+  const map = {};
+  for (const { eid, pref } of visibleEntities(cfg)) {
+    if (!activity(app, eid, states[eid])) continue;
+    const k = pref.room || UNASSIGNED;
+    map[k] = (map[k] || 0) + 1;
+  }
+  for (const [rid, set] of Object.entries(cfg._personal || {})) {  // a personal room (prefs.js) counts its own entities
+    map[rid] = [...set].filter((eid) => activity(app, eid, states[eid])).length;
+  }
+  app._roomOn = { states, cfg, map };
+  return map;
+}
+
+/** The small line at the bottom of a room tile: what is on, or how many devices it has. */
+export function roomStateHTML(app, cfg, roomId, total) {
+  const on = roomOnMap(app, cfg)[roomId] || 0;
+  return on ? `<i class="rt-dot" aria-hidden="true"></i>${esc(app.t("rt_on", { n: on }))}` : esc(app.t("rt_devices", { n: total }));
+}
+
 export function roomTile(app, cfg, r) {
   const n = entitiesOfRoom(cfg, r.id).length;
-  const tmp = roomTempText(app, cfg, r.id);
+  const tmp = roomTempText(app, cfg, r.id), on = roomOnMap(app, cfg)[r.id] || 0;
   const name = roomName(r, app.t), key = `room:${r.id}`, bg = bgHTML(app, key, { kind: defaultKind(name) });
-  const tile = `<button class="room-tile ${bg ? "has-bg" : ""} ${app._lastRoom === r.id ? "last" : ""}" data-act="open-room" data-room="${esc(r.id)}">${bg}
-    <div class="rt-top">${icon(r.icon || "mdi:door", "generic")}<span class="rt-meta" data-room-temp="${esc(r.id)}">${tmp}</span></div>
-    <div><div class="rt-name">${esc(name)}</div><div class="rt-meta">${n}</div></div></button>`;
+  const tile = `<button class="room-tile ${bg ? "has-bg" : ""} ${on ? "on" : ""} ${app._lastRoom === r.id ? "last" : ""}" data-act="open-room" data-room="${esc(r.id)}">${bg}
+    <div class="rt-top"><span class="rt-ic">${icon(r.icon || "mdi:door", "generic")}</span><span class="rt-meta rt-temp" data-room-temp="${esc(r.id)}">${tmp}</span></div>
+    <div><div class="rt-name">${esc(name)}</div><div class="rt-meta rt-state" data-room-on="${esc(r.id)}" data-total="${n}">${roomStateHTML(app, cfg, r.id, n)}</div></div></button>`;
   const pen = editBtn(app, key, name, defaultKind(name)), tools = roomTools(app, r);
   return pen || tools || (r.size && r.size !== "m") ? `<div class="rt-wrap sz-${esc(r.size || "m")} ${r.hiddenByMe ? "dimmed" : ""}" ${tools && app.can?.("layout") ? `draggable="true" data-drag="${esc(r.id)}"` : ""}>${tile}${pen}${tools}</div>` : tile;
 }

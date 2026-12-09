@@ -24,6 +24,20 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.23.0 – dashboard redesign (home, rooms, control cards)
+
+Status-first home: one sentence about the house ("הכול תקין" / "יש כמה דברים לבדוק" / "התראה בבית"), chips for alarm, locks, open doors, lights, climate, music and unavailable devices, updated live. Scenes as a swipeable rail on phones. Room tiles show the temperature large and what is on right now. Control cards: icon tile, name with state beneath, thick filled sliders, segmented HVAC/fan modes (up to 5 options; longer lists stay a select). No change to HA communication, permissions or data.
+
+**Verified**
+- pytest 144 passed; node tests 30 passed (new: string parity he/en/ru for the new keys).
+- Real HA 2026.11.1: the panel loads, the band shows the verdict, the 5 room tiles and the real icons render on phone and desktop width. Only the two page errors that come from HA's own frontend appear.
+- Demo (fixtures): phone light/dark and tablet screenshots checked.
+
+**Not verified**
+- Real phone, tablet, kiosk and companion app.
+- Each of the four design templates after the change, RTL-only checks of the English/Russian layouts, and `prefers-reduced-motion` (written, not exercised).
+- Control-card changes (segmented modes, slider fill) on a real climate entity: the live test HA has no climate device, so this was only covered by code review and the demo.
+
 ## 0.22.0 – audit log, lockout that survives a restart, attribution (2026-12-07)
 Follows the independent audit in `reports/audit/` (S-01, S-02, S-05, U-01, L-03, L-06). Nothing else in the product changed.
 

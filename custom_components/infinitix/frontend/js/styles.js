@@ -653,4 +653,126 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 @media (max-width: 560px) { .au-row { grid-template-columns: 1fr; gap: 2px; } }
 /* small hit areas on dense tiles: the visible size stays, the tappable area grows to 44px */
 .sc-wrap .ig-edit::after { content: ""; position: absolute; inset: -8px; }
+/* ======================= dashboard redesign (0.23.0) =======================
+   The home is read top-down: one sentence about the house, a rail of scenes, rooms that show what is on, then quick controls.
+   Only tokens are used, so all four templates and dark mode keep working. No new fonts, no new colours. */
+
+/* greeting row: quieter, so the verdict below is the biggest thing on the screen */
+.hero { align-items: center; margin-block-end: var(--ix-sp-3); }
+.hero .greet { font-size: var(--ix-fs-lg); font-weight: var(--ix-fw-medium); letter-spacing: 0; }
+.hero .clock { font-size: 2.2rem; }
+.mode-desktop .hero .clock, .mode-tablet .hero .clock { font-size: 2.75rem; }
+.hero.hero-img .greet { font-size: var(--ix-fs-xl); font-weight: var(--ix-fw-bold); }
+
+/* the status band */
+.status { --st: var(--ix-accent); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ix-sp-3); padding: var(--ix-sp-4) var(--ix-sp-5);
+  border-radius: var(--ix-radius-lg); background: var(--ix-surface); border: 1px solid var(--ix-border); box-shadow: var(--ix-shadow); margin-block-end: var(--ix-sp-3); }
+.status.st-notice { --st: var(--ix-warn); background: color-mix(in srgb, var(--ix-warn) 9%, var(--ix-surface)); border-color: color-mix(in srgb, var(--ix-warn) 45%, var(--ix-border)); }
+.status.st-alert { --st: var(--ix-danger); background: color-mix(in srgb, var(--ix-danger) 10%, var(--ix-surface)); border-color: var(--ix-danger); }
+.st-main { display: flex; align-items: center; gap: var(--ix-sp-4); text-align: start; background: none; border: 0; padding: 0; min-height: 56px; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.st-ring { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--st); display: grid; place-items: center; }
+.st-ring::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--st); }
+.st-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.st-verdict { font-size: clamp(1.5rem, 1.05rem + 2.2vw, 2.4rem); font-weight: var(--ix-fw-bold); letter-spacing: -.02em; line-height: 1.1; }
+.st-sub { color: var(--ix-muted); font-size: var(--ix-fs-md); overflow-wrap: anywhere; }
+.st-chips { display: flex; flex-wrap: wrap; gap: var(--ix-sp-2); }
+.st-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 14px; border-radius: var(--ix-radius-pill); border: 1px solid var(--ix-border);
+  background: var(--ix-surface-2); color: var(--ix-text); font: inherit; font-size: var(--ix-fs-sm); font-weight: var(--ix-fw-medium); }
+button.st-chip { cursor: pointer; }
+button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-accent); }
+.st-chip .ico { --mdc-icon-size: 20px; width: auto; height: auto; font-size: 1.1em; color: var(--ix-muted); }
+.st-chip.on { background: var(--ix-on); border-color: color-mix(in srgb, var(--ix-accent) 45%, var(--ix-border)); }
+.st-chip.on .ico { color: var(--ix-accent-ink); }
+.st-chip.warn { border-color: var(--ix-warn); background: color-mix(in srgb, var(--ix-warn) 14%, var(--ix-surface)); }
+.st-chip.warn .ico { color: var(--ix-warn); }
+.st-chip.bad { border-color: var(--ix-danger); background: color-mix(in srgb, var(--ix-danger) 14%, var(--ix-surface)); font-weight: var(--ix-fw-bold); }
+.st-chip.bad .ico { color: var(--ix-danger); }
+@media (min-width: 900px) {
+  .status { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: var(--ix-sp-5) var(--ix-sp-6); }
+  .st-chips { justify-content: flex-end; max-width: 620px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .status.st-alert .st-ring { animation: st-pulse 1.6s ease-out infinite; }
+  @keyframes st-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ix-danger) 55%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
+}
+
+/* scenes: a rail of pills (a different shape from rooms, so they read as actions, not places) */
+.home-scenes h2 { margin-block: var(--ix-sp-4) var(--ix-sp-2); font-size: var(--ix-fs-md); color: var(--ix-muted); font-weight: var(--ix-fw-medium); }
+.scn-row, .grid.scene-rail { display: flex; flex-wrap: nowrap; gap: var(--ix-sp-2); overflow-x: auto; scroll-snap-type: x proximity; padding: 2px var(--ix-sp-4) var(--ix-sp-2);
+  margin-inline: calc(var(--ix-sp-4) * -1); scrollbar-width: none; }
+.scn-row::-webkit-scrollbar, .grid.scene-rail::-webkit-scrollbar { display: none; }
+.scn-row > *, .grid.scene-rail > * { flex: 0 0 auto; scroll-snap-align: start; }
+.scn-row > .scn-empty { flex: 1 0 280px; }
+.scn-tile { min-height: 56px; border-radius: var(--ix-radius-pill); padding-inline: var(--ix-sp-5); box-shadow: none; }
+.scn-tile .scn-ic { font-size: 1.35em; }
+.scn-tile:active { transform: scale(.98); }
+.grid.scene-rail > .ix-card[data-card="scene"], .grid.scene-rail > .ix-card[data-card="script"] { display: grid; grid-template-columns: auto auto; align-items: center; gap: var(--ix-sp-3);
+  min-height: 56px; padding: 6px 8px 6px var(--ix-sp-4); padding-inline: var(--ix-sp-4) 8px; border-radius: var(--ix-radius-pill); box-shadow: none; }
+.grid.scene-rail .card-head .ico { background: none; width: auto; height: auto; }
+.grid.scene-rail .card-state { display: none; }
+.grid.scene-rail .controls .btn { min-height: 40px; border-radius: var(--ix-radius-pill); }
+@media (min-width: 900px) {
+  .scn-row, .grid.scene-rail { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+}
+
+/* rooms: big temperature, a soft icon, and what is on right now */
+.grid.room-grid { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: var(--ix-sp-3); }
+.room-tile { min-height: 132px; padding: var(--ix-sp-4); gap: var(--ix-sp-3); overflow: hidden; box-shadow: none; transition: background .2s, border-color .2s; }
+.room-tile .rt-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ix-surface-2); color: var(--ix-muted); }
+.room-tile .rt-ic .ico { --mdc-icon-size: 22px; }
+.room-tile .rt-temp { font-size: 1.5rem; font-weight: 300; font-variant-numeric: tabular-nums; color: var(--ix-text); }
+.room-tile .rt-name { font-size: var(--ix-fs-lg); font-weight: var(--ix-fw-medium); line-height: 1.2; overflow-wrap: anywhere; }
+.room-tile .rt-state { display: flex; align-items: center; gap: 6px; margin-block-start: 2px; }
+.room-tile .rt-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ix-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ix-accent) 22%, transparent); flex: none; }
+.room-tile.on { background: var(--ix-on); border-color: color-mix(in srgb, var(--ix-accent) 45%, var(--ix-border)); }
+.room-tile.on .rt-ic { background: color-mix(in srgb, var(--ix-accent) 24%, var(--ix-surface)); color: var(--ix-accent-ink); }
+.room-tile.on .rt-state { color: var(--ix-accent-ink); font-weight: var(--ix-fw-medium); }
+.room-tile.has-bg .rt-ic, .room-tile.has-bg.on .rt-ic { background: rgba(2, 6, 24, .42); color: #fff; backdrop-filter: blur(6px); }
+.room-tile.has-bg .rt-temp, .room-tile.has-bg .rt-name, .room-tile.has-bg .rt-state { color: #fff; text-shadow: 0 1px 4px rgba(2, 6, 24, .7); }
+.rt-wrap > .ig-edit { inset-block-start: auto; inset-block-end: 8px; }   /* the picture button no longer covers the temperature */
+@media (min-width: 900px) { .grid.room-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .room-tile { min-height: 148px; } }
+
+/* control cards: icon tile, name with its state under it, one clear control */
+.ix-card { gap: var(--ix-sp-3); padding: var(--ix-sp-4); border-radius: var(--ix-radius-lg); box-shadow: none; }
+.ix-card .card-head { align-items: center; gap: var(--ix-sp-3); }
+.ix-card .card-head > .ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ix-surface-2); --mdc-icon-size: 22px; font-size: 20px; }
+.ix-card.is-on .card-head > .ico { background: color-mix(in srgb, var(--ix-accent) 24%, var(--ix-surface)); color: var(--ix-accent-ink); }
+.ix-card .card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ix-card .card-text .card-title { flex: none; }
+.ix-card .card-text .card-state { font-size: var(--ix-fs-sm); }
+.ix-card .controls .btn { min-height: 44px; border-radius: var(--ix-radius-pill); padding-inline: var(--ix-sp-4); }
+.ix-card .stepper { justify-content: space-between; background: var(--ix-surface-2); border-radius: var(--ix-radius-pill); padding: 4px; }
+.ix-card .stepper .btn { width: 44px; height: 44px; min-height: 44px; border-radius: 50%; padding: 0; font-size: 1.3rem; }
+.ix-card .stepper .val { font-size: 1.75rem; }
+.seg-row { display: flex; gap: 2px; padding: 3px; border-radius: var(--ix-radius-pill); background: var(--ix-surface-2); }
+.seg { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 8px; border: 0; border-radius: var(--ix-radius-pill); background: transparent; color: var(--ix-muted); font: inherit; font-size: var(--ix-fs-sm); cursor: pointer; overflow-wrap: anywhere; }
+.seg[aria-pressed="true"] { background: var(--ix-surface); color: var(--ix-accent-ink); font-weight: var(--ix-fw-bold); box-shadow: 0 1px 3px rgba(2, 6, 24, .18); }
+.seg:focus-visible { outline: 2px solid var(--ix-accent); outline-offset: 1px; }
+/* sliders: a thick filled track */
+.slider-row { grid-template-columns: auto 1fr auto; gap: var(--ix-sp-3); }
+.slider-row input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; margin: 0; cursor: pointer; }
+.slider-row input[type="range"]::-webkit-slider-runnable-track { height: 10px; border-radius: 6px; background: linear-gradient(to right, var(--ix-accent) var(--pct, 50%), var(--ix-surface-2) var(--pct, 50%)); }
+.slider-row input[type="range"]:dir(rtl)::-webkit-slider-runnable-track { background: linear-gradient(to left, var(--ix-accent) var(--pct, 50%), var(--ix-surface-2) var(--pct, 50%)); }
+.slider-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -8px; border-radius: 50%; background: #fff; border: 3px solid var(--ix-accent); box-shadow: 0 1px 4px rgba(2, 6, 24, .3); }
+.slider-row input[type="range"]::-moz-range-track { height: 10px; border-radius: 6px; background: var(--ix-surface-2); }
+.slider-row input[type="range"]::-moz-range-progress { height: 10px; border-radius: 6px; background: var(--ix-accent); }
+.slider-row input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--ix-accent); }
+.slider-row input[type="range"]:focus-visible { outline: 2px solid var(--ix-accent); outline-offset: 4px; border-radius: 6px; }
+.slider-row output { min-width: 3.6ch; text-align: end; font-variant-numeric: tabular-nums; color: var(--ix-text); font-weight: var(--ix-fw-medium); }
+
+/* phone: rooms and quick controls first, side widgets after; the band already says what is on, so the long "what is on" card waits for tablets and desktops */
+.mode-mobile .home-cols { display: flex; flex-direction: column; }
+.mode-mobile .home-main { order: 1; } .mode-mobile .home-side { order: 2; margin-block-start: var(--ix-sp-4); }
+.mode-mobile .home-side .wo { display: none; }
+.mode-mobile .home-main > h2, .mode-tablet .home-main > h2, .mode-desktop .home-main > h2 { font-size: var(--ix-fs-md); color: var(--ix-muted); font-weight: var(--ix-fw-medium); margin-block: var(--ix-sp-5) var(--ix-sp-2); }
+.mode-mobile .home-main > h2.first { margin-block-start: var(--ix-sp-2); }
+
+/* phone: the chips are one swipeable row instead of a tall stack */
+@media (max-width: 899px) {
+  .st-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--ix-sp-5) * -1); padding-inline: var(--ix-sp-5); }
+  .st-chips::-webkit-scrollbar { display: none; }
+  .st-chip { flex: none; }
+  .st-verdict { font-size: 1.6rem; }
+}
+@media (min-width: 900px) { .st-chips { max-width: 760px; } }
 `;

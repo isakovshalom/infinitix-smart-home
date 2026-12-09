@@ -59,10 +59,20 @@ const switchBtn = (on, label) =>
 
 const slider = (ctx, label, kind, min, max, value, step = 1, unit = "") =>
   `<div class="slider-row"><span>${esc(label)}</span>
-    <input type="range" data-act="slider" data-kind="${kind}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${esc(label)}">
+    <input type="range" data-act="slider" data-kind="${kind}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${esc(label)}" style="--pct:${((value - min) / ((max - min) || 1)) * 100}%">
     <output>${Math.round(value)}${unit}</output></div>`;
 
 const btn = (act, text, extra = "", cls = "") => `<button class="btn ${cls}" data-act="${act}" ${extra}>${esc(text)}</button>`;
+
+/** A few options as one segmented control, many as a list (a long list does not fit a card). Both end in the same "select" action. */
+function modePicker(ctx, kind, label, options, current) {
+  if (options.length <= 5) {
+    return `<div class="seg-row" role="group" aria-label="${esc(label)}">${options.map(([v, text]) =>
+      `<button class="seg" data-act="select" data-kind="${kind}" value="${esc(v)}" aria-pressed="${v === current}">${esc(text)}</button>`).join("")}</div>`;
+  }
+  return `<div class="field" style="margin:0"><label class="label">${esc(label)}</label>
+    <select data-act="select" data-kind="${kind}" aria-label="${esc(label)}">${options.map(([v, text]) => `<option value="${esc(v)}" ${v === current ? "selected" : ""}>${esc(text)}</option>`).join("")}</select></div>`;
+}
 
 // ------------------------------------------------------------------ bodies
 const BODY = {
@@ -116,14 +126,10 @@ const BODY = {
       body += `<div class="card-state">${esc(ctx.t("range_readonly"))}: ${num(a.target_temp_low, "–")}–${num(a.target_temp_high, "–")}${esc(unit)}</div>`;
     }
     if (caps.includes("hvac_mode") && Array.isArray(a.hvac_modes)) {
-      body += `<div class="field" style="margin:0"><label class="label">${esc(ctx.t("hvac_mode"))}</label>
-        <select data-act="select" data-kind="hvac_mode" aria-label="${esc(ctx.t("hvac_mode"))}">${a.hvac_modes
-          .map((m) => `<option value="${esc(m)}" ${m === st.state ? "selected" : ""}>${esc(translateState(ctx.t, m) ?? m)}</option>`).join("")}</select></div>`;
+      body += modePicker(ctx, "hvac_mode", ctx.t("hvac_mode"), a.hvac_modes.map((m) => [m, translateState(ctx.t, m) ?? m]), st.state);
     }
     if (caps.includes("fan_mode") && Array.isArray(a.fan_modes)) {
-      body += `<div class="field" style="margin:0"><label class="label">${esc(ctx.t("fan_mode"))}</label>
-        <select data-act="select" data-kind="fan_mode" aria-label="${esc(ctx.t("fan_mode"))}">${a.fan_modes
-          .map((m) => `<option value="${esc(m)}" ${m === a.fan_mode ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div>`;
+      body += modePicker(ctx, "fan_mode", ctx.t("fan_mode"), a.fan_modes.map((m) => [m, m]), a.fan_mode);
     }
     return { body, state: cur != null ? `${ctx.t("current_temp")}: ${cur}${unit} · ${stateLabel(ctx, st)}` : null };
   },
@@ -225,6 +231,6 @@ export function cardHTML(ctx, eid, pref) {
   const mode = st && !unavail ? (type === "climate" ? (st.attributes.hvac_action && st.attributes.hvac_action !== "idle" ? st.attributes.hvac_action : st.state) : st.state) : "";
   return `<div class="ix-card size-${esc(pref.size || "m")} ${active ? "is-on" : ""} ${unavail ? "unavail" : ""} ${ctx.inert ? "inert" : ""}"
       data-eid="${esc(eid)}" data-card="${esc(type)}" data-mode="${esc(mode)}" style="--lvl:${lvl}">
-    <div class="card-head">${icon(ic, type)}<div class="card-title" title="${esc(name)}">${esc(name)}</div>${parts.right ?? ""}</div>
-    ${status}${parts.body ?? ""}${edit}</div>`;
+    <div class="card-head">${icon(ic, type)}<div class="card-text"><div class="card-title" title="${esc(name)}">${esc(name)}</div>${status}</div>${parts.right ?? ""}</div>
+    ${parts.body ?? ""}${edit}</div>`;
 }

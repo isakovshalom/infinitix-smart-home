@@ -9,7 +9,7 @@ import { makeT, LANGUAGES, RTL_LANGS } from "./i18n.js";
 export const DEVICES = ["mobile", "tablet", "desktop"];
 import { esc, clamp, clone, formatClock, formatDate, greetingKey, domainOf, renumber } from "./util.js";
 import { cardHTML, icon } from "./cards.js";
-import { homeHTML, roomHTML, roomTempText, weatherHTML } from "./dashboard.js";
+import { homeHTML, roomHTML, roomStateHTML, roomTempText, weatherHTML } from "./dashboard.js";
 import { UNASSIGNED, entitiesOfRoom, visibleRooms, roomName, GROUP_OF_CARD } from "./logic.js";
 import { CARD_TYPES_UI, ROOM_ICONS } from "./constants.js";
 import { startWizard, renderWizard, wizardAct, wizardField, wizardWorkChanged } from "./wizard.js";
@@ -30,6 +30,7 @@ import { voiceAct, voiceHTML } from "./voice.js";
 import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
+import { refreshStatus } from "./status.js";
 import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityPageHTML, morePageHTML } from "./tabs.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
@@ -431,10 +432,15 @@ export class InfinitixPanel extends HTMLElement {
       this._refreshCard(el, st);
     }
     refreshWhatsOn(this, this._viewCfg() || this._cfg);
+    refreshStatus(this, this._viewCfg() || this._cfg);
     refreshShopWidget(this);
     if (this._view.name !== "shopping") unwatch(this, "page");
     if (this._sheet === "on" && onKey(this).split(",").some((e) => e && !(this._sheetKey || "").split(",").includes(e)) && !(active && this._app.querySelector(".sheet")?.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) && !this._drag) this.render();
     this._app.querySelectorAll("[data-room-temp]").forEach((n) => { n.textContent = roomTempText(this, this._viewCfg() || this._cfg, n.dataset.roomTemp); });
+    for (const n of this._app.querySelectorAll("[data-room-on]")) {  // what is on in each room tile
+      const html = roomStateHTML(this, this._viewCfg() || this._cfg, n.dataset.roomOn, Number(n.dataset.total) || 0);
+      if (n.innerHTML !== html) { n.innerHTML = html; n.closest(".room-tile")?.classList.toggle("on", html.includes("rt-dot")); }
+    }
     const w = this._app.querySelector("[data-weather]");
     if (w) { const tpl = document.createElement("template"); tpl.innerHTML = weatherHTML(this, this._viewCfg() || this._cfg); if (tpl.content.firstElementChild) w.replaceWith(tpl.content.firstElementChild); }
   }
@@ -499,6 +505,7 @@ export class InfinitixPanel extends HTMLElement {
     const el = e.target;
     if (el.dataset?.act === "slider") {
       this._drag = el.closest("[data-eid]")?.dataset.eid || null;
+      el.style.setProperty("--pct", `${((Number(el.value) - Number(el.min)) / ((Number(el.max) - Number(el.min)) || 1)) * 100}%`);  // the filled part of the track
       const out = el.parentElement.querySelector("output");
       if (out) out.textContent = `${Math.round(el.value)}${out.textContent.replace(/^[\d.\-]+/, "")}`;
     } else if (el.dataset?.field && el.type !== "checkbox" && el.type !== "color" && el.tagName === "INPUT") this._field(el);
