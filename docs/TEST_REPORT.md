@@ -24,6 +24,13 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.27.1 – "Add automatic scenarios" button on the Scenarios screen
+
+A button "Add automatic scenarios" at the top of the Scenarios screen opens the existing automatic-scenarios page (ready ideas, builder, one-click add). It is shown to administrators; if the technician lock is closed, tapping it asks for the technician password first (an administrator with a locked technician previously saw no button, because the screen only treats an unlocked technician as manager).
+
+**Verified**: node tests 53 passed; real HA 2026.11.1 at phone width: the button opens the page for an unlocked administrator; with the lock simulated closed, it opens the technician login dialog; no page errors.
+**Not verified**: the full flow after a real technician login (the dialog was only opened), real devices.
+
 ## 0.27.0 – systems, spaces, space drop-down, automatic scenarios
 
 **Systems button**: a sixth button in the bottom bar (Home, Systems, Spaces, Scenarios, Security, More). The Systems screen shows tiles (lighting, shading, climate, power and energy, security and entry, media, sensors, plus the administrator's own) with the number of devices; a tile opens that system's devices. Every device belongs to one system: the one an administrator assigned, otherwise an automatic one from its card type and device class (scenes and scripts belong to none).

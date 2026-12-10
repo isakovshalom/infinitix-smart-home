@@ -5,6 +5,7 @@
 // page only edits them; run times shown come from the server.  The OPS table below mirrors the
 // server allow-list in scenario_ops.py (the server validates again and is the authority).
 
+import { techLoginModal } from "./techlogin.js";
 import { bgHTML, editBtn } from "./images.js";
 import { myScenesHTML } from "./prefs.js";
 import { esc, locale, uid } from "./util.js";
@@ -329,7 +330,11 @@ export async function scenariosAct(app, act, el) {
   const s = scState(app), { t } = app;
   if (act === "sc-quick") return quickRun(app, el);
   if (act === "sc-alert-dismiss") return dismissAlert(app, el);
-  if (act === "sc-auto") return openAutoScenarios(app);
+  if (act === "sc-auto") {  // an administrator whose technician lock is closed is asked for the technician password first
+    if (!app._isAdmin) return app._tech?.admin ? techLoginModal(app) : app.toast(t("admin_only"), true);
+    return openAutoScenarios(app);
+  }
+  if (act === "sc-quick-new" && !app._isAdmin) return app._tech?.admin ? techLoginModal(app) : app.toast(t("admin_only"), true);  // locked technician: ask for the password first
   if (act === "sc-quick-new") { resetScenarios(app); scState(app).draft = null; return app._go({ name: "scenarios" }); }
   if (act === "sc-back") { resetScenarios(app); return app._go({ name: "settings" }); }
   const sid = el.closest("[data-sid]")?.dataset.sid;
@@ -494,8 +499,7 @@ export function quickHTML(app) {
   const add = admin ? (q.list.length
     ? `<button class="scn-tile add" data-act="sc-quick-new"><span class="scn-ic" aria-hidden="true">＋</span><span class="scn-nm">${esc(t("sc_home_add"))}</span></button>`
     : `<button class="scn-empty" data-act="sc-quick-new"><span class="scn-ic" aria-hidden="true">＋</span><span><b>${esc(t("sc_home_empty_t"))}</b><br><span class="muted small">${esc(t("sc_home_empty_d"))}</span></span></button>`) : "";
-  const auto = admin && app._view.name === "scenes" ? `<p><button class="btn" data-act="sc-auto">⚡ ${esc(t("sc_auto"))}</button></p>` : "";
-  return `<h2>${esc(t("sc_home_title"))}</h2><div class="scn-row">${tiles}${mine}${add}</div>${auto}`;
+  return `<h2>${esc(t("sc_home_title"))}</h2><div class="scn-row">${tiles}${mine}${add}</div>`;
 }
 
 async function quickRun(app, el) {
