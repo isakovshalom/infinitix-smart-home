@@ -34,6 +34,7 @@ import { refreshStatus } from "./status.js";
 import { renderSecretary, secretaryAct } from "./secretary.js";
 import { renderSearch, searchInput } from "./search.js";
 import { loadFloors } from "./floors.js";
+import { cameraCenterHTML, energyCenterHTML, refreshCameras, refreshEnergy } from "./centers.js";
 import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityPageHTML, morePageHTML } from "./tabs.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
@@ -335,6 +336,8 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "design") content = renderDesignPage(this);
     else if (v === "mynotify") content = renderMyNotify(this);
     else if (v === "secretary") content = renderSecretary(this);
+    else if (v === "cameracenter") content = cameraCenterHTML(this);
+    else if (v === "energy") content = energyCenterHTML(this);
     else if (v === "search") content = renderSearch(this);
     else if (v === "prices") content = renderPricesPage(this);
     else if (v === "shopping" && this._shop) content = renderShoppingPage(this);
@@ -352,7 +355,7 @@ export class InfinitixPanel extends HTMLElement {
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(r.icon || "mdi:door", "generic")}</span><span>${esc(roomName(r, t))}</span></button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon("mdi:home-variant-outline", "generic")}</span><span>${esc(t("home"))}</span></button>`;
     const deskTabs = mode === "desktop" && !rail && !stage;
-    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "design" || v === "prices"
+    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
@@ -440,6 +443,7 @@ export class InfinitixPanel extends HTMLElement {
     }
     refreshWhatsOn(this, this._viewCfg() || this._cfg);
     refreshStatus(this, this._viewCfg() || this._cfg);
+    if (this._view.name === "energy") refreshEnergy(this);
     refreshShopWidget(this);
     if (this._view.name !== "shopping") unwatch(this, "page");
     if (this._sheet === "on" && onKey(this).split(",").some((e) => e && !(this._sheetKey || "").split(",").includes(e)) && !(active && this._app.querySelector(".sheet")?.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) && !this._drag) this.render();
@@ -538,6 +542,9 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("sec-")) return secretaryAct(this, act, el);
     if (act === "ss-q") return undefined;  // typing is handled by _onInput; the box keeps its focus
     if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
+    if (act === "cc-open") return this._go({ name: "cameracenter" });
+    if (act === "en-open") return this._go({ name: "energy" });
+    if (act === "cc-refresh") return refreshCameras(this);
     if (act === "fl-set") { this._floor = el.dataset.v; return this.render(); }
     if (act.startsWith("tpl-")) return templateAct(this, act, el);
     if (act.startsWith("ig-")) return imageAct(this, act, el);

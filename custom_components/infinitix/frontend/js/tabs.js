@@ -54,7 +54,8 @@ export function securityPageHTML(app, cfg) {
   const { t } = app;
   const items = visibleEntities(cfg).filter((e) => ["alarm", "lock", "camera"].includes(e.pref.card));
   const groups = groupEntities(items);
-  return `<div class="page">${head(t, t("nav_security"))}
+  const cams = items.some((e) => e.pref.card === "camera");
+  return `<div class="page">${head(t, t("nav_security"))}${cams ? `<p><button class="btn" data-act="cc-open">${esc(t("cc_title"))}</button></p>` : ""}
     ${groups.length ? groups.map((g) => `<h2>${esc(t(`g_${g.group}`))}</h2>${lazyGrid(app, g.items)}`).join("") : `<div class="empty">${esc(t("nav_security_empty"))}</div>`}</div>`;
 }
 

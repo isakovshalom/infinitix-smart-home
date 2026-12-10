@@ -24,6 +24,21 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.26.0 – camera center and energy center
+
+**Camera center**: one screen with every camera on the dashboard, grouped by room and filtered by the floor selector, with a "refresh pictures" button; live video still opens with each camera's own button. It reuses the existing camera card, so no new Home Assistant calls and no new permissions. A shortcut appears in the menu and on the Security page only when cameras exist.
+**Energy center**: reads Home Assistant sensors of type power, energy and battery (not disabled, not hidden by default). Power is sorted from highest, with bars; energy shows the sensor values; batteries are sorted lowest first and a battery at 20% or below is highlighted. Values update live. **No total is calculated** because sensors can overlap and a sum would mislead. A link to Home Assistant's own Energy dashboard appears only when that panel exists; costs and history stay there. With no such sensors an explanation is shown. The menu entry appears only when such sensors exist.
+
+**Verified**
+- pytest 153 passed (no backend change); node tests 46 passed (new: sorting, unit conversion, filtering, no total, empty state, strings in he/en/ru).
+- Demo (fixtures with 10 new demo sensors): both screens render without page errors; screenshots checked (energy bars, low-battery highlight, camera card grouped by room, floor bar).
+
+**Not verified**
+- Not run on a real Home Assistant with real energy sensors (the test instance has none) or with real cameras beyond the demo placeholder image.
+- Camera pictures do not auto-refresh; no motion alerts, recordings or multi-camera live view.
+- The two screens in every design template, in dark mode and on real devices.
+- Sensors reporting power in units other than W, kW, MW, mW (or energy other than Wh, kWh, MWh) are shown as raw values without a bar.
+
 ## 0.25.0 – secretary: family chat, calendar import/export, hand-over, holidays
 
 **Family chat**: two chats (the household, the extended family). Participants are household members linked to Home Assistant users; only participants read or write. Messages are stored on the server (`.storage/infinitix.secretary`) and refresh every 15 s while the chat is open (no push). The administrator chooses participants and may add a WhatsApp group invite link (only `https://chat.whatsapp.com/<code>` is accepted; one link per chat) for talking between phones. The author deletes their own message. Message text is never written to the audit log.
