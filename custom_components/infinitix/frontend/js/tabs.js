@@ -7,6 +7,7 @@ import { addRoomTile } from "./prefs.js";
 import { lazyGrid, roomTile } from "./dashboard.js";
 import { quickHTML } from "./scenarios.js";
 import { menuGroups } from "./menu.js";
+import { floorBarHTML, onFloor } from "./floors.js";
 import { groupEntities, scenes, visibleEntities, visibleRooms } from "./logic.js";
 
 /** The views that belong to each button (everything else, e.g. settings or the shopping list, lives under More). */
@@ -33,8 +34,8 @@ export const phoneBarHTML = (app) => `<nav class="bottombar fixed5" aria-label="
 const head = (t, title) => `<div class="row spread" style="margin-block-end:8px"><h1>${esc(title)}</h1></div>`;
 
 export function roomsPageHTML(app, cfg) {
-  const { t } = app, rooms = visibleRooms(cfg);
-  return `<div class="page">${head(t, t("rooms"))}
+  const { t } = app, allRooms = visibleRooms(cfg), rooms = onFloor(app, allRooms);
+  return `<div class="page">${head(t, t("rooms"))}${floorBarHTML(app, allRooms)}
     ${rooms.length ? `<div class="grid room-grid">${rooms.map((r) => roomTile(app, cfg, r)).join("")}${addRoomTile(app)}</div>` : `<div class="empty">${esc(t("no_rooms"))}</div>`}</div>`;
 }
 

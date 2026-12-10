@@ -31,6 +31,9 @@ import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { refreshStatus } from "./status.js";
+import { renderSecretary, secretaryAct } from "./secretary.js";
+import { renderSearch, searchInput } from "./search.js";
+import { loadFloors } from "./floors.js";
 import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityPageHTML, morePageHTML } from "./tabs.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
@@ -217,6 +220,7 @@ export class InfinitixPanel extends HTMLElement {
       this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || { admin: r.is_admin, has_password: false, unlocked: r.is_admin };
       this.setLang(this._ownLang() || this._cfg.home.language);
       await this._loadInventory();
+      loadFloors(this).then(() => { if (["home", "rooms"].includes(this._view.name)) this.render(); });
       await loadPrefs(this);
       loadLists(this);
       this._loading = false;
@@ -330,6 +334,8 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "more") content = morePageHTML(this);
     else if (v === "design") content = renderDesignPage(this);
     else if (v === "mynotify") content = renderMyNotify(this);
+    else if (v === "secretary") content = renderSecretary(this);
+    else if (v === "search") content = renderSearch(this);
     else if (v === "prices") content = renderPricesPage(this);
     else if (v === "shopping" && this._shop) content = renderShoppingPage(this);
     else if (v === "room") {
@@ -346,7 +352,7 @@ export class InfinitixPanel extends HTMLElement {
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(r.icon || "mdi:door", "generic")}</span><span>${esc(roomName(r, t))}</span></button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon("mdi:home-variant-outline", "generic")}</span><span>${esc(t("home"))}</span></button>`;
     const deskTabs = mode === "desktop" && !rail && !stage;
-    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "design" || v === "prices"
+    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
@@ -509,7 +515,8 @@ export class InfinitixPanel extends HTMLElement {
       el.style.setProperty("--pct", `${((Number(el.value) - Number(el.min)) / ((Number(el.max) - Number(el.min)) || 1)) * 100}%`);  // the filled part of the track
       const out = el.parentElement.querySelector("output");
       if (out) out.textContent = `${Math.round(el.value)}${out.textContent.replace(/^[\d.\-]+/, "")}`;
-    } else if (el.dataset?.field && el.type !== "checkbox" && el.type !== "color" && el.tagName === "INPUT") this._field(el);
+    } else if (el.dataset?.act === "ss-q") searchInput(this, el.value);
+    else if (el.dataset?.field && el.type !== "checkbox" && el.type !== "color" && el.tagName === "INPUT") this._field(el);
   }
   _field(el) {
     const f = el.dataset.field;
@@ -528,6 +535,10 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("ls-")) return listsAct(this, act, el);
     if (act.startsWith("pm-")) return permsAct(this, act, el);
     if (act.startsWith("au-")) return auditAct(this, act, el);
+    if (act.startsWith("sec-")) return secretaryAct(this, act, el);
+    if (act === "ss-q") return undefined;  // typing is handled by _onInput; the box keeps its focus
+    if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
+    if (act === "fl-set") { this._floor = el.dataset.v; return this.render(); }
     if (act.startsWith("tpl-")) return templateAct(this, act, el);
     if (act.startsWith("ig-")) return imageAct(this, act, el);
     if (act.startsWith("ed-sc-")) return sceneAct(this, act, el);

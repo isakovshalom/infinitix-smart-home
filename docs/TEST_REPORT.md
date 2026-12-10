@@ -24,6 +24,25 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.24.0 – smart secretary, smart search, floor selector
+
+**Smart secretary** (new screen, from the menu and a "my day" card on the home): my day (reminders, overdue, today, next 7 days, undated tasks), calendar with Hebrew dates and a pickups/rides filter, tasks, home planning (maintenance, warranties, contacts), the family (people, notices). Repeats: daily, weekly, monthly, yearly, yearly by Hebrew date. Reminders show in the app. Items have a visibility: whole family, selected family members, or private (the owner only; an administrator does not see another person's private item). Stored in INFINITIX's own file `.storage/infinitix.secretary`; nothing leaves the house. The audit log records that an item was saved/deleted and its kind and visibility, never the title or note. The existing shopping list is reused (chip "Shopping").
+**Smart search** (magnifier in the top bar and the menu): devices, rooms, scenes, secretary items and screens, matched by every word in any order; it only navigates, it never sends a command.
+**Floor selector**: chips on the home and rooms pages when two or more floors have rooms, from Home Assistant's floor registry (`infinitix/floors`, read-only).
+
+No change to how INFINITIX talks to Home Assistant for devices; new websocket commands are `infinitix/secretary/*` (list, save, delete, done, member_save, member_delete) and `infinitix/floors`.
+
+**Verified**
+- pytest 151 passed (new: item cleaning, visibility, private items hidden from administrators, edit rights, per-day completion, audit holds no titles, audit/restart persistence, member management admin-only, floors command); node tests 39 passed (repeats incl. Hebrew date, my-day lists, reminders across midnight, month grid, search matching, floors, string parity he/en/ru).
+- Real HA 2026.11.1 (admin and a normal user): an item added through the real UI modal appears in the list; a normal user sees the family item but not the administrator's private one, cannot edit an administrator's item and cannot add family members.
+- Demo (fixtures): secretary tabs, calendar, search results and the floor bar rendered with no page errors.
+
+**Not verified**
+- Floors on real HA: the test HA has no floors, so the selector was only exercised with the demo fixture and unit tests.
+- Real phones/tablets/kiosk; the new screens in all five design templates and dark mode (Edge got a few rules, the others were not reviewed).
+- Push reminders: reminders are shown in the app only (no notification is sent while the app is closed).
+- Not built from the prototype: chats, calendar import/export (.ics), transfer of responsibility between people, school/pickup conflict rules beyond a same-time warning, Jewish holiday dates.
+
 ## 0.23.1 – fifth design template "INFINITIX Edge"
 
 Added to the design list (Design page, "my own look" selector, server whitelist): dark teal glass, glowing outlines, status band that glows with its verdict. Always dark. Applies to home, rooms and control cards. The four existing templates are unchanged; brand cyan, Rubik and the logo are unchanged.

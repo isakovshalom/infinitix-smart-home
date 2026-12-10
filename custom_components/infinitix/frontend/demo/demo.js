@@ -5,6 +5,25 @@ import "../infinitix-panel.js";
 
 const fx = await (await fetch(new URL("./fixture.json", import.meta.url))).json();
 const clone = (o) => JSON.parse(JSON.stringify(o));
+
+// fictional household organiser data, dated relative to today so the demo always looks alive
+const SEC = (() => {
+  const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const base = { audience: [], assignee: "", place: "", note: "", end: "", time: "", completions: [], status: "open", repeat: "none", lead: 0, scope: "family", owner: "u-me", created: new Date().toISOString() };
+  return {
+    members: [{ id: "m1", name: "דנה", role: "adult", user_id: "u-me" }, { id: "m2", name: "יוסי", role: "adult", user_id: "" }, { id: "m3", name: "נועה", role: "child", user_id: "" }],
+    items: [
+      { ...base, id: "s1", kind: "doctor", title: "תור לרופאת ילדים", date: day(0), time: "16:30", end: "17:00", place: "קופת חולים", lead: 60 },
+      { ...base, id: "s2", kind: "pickup", title: "איסוף נועה מהחוג", date: day(0), time: "18:00", repeat: "weekly", assignee: "m2" },
+      { ...base, id: "s3", kind: "task", title: "להזמין שרברב לדוד", date: day(-1) },
+      { ...base, id: "s4", kind: "birthday", title: "יום הולדת לסבתא", date: day(3), repeat: "yearly", lead: 1440 },
+      { ...base, id: "s5", kind: "maintenance", title: "טיפול שנתי למזגן", date: day(20), repeat: "yearly" },
+      { ...base, id: "s6", kind: "contact", title: "חשמלאי – אבי", note: "050-0000000" },
+      { ...base, id: "s7", kind: "task", title: "לחדש דרכון ליוסי", scope: "selected", audience: ["m1", "m2"] },
+      { ...base, id: "s8", kind: "notice", title: "ארוחת שישי אצל סבתא בשבע" },
+    ],
+  };
+})();
 let states = clone(fx.states);
 states["todo.qnyvt_lshbt"] = { entity_id: "todo.qnyvt_lshbt", state: "0", attributes: { friendly_name: "קניות לשבת" } };
 const params = new URLSearchParams(location.search);
@@ -170,6 +189,13 @@ function makeHass() {
         case "infinitix/prices/list": return { prices: FIN() ? clone(prices) : {}, hidden: !FIN() };
         case "infinitix/prices/set": if (msg.price == null) delete prices[msg.name]; else prices[msg.name] = { price: msg.price, store: "" }; return { prices: clone(prices) };
         case "infinitix/receipt/status": return { available: true, has_ai: true, has_media_dir: true, ai_entities: IS_ADMIN ? [{ entity_id: "ai_task.demo", name: "Demo AI" }] : [] };
+        case "infinitix/floors": return { floors: [{ id: "f1", name: "קומה 1", level: 1, icon: null }, { id: "f0", name: "קומת קרקע", level: 0, icon: null }], areas: Object.fromEntries((fx.inventory.areas || []).map((a, i) => [a.id, i % 2 ? "f1" : "f0"])) };
+        case "infinitix/secretary/list": return { items: clone(SEC.items), members: clone(SEC.members), me: "u-me", admin: IS_ADMIN };
+        case "infinitix/secretary/save": { const it = { created: new Date().toISOString(), completions: [], status: "open", repeat: "none", lead: 0, audience: [], assignee: "", place: "", note: "", end: "", time: "", date: "", ...msg.item, owner: "u-me", id: msg.item.id || "d" + Math.random().toString(36).slice(2, 8) }; if (!String(it.title || "").trim()) throw { code: "invalid_format", message: "title is required" }; const i = SEC.items.findIndex((x) => x.id === it.id); if (i >= 0) SEC.items[i] = it; else SEC.items.push(it); return { item: clone(it) }; }
+        case "infinitix/secretary/delete": SEC.items = SEC.items.filter((x) => x.id !== msg.item_id); return { deleted: true };
+        case "infinitix/secretary/done": { const it = SEC.items.find((x) => x.id === msg.item_id); if (!it) throw { code: "not_found", message: "no such item" }; if (it.repeat === "none") it.status = msg.value ? "done" : "open"; else { const d = new Set(it.completions); if (msg.value) d.add(msg.day); else d.delete(msg.day); it.completions = [...d].sort(); } return { item: clone(it) }; }
+        case "infinitix/secretary/member_save": { const m = { id: msg.member.id || "m" + Math.random().toString(36).slice(2, 6), name: msg.member.name, role: msg.member.role || "adult", user_id: msg.member.user_id || "" }; const i = SEC.members.findIndex((x) => x.id === m.id); if (i >= 0) SEC.members[i] = m; else SEC.members.push(m); return { member: clone(m) }; }
+        case "infinitix/secretary/member_delete": SEC.members = SEC.members.filter((x) => x.id !== msg.item_id); return { deleted: true };
         case "infinitix/audit/list": { // fictional entries, newest last in this table
           const T = (m) => new Date(Date.now() - m * 60000).toISOString();
           const all = [

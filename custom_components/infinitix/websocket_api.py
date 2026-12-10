@@ -29,6 +29,7 @@ from homeassistant.helpers import (
     area_registry as ar,
     device_registry as dr,
     entity_registry as er,
+    floor_registry as fr,
 )
 
 from .camera_brands import async_add_brand, catalogue, detect_brand
@@ -42,7 +43,7 @@ from .discovery import (
     propose_config,
 )
 from .portability import apply_import, export_config, plan_import, validate_export
-from . import alarms, lists, media, music, pairing, technician, user_notify
+from . import alarms, lists, media, music, pairing, secretary, technician, user_notify
 from .auditlog import CATEGORIES as AUDIT_CATEGORIES
 from .validation import MAX_ALIASES, ConfigError, validate_aliases, validate_config, validate_scenarios, validate_user_notify
 
@@ -201,6 +202,13 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_alerts_dismiss,
         ws_scenarios_save,
         ws_scenarios_run,
+        ws_floors,
+        ws_secretary_list,
+        ws_secretary_save,
+        ws_secretary_delete,
+        ws_secretary_done,
+        ws_secretary_member_save,
+        ws_secretary_member_delete,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -1609,3 +1617,132 @@ async def ws_prefs_set(hass, connection, msg) -> None:
     manager.data.setdefault("user_prefs", {})[user.id] = new
     await manager.async_save()
     connection.send_result(msg["id"], {"prefs": new})
+
+
+# ---- smart secretary (0.24.0) ----------------------------------------------------------------------------------
+# Any signed-in user may use it; what a person sees is decided by each item's visibility (see secretary.py).  The audit log
+# records that something changed and its kind/visibility, never the title or the note (a private item stays private).
+
+def _sec(hass: HomeAssistant):
+    return hass.data[DOMAIN]["secretary"]
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/secretary/list"})
+@callback
+def ws_secretary_list(hass, connection, msg) -> None:
+    sec = _sec(hass)
+    connection.send_result(msg["id"], {"items": sec.visible_items(connection.user.id), "members": sec.members, "me": connection.user.id, "admin": connection.user.is_admin})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/secretary/save", vol.Required("item"): dict})
+@websocket_api.async_response
+async def ws_secretary_save(hass, connection, msg) -> None:
+    sec, user = _sec(hass), connection.user
+    old = sec.get(msg["item"].get("id")) if isinstance(msg["item"].get("id"), str) else None
+    if old is not None and (not secretary.can_see(old, user.id, sec.members) or not secretary.can_edit(old, user.id, user.is_admin)):
+        _note(hass, connection, "denied", "secretary/save", ok=False)
+        raise Unauthorized()
+    item = secretary.clean_item(msg["item"], owner=old["owner"] if old else user.id, members=sec.members)
+    if item is None:
+        connection.send_error(msg["id"], "invalid_format", "title is required")
+        return
+    if old is None and len(sec.items) >= secretary.MAX_ITEMS:
+        connection.send_error(msg["id"], "too_many", "too many items")
+        return
+    if old is not None:
+        item["created"] = old["created"]
+        sec.items[sec.items.index(old)] = item
+    else:
+        item["id"] = secretary.new_id() if sec.get(item["id"]) else item["id"]
+        sec.items.append(item)
+    await sec.async_save()
+    _note(hass, connection, "config", "secretary/save", f"{item['kind']} · {item['scope']}")
+    connection.send_result(msg["id"], {"item": item})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/secretary/delete", vol.Required("item_id"): vol.All(str, vol.Length(max=40))})
+@websocket_api.async_response
+async def ws_secretary_delete(hass, connection, msg) -> None:
+    sec, user = _sec(hass), connection.user
+    old = sec.get(msg["item_id"])
+    if old is None or not secretary.can_see(old, user.id, sec.members):
+        connection.send_error(msg["id"], "not_found", "no such item")
+        return
+    if not secretary.can_edit(old, user.id, user.is_admin):
+        _note(hass, connection, "denied", "secretary/delete", ok=False)
+        raise Unauthorized()
+    sec.items.remove(old)
+    await sec.async_save()
+    _note(hass, connection, "config", "secretary/delete", f"{old['kind']} · {old['scope']}")
+    connection.send_result(msg["id"], {"deleted": True})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "infinitix/secretary/done", vol.Required("item_id"): vol.All(str, vol.Length(max=40)),
+    vol.Required("day"): vol.All(str, vol.Length(max=10)), vol.Required("value"): bool,
+})
+@websocket_api.async_response
+async def ws_secretary_done(hass, connection, msg) -> None:
+    """Tick an item (or one day of a repeating item) done.  Anyone who can see it may tick it."""
+    sec, user = _sec(hass), connection.user
+    item = sec.get(msg["item_id"])
+    day = secretary._day(msg["day"])
+    if item is None or not secretary.can_see(item, user.id, sec.members) or not day:
+        connection.send_error(msg["id"], "not_found", "no such item")
+        return
+    if item["repeat"] == "none":
+        item["status"] = "done" if msg["value"] else "open"
+    else:
+        done = set(item["completions"])
+        (done.add if msg["value"] else done.discard)(day)
+        item["completions"] = sorted(done)[-secretary.MAX_COMPLETIONS:]
+    await sec.async_save()
+    connection.send_result(msg["id"], {"item": item})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/secretary/member_save", vol.Required("member"): dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_secretary_member_save(hass, connection, msg) -> None:
+    sec = _sec(hass)
+    users = {u.id for u in await hass.auth.async_get_users() if u.is_active and not u.system_generated}
+    member = secretary.clean_member(msg["member"], users)
+    if member is None:
+        connection.send_error(msg["id"], "invalid_format", "name is required")
+        return
+    old = next((m for m in sec.members if m["id"] == member["id"]), None)
+    if old is None and len(sec.members) >= secretary.MAX_MEMBERS:
+        connection.send_error(msg["id"], "too_many", "too many people")
+        return
+    if old is not None:
+        sec.members[sec.members.index(old)] = member
+    else:
+        sec.members.append(member)
+    await sec.async_save()
+    _note(hass, connection, "config", "secretary/member_save", member["role"])
+    connection.send_result(msg["id"], {"member": member})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/secretary/member_delete", vol.Required("item_id"): vol.All(str, vol.Length(max=40))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_secretary_member_delete(hass, connection, msg) -> None:
+    sec = _sec(hass)
+    sec.members = [m for m in sec.members if m["id"] != msg["item_id"]]
+    for item in sec.items:  # nobody stays referenced by an item after leaving the household
+        item["audience"] = [a for a in item["audience"] if a != msg["item_id"]]
+        if item["assignee"] == msg["item_id"]:
+            item["assignee"] = ""
+    await sec.async_save()
+    _note(hass, connection, "config", "secretary/member_delete")
+    connection.send_result(msg["id"], {"deleted": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/floors"})
+@callback
+def ws_floors(hass, connection, msg) -> None:
+    """Floors of the house and which floor each area is on (read-only; names of floors and ids only - no entities)."""
+    floors = [{"id": f.floor_id, "name": f.name, "level": f.level, "icon": f.icon} for f in fr.async_get(hass).async_list_floors()]
+    areas = {a.id: a.floor_id for a in ar.async_get(hass).async_list_areas() if a.floor_id}
+    floors.sort(key=lambda f: (f["level"] is None, -(f["level"] or 0), f["name"].casefold()))
+    connection.send_result(msg["id"], {"floors": floors, "areas": areas})

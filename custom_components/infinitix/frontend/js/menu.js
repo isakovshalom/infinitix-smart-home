@@ -12,7 +12,7 @@ import { roomName, visibleRooms } from "./logic.js";
 const LOGO = (dark) => new URL(`../brand/infinitix-logo${dark ? "-dark" : ""}.png`, import.meta.url).href;
 
 export const menuButton = (app) => app._view.name === "wizard" ? "" :
-  `<button class="iconbtn" data-act="dm-open" aria-label="${esc(app.t("dm_menu"))}" aria-haspopup="dialog" aria-expanded="${app._drawer ? "true" : "false"}">${icon("mdi:menu", "generic")}</button>`;
+  `<button class="iconbtn" data-act="ss-open" aria-label="${esc(app.t("ss_title"))}" title="${esc(app.t("ss_title"))}">${icon("mdi:magnify", "generic")}</button><button class="iconbtn" data-act="dm-open" aria-label="${esc(app.t("dm_menu"))}" aria-haspopup="dialog" aria-expanded="${app._drawer ? "true" : "false"}">${icon("mdi:menu", "generic")}</button>`;
 
 const item = (act, icon, label, extra = "") => `<button class="dm-item" data-act="${act}" ${extra}><span class="dm-ic" aria-hidden="true">${icon}</span><span>${esc(label)}</span></button>`;
 
@@ -24,7 +24,7 @@ export function menuGroups(app, withRooms = true) {
   const group = (title, body) => body ? `<div class="dm-group"><div class="dm-title">${esc(title)}</div>${body}</div>` : "";
   return `
     ${withRooms ? group(t("dm_home"), item("go-home", "⌂", t("home"), v === "home" ? 'aria-current="page"' : "") + rooms.map((r) => item("open-room", "▫", roomName(r, t), `data-room="${esc(r.id)}" ${v === "room" && app._view.room === r.id ? 'aria-current="page"' : ""}`)).join("")) : ""}
-    ${group(t("dm_me"), (shoppingEid(app) ? item("mn-shop", "🛒", t("mn_shop")) : "") + (app.can("finance") ? item("ph-open", "🧾", t("ph_title")) : "") + item("mn-open", "🔔", t("mn_title")) + item("tpl-open", "🎨", t("dz_title")) + (canEditHome(app) ? item("ed-toggle", "✎", t("ed_mode"), `aria-pressed="${app._pedit}"`) : ""))}
+    ${group(t("dm_me"), (shoppingEid(app) ? item("mn-shop", "🛒", t("mn_shop")) : "") + (app.can("finance") ? item("ph-open", "🧾", t("ph_title")) : "") + item("sec-open", "🗓", t("sec_title")) + item("ss-open", "🔍", t("ss_title")) + item("mn-open", "🔔", t("mn_title")) + item("tpl-open", "🎨", t("dz_title")) + (canEditHome(app) ? item("ed-toggle", "✎", t("ed_mode"), `aria-pressed="${app._pedit}"`) : ""))}
     ${admin ? group(t("dm_manage"),
       item("toggle-edit", "✎", t("edit_mode"), `aria-pressed="${app._edit}"`) +
       item("s-manage", "☰", t("manage_entities")) + item("s-scenarios", "▶", t("sc_title")) + item("s-cameras", "📷", t("cam_add_btn")) +

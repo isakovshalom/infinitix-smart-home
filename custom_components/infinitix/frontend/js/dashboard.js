@@ -8,6 +8,8 @@ import { myMusicHTML } from "./music.js";
 import { personalCardsHTML } from "./mynotify.js";
 import { whatsOnHTML, activity } from "./whatson.js";
 import { statusHTML } from "./status.js";
+import { floorBarHTML, onFloor } from "./floors.js";
+import { secretaryCardHTML } from "./secretary.js";
 import { logCardHTML } from "./sheets.js";
 import { shopWidgetHTML } from "./shopsmart.js";
 import { displayName, addRoomTile, editBanner, roomTools } from "./prefs.js";
@@ -43,7 +45,7 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
   const { t } = app;
   const now = new Date();
   const first = displayName(app);
-  const rooms = visibleRooms(cfg);
+  const allRooms = visibleRooms(cfg), rooms = onFloor(app, allRooms);
   const favs = favorites(cfg), sc = scenes(cfg);
   const hbg = hero ? bgHTML(app, "home:main", { kind: "facade", thumb: false }) : "";
   return `<div class="page">
@@ -58,13 +60,13 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
     ${hero || roomsGrid ? `<div class="home-scenes">${quickHTML(app)}</div>` : ""}
     <div class="home-cols">
       <div class="home-side">
-        ${hero || roomsGrid ? whatsOnHTML(app, cfg) + logCardHTML(app) : ""}
+        ${hero || roomsGrid ? secretaryCardHTML(app) + whatsOnHTML(app, cfg) + logCardHTML(app) : ""}
         ${hero || roomsGrid ? shopWidgetHTML(app) : ""}
         ${personalCardsHTML(app, !(hero || roomsGrid))}
         ${hero || roomsGrid ? myMusicHTML(app, lazyGrid) : ""}
       </div>
       <div class="home-main">
-        ${roomsGrid ? `<h2 class="first">${esc(t("rooms"))}</h2>
+        ${roomsGrid ? `<h2 class="first">${esc(t("rooms"))}</h2>${floorBarHTML(app, allRooms)}
         ${rooms.length ? `<div class="grid room-grid">${rooms.map((r) => roomTile(app, cfg, r)).join("")}${addRoomTile(app)}</div>` : `<div class="empty">${esc(t("no_rooms"))}</div>`}` : ""}
         <h2>${esc(t("favorites"))}</h2>
         ${favs.length ? lazyGrid(app, favs) : `<div class="empty">${esc(t("no_favorites"))}</div>`}

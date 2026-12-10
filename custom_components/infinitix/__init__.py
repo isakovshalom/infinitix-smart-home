@@ -29,6 +29,7 @@ from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
 from . import technician
 from .auditlog import AuditLog
+from .secretary import Secretary
 from .images import ImageFileView, ImageUploadView
 from .receipt_view import ReceiptScanView
 from .websocket_api import async_register_commands
@@ -70,6 +71,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     audit = AuditLog(hass)
     await audit.async_load()
     domain_data["audit"] = audit
+    sec = Secretary(hass)
+    await sec.async_load()
+    domain_data["secretary"] = sec
     await audit.async_start()
     entry.async_on_unload(audit.async_stop)
     domain_data["options"] = _options(entry)
@@ -151,6 +155,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("push", None)
     hass.data[DOMAIN].pop("manager", None)
     hass.data[DOMAIN].pop("audit", None)
+    hass.data[DOMAIN].pop("secretary", None)
     hass.data[DOMAIN].pop("options", None)
     return True
 
