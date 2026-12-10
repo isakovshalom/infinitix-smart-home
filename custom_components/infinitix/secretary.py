@@ -18,6 +18,9 @@ from homeassistant.helpers.storage import Store
 STORAGE_KEY = "infinitix.secretary"
 STORAGE_VERSION = 1
 MAX_ITEMS, MAX_MEMBERS, MAX_AUDIENCE, MAX_COMPLETIONS = 2000, 30, 20, 400
+MAX_POSTS, MAX_POST_LEN, MAX_IMPORT = 300, 1000, 500
+CHATS = ("core", "extended")   # the household, and the wider family
+WA_RE = re.compile(r"^https://chat\.whatsapp\.com/([A-Za-z0-9_\-]{12,80})/?$")
 
 GROUPS = {
     "calendar": ("event", "birthday", "doctor", "school", "sport", "hosting", "vacation", "petvisit", "meal", "trip", "holiday", "pickup", "note"),
@@ -107,6 +110,37 @@ def can_edit(item: dict[str, Any], user_id: str, is_admin: bool) -> bool:
     return item["owner"] == user_id or is_admin
 
 
+def clean_link(raw: Any) -> str | None:
+    """A WhatsApp group invite link (https://chat.whatsapp.com/<code>), normalised; "" for none; None when it is not one."""
+    if not raw:
+        return ""
+    m = WA_RE.match(raw.strip()) if isinstance(raw, str) else None
+    return f"https://chat.whatsapp.com/{m.group(1)}" if m else None
+
+
+def blank_chats() -> dict[str, dict[str, Any]]:
+    return {k: {"members": [], "link": "", "posts": []} for k in CHATS}
+
+
+def clean_chats(raw: Any, members: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    out, ids = blank_chats(), {m["id"] for m in members}
+    for key in CHATS:
+        c = raw.get(key) if isinstance(raw, dict) and isinstance(raw.get(key), dict) else {}
+        out[key]["members"] = [m for m in dict.fromkeys(c.get("members") if isinstance(c.get("members"), list) else []) if isinstance(m, str) and m in ids]
+        out[key]["link"] = clean_link(c.get("link")) or ""
+        for p in (c.get("posts") if isinstance(c.get("posts"), list) else [])[-MAX_POSTS:]:
+            if isinstance(p, dict) and isinstance(p.get("author"), str) and _note_text(p.get("text"), MAX_POST_LEN):
+                out[key]["posts"].append({"id": p["id"] if isinstance(p.get("id"), str) and ID_RE.match(p["id"]) else new_id(), "author": p["author"][:64],
+                                          "name": _text(p.get("name"), 30), "text": _note_text(p["text"], MAX_POST_LEN), "at": p["at"] if isinstance(p.get("at"), str) and len(p["at"]) <= 32 else ""})
+    return out
+
+
+def in_chat(chat: dict[str, Any], user_id: str, members: list[dict[str, Any]]) -> bool:
+    """Participants are the household members linked to Home Assistant users; nobody else reads or writes the messages."""
+    mine = {m["id"] for m in members if m.get("user_id") == user_id}
+    return bool(mine & set(chat["members"]))
+
+
 class Secretary:
     """The household organiser's storage."""
 
@@ -114,15 +148,17 @@ class Secretary:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self.items: list[dict[str, Any]] = []
         self.members: list[dict[str, Any]] = []
+        self.chats: dict[str, dict[str, Any]] = blank_chats()
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
         self.members = [m for m in (clean_member(x) for x in data.get("members", [])) if m][:MAX_MEMBERS]
         items = [clean_item(x, owner=str(x.get("owner", ""))[:64], members=self.members) for x in data.get("items", []) if isinstance(x, dict)]
         self.items = [i for i in items if i][:MAX_ITEMS]
+        self.chats = clean_chats(data.get("chats"), self.members)
 
     async def async_save(self) -> None:
-        await self._store.async_save({"items": self.items, "members": self.members})
+        await self._store.async_save({"items": self.items, "members": self.members, "chats": self.chats})
 
     def visible_items(self, user_id: str) -> list[dict[str, Any]]:
         return [i for i in self.items if can_see(i, user_id, self.members)]

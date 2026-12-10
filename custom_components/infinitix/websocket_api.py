@@ -13,6 +13,7 @@ Home Assistant services, which HA authorizes per user and per entity.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 import asyncio
@@ -209,6 +210,12 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_secretary_done,
         ws_secretary_member_save,
         ws_secretary_member_delete,
+        ws_secretary_import,
+        ws_secretary_assign,
+        ws_chat_list,
+        ws_chat_post,
+        ws_chat_delete_post,
+        ws_chat_config,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -1729,6 +1736,8 @@ async def ws_secretary_member_save(hass, connection, msg) -> None:
 async def ws_secretary_member_delete(hass, connection, msg) -> None:
     sec = _sec(hass)
     sec.members = [m for m in sec.members if m["id"] != msg["item_id"]]
+    for c in sec.chats.values():
+        c["members"] = [m for m in c["members"] if m != msg["item_id"]]
     for item in sec.items:  # nobody stays referenced by an item after leaving the household
         item["audience"] = [a for a in item["audience"] if a != msg["item_id"]]
         if item["assignee"] == msg["item_id"]:
@@ -1746,3 +1755,116 @@ def ws_floors(hass, connection, msg) -> None:
     areas = {a.id: a.floor_id for a in ar.async_get(hass).async_list_areas() if a.floor_id}
     floors.sort(key=lambda f: (f["level"] is None, -(f["level"] or 0), f["name"].casefold()))
     connection.send_result(msg["id"], {"floors": floors, "areas": areas})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/secretary/import", vol.Required("items"): [dict], vol.Required("scope"): vol.In(secretary.SCOPES)})
+@websocket_api.async_response
+async def ws_secretary_import(hass, connection, msg) -> None:
+    """Add many items at once (from a calendar file read in the browser).  They are the caller's own; nothing existing is changed."""
+    sec, user = _sec(hass), connection.user
+    if len(msg["items"]) > secretary.MAX_IMPORT:
+        connection.send_error(msg["id"], "too_many", f"at most {secretary.MAX_IMPORT} items at a time")
+        return
+    added = 0
+    for raw in msg["items"]:
+        if len(sec.items) >= secretary.MAX_ITEMS:
+            break
+        item = secretary.clean_item({**raw, "id": None, "scope": msg["scope"], "audience": [], "completions": []}, owner=user.id, members=sec.members)
+        if item is not None:
+            sec.items.append(item)
+            added += 1
+    await sec.async_save()
+    _note(hass, connection, "config", "secretary/import", f"{added} items · {msg['scope']}")
+    connection.send_result(msg["id"], {"added": added, "skipped": len(msg["items"]) - added})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/secretary/assign", vol.Required("item_id"): vol.All(str, vol.Length(max=40)), vol.Required("assignee"): vol.All(str, vol.Length(max=40))})
+@websocket_api.async_response
+async def ws_secretary_assign(hass, connection, msg) -> None:
+    """Hand over who is responsible (a ride, a task).  The owner, an administrator, or the person currently responsible may do it."""
+    sec, user = _sec(hass), connection.user
+    item = sec.get(msg["item_id"])
+    if item is None or not secretary.can_see(item, user.id, sec.members):
+        connection.send_error(msg["id"], "not_found", "no such item")
+        return
+    current = next((m for m in sec.members if m["id"] == item["assignee"]), None)
+    if not (secretary.can_edit(item, user.id, user.is_admin) or (current and current.get("user_id") == user.id)):
+        _note(hass, connection, "denied", "secretary/assign", ok=False)
+        raise Unauthorized()
+    if msg["assignee"] and not any(m["id"] == msg["assignee"] for m in sec.members):
+        connection.send_error(msg["id"], "invalid_format", "unknown person")
+        return
+    item["assignee"] = msg["assignee"]
+    await sec.async_save()
+    _note(hass, connection, "config", "secretary/assign", item["kind"])
+    connection.send_result(msg["id"], {"item": item})
+
+
+# ---- family chat -----------------------------------------------------------------------------------------------
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/chat/list"})
+@callback
+def ws_chat_list(hass, connection, msg) -> None:
+    """Both chats' settings for everyone; the messages only for the chats this person takes part in."""
+    sec, uid = _sec(hass), connection.user.id
+    out = {}
+    for key, c in sec.chats.items():
+        inside = secretary.in_chat(c, uid, sec.members)
+        out[key] = {"members": c["members"], "joined": inside, "link": c["link"] if inside else "", "posts": c["posts"] if inside else []}
+    connection.send_result(msg["id"], {"chats": out})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/chat/post", vol.Required("chat"): vol.In(secretary.CHATS), vol.Required("text"): vol.All(str, vol.Length(max=secretary.MAX_POST_LEN))})
+@websocket_api.async_response
+async def ws_chat_post(hass, connection, msg) -> None:
+    sec, user = _sec(hass), connection.user
+    chat, text = sec.chats[msg["chat"]], msg["text"].strip()
+    if not secretary.in_chat(chat, user.id, sec.members):
+        _note(hass, connection, "denied", "chat/post", ok=False)
+        raise Unauthorized()
+    if not text:
+        connection.send_error(msg["id"], "invalid_format", "empty message")
+        return
+    me = next(m for m in sec.members if m.get("user_id") == user.id and m["id"] in chat["members"])
+    post = {"id": secretary.new_id(), "author": user.id, "name": me["name"], "text": text, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    chat["posts"] = [*chat["posts"], post][-secretary.MAX_POSTS:]
+    await sec.async_save()
+    connection.send_result(msg["id"], {"post": post})  # message text is never written to the audit log
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/chat/delete_post", vol.Required("chat"): vol.In(secretary.CHATS), vol.Required("post_id"): vol.All(str, vol.Length(max=40))})
+@websocket_api.async_response
+async def ws_chat_delete_post(hass, connection, msg) -> None:
+    sec, user = _sec(hass), connection.user
+    chat = sec.chats[msg["chat"]]
+    post = next((p for p in chat["posts"] if p["id"] == msg["post_id"]), None)
+    if post is None or not secretary.in_chat(chat, user.id, sec.members):
+        connection.send_error(msg["id"], "not_found", "no such message")
+        return
+    if post["author"] != user.id and not user.is_admin:
+        _note(hass, connection, "denied", "chat/delete_post", ok=False)
+        raise Unauthorized()
+    chat["posts"].remove(post)
+    await sec.async_save()
+    connection.send_result(msg["id"], {"deleted": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/chat/config", vol.Required("chat"): vol.In(secretary.CHATS), vol.Required("members"): [str], vol.Required("link"): vol.All(str, vol.Length(max=200))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_chat_config(hass, connection, msg) -> None:
+    """Who takes part (household members) and the optional WhatsApp group link people use to talk between phones."""
+    sec = _sec(hass)
+    link = secretary.clean_link(msg["link"])
+    if link is None:
+        connection.send_error(msg["id"], "invalid_format", "not a WhatsApp group invite link")
+        return
+    ids = {m["id"] for m in sec.members}
+    members = [m for m in dict.fromkeys(msg["members"]) if m in ids]
+    if link and any(k != msg["chat"] and c["link"] == link for k, c in sec.chats.items()):
+        connection.send_error(msg["id"], "invalid_format", "that link is already used by the other chat")
+        return
+    sec.chats[msg["chat"]].update(members=members, link=link)
+    await sec.async_save()
+    _note(hass, connection, "config", "chat/config", f"{msg['chat']} · {len(members)} people")
+    connection.send_result(msg["id"], {"ok": True})

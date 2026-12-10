@@ -7,6 +7,10 @@ const fx = await (await fetch(new URL("./fixture.json", import.meta.url))).json(
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 // fictional household organiser data, dated relative to today so the demo always looks alive
+const CHATS = {
+  core: { members: ["m1", "m2", "m3"], link: "", posts: [{ id: "p1", author: "u-x", name: "יוסי", text: "מי אוסף את נועה היום?", at: new Date(Date.now() - 3600e3).toISOString() }, { id: "p2", author: "u-me", name: "דנה", text: "אני אוספת אחרי העבודה", at: new Date(Date.now() - 3000e3).toISOString() }] },
+  extended: { members: [], link: "", posts: [] },
+};
 const SEC = (() => {
   const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
   const base = { audience: [], assignee: "", place: "", note: "", end: "", time: "", completions: [], status: "open", repeat: "none", lead: 0, scope: "family", owner: "u-me", created: new Date().toISOString() };
@@ -195,6 +199,12 @@ function makeHass() {
         case "infinitix/secretary/delete": SEC.items = SEC.items.filter((x) => x.id !== msg.item_id); return { deleted: true };
         case "infinitix/secretary/done": { const it = SEC.items.find((x) => x.id === msg.item_id); if (!it) throw { code: "not_found", message: "no such item" }; if (it.repeat === "none") it.status = msg.value ? "done" : "open"; else { const d = new Set(it.completions); if (msg.value) d.add(msg.day); else d.delete(msg.day); it.completions = [...d].sort(); } return { item: clone(it) }; }
         case "infinitix/secretary/member_save": { const m = { id: msg.member.id || "m" + Math.random().toString(36).slice(2, 6), name: msg.member.name, role: msg.member.role || "adult", user_id: msg.member.user_id || "" }; const i = SEC.members.findIndex((x) => x.id === m.id); if (i >= 0) SEC.members[i] = m; else SEC.members.push(m); return { member: clone(m) }; }
+        case "infinitix/chat/list": return { chats: Object.fromEntries(Object.entries(CHATS).map(([k, c]) => { const joined = c.members.includes("m1"); return [k, { members: [...c.members], joined, link: joined ? c.link : "", posts: joined ? clone(c.posts) : [] }]; })) };
+        case "infinitix/chat/post": CHATS[msg.chat].posts.push({ id: "p" + Math.random().toString(36).slice(2, 7), author: "u-me", name: "דנה", text: msg.text, at: new Date().toISOString() }); return { post: {} };
+        case "infinitix/chat/delete_post": CHATS[msg.chat].posts = CHATS[msg.chat].posts.filter((p) => p.id !== msg.post_id); return { deleted: true };
+        case "infinitix/chat/config": if (msg.link && !/^https:\/\/chat\.whatsapp\.com\/[\w-]{12,80}\/?$/.test(msg.link)) throw { code: "invalid_format", message: "not a WhatsApp group invite link" }; CHATS[msg.chat].members = msg.members; CHATS[msg.chat].link = msg.link; return { ok: true };
+        case "infinitix/secretary/import": { let n = 0; for (const it of msg.items) { if (!it.title) continue; SEC.items.push({ audience: [], assignee: "", completions: [], status: "open", lead: 0, end: "", ...it, id: "i" + Math.random().toString(36).slice(2, 8), scope: msg.scope, owner: "u-me", created: new Date().toISOString() }); n++; } return { added: n, skipped: msg.items.length - n }; }
+        case "infinitix/secretary/assign": { const it = SEC.items.find((x) => x.id === msg.item_id); if (!it) throw { code: "not_found", message: "no such item" }; it.assignee = msg.assignee; return { item: clone(it) }; }
         case "infinitix/secretary/member_delete": SEC.members = SEC.members.filter((x) => x.id !== msg.item_id); return { deleted: true };
         case "infinitix/audit/list": { // fictional entries, newest last in this table
           const T = (m) => new Date(Date.now() - m * 60000).toISOString();

@@ -24,6 +24,23 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.25.0 – secretary: family chat, calendar import/export, hand-over, holidays
+
+**Family chat**: two chats (the household, the extended family). Participants are household members linked to Home Assistant users; only participants read or write. Messages are stored on the server (`.storage/infinitix.secretary`) and refresh every 15 s while the chat is open (no push). The administrator chooses participants and may add a WhatsApp group invite link (only `https://chat.whatsapp.com/<code>` is accepted; one link per chat) for talking between phones. The author deletes their own message. Message text is never written to the audit log.
+**Calendar files (.ics)**: export of the dated items the person can see; import of simple events (title, date/time, place, note, daily/weekly/monthly/yearly repeat), added as new items, up to 500 at a time, 1 MB, visibility chosen at import. Complex repeats (every 2 weeks, several weekdays), cancelled events and events without a start are counted as skipped, never guessed. UTC times are converted to the home's time zone. A Hebrew-date repeat has no .ics equivalent: only its first date is exported.
+**Hand-over of responsibility**: the person responsible for a ride or task, its owner or an administrator can pass it to another household member.
+**Holidays**: Rosh Hashanah, Yom Kippur, Sukkot, Shemini Atzeret, Hanukkah, Tu BiShvat, Purim, Pesach, Shavuot, Tisha B'Av and Shabbat, computed from the Hebrew calendar (not stored), shown in the calendar. Days that move by rule (Independence Day, Memorial Day, Holocaust Day, Jerusalem Day) are not included.
+
+**Verified**
+- pytest 153 passed (new: chat visible only to participants, link rules, administrator who is not a participant sees no messages, deleting a person removes them from the chat, no message text in the audit log, import is owned/capped/cannot set id or owner, hand-over rules); node tests 42 passed (calendar file reading and writing round trip, UTC conversion, folded lines, skipped cases, Hebrew holidays incl. 29/30-day Kislev).
+- Real HA 2026.11.1 with an administrator and a normal user: the non-participant is refused, a bad link is refused, the participant posts and reads, the administrator who is not in the chat sees no messages, the person responsible hands a ride over, a normal user imports an event.
+- Demo (fixtures): chat send, .ics export download (5 events), import dialog and added event, holiday row in the calendar; no page errors.
+
+**Not verified**
+- Importing real files from Google Calendar / Outlook / Apple Calendar (only generated test files); time zones other than Asia/Jerusalem.
+- Live message delivery between two real phones; no push notification of new messages.
+- The new tabs and dialogs in every design template and on real devices.
+
 ## 0.24.0 – smart secretary, smart search, floor selector
 
 **Smart secretary** (new screen, from the menu and a "my day" card on the home): my day (reminders, overdue, today, next 7 days, undated tasks), calendar with Hebrew dates and a pickups/rides filter, tasks, home planning (maintenance, warranties, contacts), the family (people, notices). Repeats: daily, weekly, monthly, yearly, yearly by Hebrew date. Reminders show in the app. Items have a visibility: whole family, selected family members, or private (the owner only; an administrator does not see another person's private item). Stored in INFINITIX's own file `.storage/infinitix.secretary`; nothing leaves the house. The audit log records that an item was saved/deleted and its kind and visibility, never the title or note. The existing shopping list is reused (chip "Shopping").

@@ -104,3 +104,56 @@ async def test_floors_command_maps_areas_to_floors(hass, hass_ws_client):
     assert [f["name"] for f in r["floors"]] == ["Upstairs", "Ground"]   # highest level first
     assert r["areas"] == {a.id: f0.floor_id}
     assert f1.floor_id in [f["id"] for f in r["floors"]]
+
+
+async def _people(hass, admin, user_id):
+    me = (await _call(admin, 1, type="infinitix/secretary/member_save", member={"name": "Noa", "role": "child", "user_id": user_id}))["result"]["member"]
+    other = (await _call(admin, 2, type="infinitix/secretary/member_save", member={"name": "Yossi"}))["result"]["member"]
+    return me, other
+
+
+async def test_chat_only_for_participants_and_link_rules(hass, hass_ws_client, hass_read_only_access_token, hass_read_only_user):
+    await _setup(hass)
+    admin, user = await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)
+    me, other = await _people(hass, admin, hass_read_only_user.id)
+    # not a participant yet: cannot read or write
+    assert (await _call(user, 1, type="infinitix/chat/post", chat="core", text="hi"))["success"] is False
+    assert (await _call(user, 2, type="infinitix/chat/list"))["result"]["chats"]["core"]["posts"] == []
+    # only the administrator sets participants, and the link must be a WhatsApp invite
+    assert (await _call(user, 3, type="infinitix/chat/config", chat="core", members=[me["id"]], link=""))["success"] is False
+    assert (await _call(admin, 14, type="infinitix/chat/config", chat="core", members=[me["id"]], link="https://evil.example/x"))["success"] is False
+    good = "https://chat.whatsapp.com/AbCdEfGhIjKlMn"
+    r5 = await _call(admin, 15, type="infinitix/chat/config", chat="core", members=[me["id"], "ghost"], link=good + "/")
+    assert r5["success"], r5
+    assert (await _call(admin, 16, type="infinitix/chat/config", chat="extended", members=[], link=good))["success"] is False  # one link, one chat
+    # participant posts; the administrator (not a participant) sees no messages but can still see the settings
+    post = (await _call(user, 7, type="infinitix/chat/post", chat="core", text="  hello family  "))["result"]["post"]
+    assert post["text"] == "hello family" and post["name"] == "Noa"
+    mine = (await _call(user, 8, type="infinitix/chat/list"))["result"]["chats"]["core"]
+    assert [p["text"] for p in mine["posts"]] == ["hello family"] and mine["link"] == good and mine["joined"]
+    adm = (await _call(admin, 19, type="infinitix/chat/list"))["result"]["chats"]["core"]
+    assert adm["posts"] == [] and adm["members"] == [me["id"]] and not adm["joined"]
+    assert (await _call(user, 10, type="infinitix/chat/post", chat="extended", text="no"))["success"] is False
+    assert "hello family" not in str(hass.data[DOMAIN]["audit"].entries)
+    # delete: the author may, an administrator who is not in the chat may not even find it
+    assert (await _call(admin, 21, type="infinitix/chat/delete_post", chat="core", post_id=post["id"]))["success"] is False
+    assert (await _call(user, 12, type="infinitix/chat/delete_post", chat="core", post_id=post["id"]))["result"] == {"deleted": True}
+    # removing the person removes them from the chat
+    assert (await _call(admin, 23, type="infinitix/secretary/member_delete", item_id=me["id"]))["success"]
+    assert hass.data[DOMAIN]["secretary"].chats["core"]["members"] == []
+
+
+async def test_import_is_capped_owned_and_assign_rules(hass, hass_ws_client, hass_read_only_access_token, hass_read_only_user):
+    await _setup(hass)
+    admin, user = await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)
+    me, other = await _people(hass, admin, hass_read_only_user.id)
+    r = await _call(user, 1, type="infinitix/secretary/import", scope="private", items=[{"title": "From file", "date": "2026-12-20", "kind": "event", "owner": "evil", "id": "x"}, {"title": ""}])
+    assert r["result"] == {"added": 1, "skipped": 1}
+    mine = [i for i in (await _call(user, 2, type="infinitix/secretary/list"))["result"]["items"] if i["title"] == "From file"][0]
+    assert mine["scope"] == "private" and mine["owner"] == hass_read_only_user.id and mine["id"] != "x"
+    assert (await _call(user, 3, type="infinitix/secretary/import", scope="family", items=[{"title": "x"}] * (secretary.MAX_IMPORT + 1)))["success"] is False
+    # handing over a ride: the person responsible (linked to a user) may pass it on, a stranger may not
+    ride = (await _call(admin, 14, type="infinitix/secretary/save", item={"title": "School ride", "kind": "pickup", "scope": "family", "assignee": me["id"]}))["result"]["item"]
+    assert (await _call(user, 5, type="infinitix/secretary/assign", item_id=ride["id"], assignee=other["id"]))["result"]["item"]["assignee"] == other["id"]
+    assert (await _call(user, 6, type="infinitix/secretary/assign", item_id=ride["id"], assignee=me["id"]))["success"] is False   # no longer responsible
+    assert (await _call(admin, 17, type="infinitix/secretary/assign", item_id=ride["id"], assignee="nobody"))["success"] is False

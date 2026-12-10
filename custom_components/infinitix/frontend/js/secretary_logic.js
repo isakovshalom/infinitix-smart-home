@@ -113,3 +113,22 @@ export function conflicts(rows) {
   for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) if (t[i].s < t[j].e && t[j].s < t[i].e) { hit.add(t[i].item.id); hit.add(t[j].item.id); }
   return hit;
 }
+
+// ---- Jewish holidays (read-only entries of the calendar; computed, never stored) --------------------------------------
+// Fixed Hebrew dates only. Days that move by rule (Independence Day, Memorial Day, Holocaust Day, Jerusalem Day) are not included.
+export const HOLIDAYS = ["rosh_hashana", "yom_kippur", "sukkot", "shemini_atzeret", "hanukkah", "tu_bishvat", "purim", "pesach", "shavuot", "tisha_bav"];
+
+/** The holiday key of a day ("" when none). Saturday is "shabbat" (shown in the day header, not as a row). */
+export function holidayKey(day) {
+  const [m, d] = hebrew(day);
+  if (m === "Tishri") { if (d <= 2) return "rosh_hashana"; if (d === 10) return "yom_kippur"; if (d >= 15 && d <= 21) return "sukkot"; if (d === 22) return "shemini_atzeret"; }
+  else if (m === "Kislev" && d >= 25) return "hanukkah";
+  else if (m === "Tevet") { if (d <= 2) return "hanukkah"; if (d === 3) { const [pm, pd] = hebrew(shift(day, -3)); if (pm === "Kislev" && pd === 29) return "hanukkah"; } }  // Kislev with 29 days: the 8th candle is 3 Tevet
+  else if (m === "Shevat" && d === 15) return "tu_bishvat";
+  else if ((m === "Adar" || m === "Adar II") && d === 14) return "purim";
+  else if (m === "Nisan" && d >= 15 && d <= 21) return "pesach";
+  else if (m === "Sivan" && d === 6) return "shavuot";
+  else if (m === "Av" && d === 9) return "tisha_bav";
+  return "";
+}
+export const isShabbat = (day) => parse(day).getUTCDay() === 6;

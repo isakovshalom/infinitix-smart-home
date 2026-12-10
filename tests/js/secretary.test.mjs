@@ -65,3 +65,48 @@ test("helpers", () => {
   const rows = occurrences([it({ id: "1", time: "10:00", end: "11:00", date: "2026-12-10" }), it({ id: "2", time: "10:30", end: "11:30", date: "2026-12-10" })], "2026-12-10", 1);
   assert.deepEqual([...conflicts(rows)].sort(), ["1", "2"]);
 });
+
+import { holidayKey, isShabbat } from "../../custom_components/infinitix/frontend/js/secretary_logic.js";
+import { parseICS, buildICS, parseStamp } from "../../custom_components/infinitix/frontend/js/ics.js";
+
+test("holidays follow the Hebrew calendar", () => {
+  assert.equal(holidayKey("2026-09-12"), "rosh_hashana");
+  assert.equal(holidayKey("2026-09-21"), "yom_kippur");
+  assert.equal(holidayKey("2027-03-23"), "purim");         // 14 Adar II (a leap year)
+  assert.equal(holidayKey("2027-04-22"), "pesach");
+  assert.equal(holidayKey("2026-12-04"), "");              // 24 Kislev is the eve, not yet a holiday day
+  assert.equal(holidayKey("2026-12-05"), "hanukkah");      // 25 Kislev
+  assert.equal(holidayKey("2026-12-10"), "hanukkah"); assert.equal(holidayKey("2026-12-12"), "hanukkah"); assert.equal(holidayKey("2026-12-13"), "");   // Kislev 5787 has 30 days: the 8th day is 2 Tevet assert.equal(holidayKey("2026-12-14"), "");
+  assert.ok(isShabbat("2026-12-12") && !isShabbat("2026-12-11"));
+});
+
+test("reading a calendar file", () => {
+  const ics = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "SUMMARY:Dentist\\, Dr. Levi", "DTSTART:20261220T080000Z", "DTEND:20261220T090000Z", "LOCATION:Clinic", "DESCRIPTION:Bring the\\nforms", "END:VEVENT",
+    "BEGIN:VEVENT", "SUMMARY:Birthday", "DTSTART;VALUE=DATE:20270105", "RRULE:FREQ=YEARLY", "END:VEVENT",
+    "BEGIN:VEVENT", "SUMMARY:Every two weeks", "DTSTART:20261201T100000", "RRULE:FREQ=WEEKLY;INTERVAL=2", "END:VEVENT",
+    "BEGIN:VEVENT", "SUMMARY:No start", "END:VEVENT",
+    "BEGIN:VEVENT", "SUMMARY:Cancelled", "DTSTART:20261201", "STATUS:CANCELLED", "END:VEVENT",
+    "BEGIN:VEVENT", "SUMMARY:Long", " title continues", "DTSTART:20261202T180000", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const { items, skipped } = parseICS(ics, "Asia/Jerusalem");
+  assert.equal(items.length, 3);
+  assert.equal(skipped, 3);                                    // two-weekly repeat, no start, cancelled
+  assert.deepEqual([items[0].title, items[0].date, items[0].time, items[0].end, items[0].place], ["Dentist, Dr. Levi", "2026-12-20", "10:00", "11:00", "Clinic"]);   // UTC -> Israel winter time
+  assert.equal(items[0].note, "Bring the\nforms");
+  assert.deepEqual([items[1].date, items[1].time, items[1].repeat], ["2027-01-05", "", "yearly"]);
+  assert.equal(items[2].title, "Longtitle continues");        // a folded line is joined (the leading space is the fold)
+  assert.equal(parseStamp("20261331"), null);
+  assert.equal(parseStamp("20260230"), null);
+});
+
+test("writing a calendar file, and reading it back", () => {
+  const src = [{ id: "a1", title: "Meeting; with, commas", date: "2026-12-10", time: "09:00", end: "10:00", place: "Office", note: "line1\nline2", repeat: "weekly" },
+    { id: "b2", title: "Anniversary", date: "2027-02-01", time: "", repeat: "hebrew" }, { id: "c3", title: "", date: "2026-12-10" }, { id: "d4", title: "No date", date: "" }];
+  const text = buildICS(src, { now: new Date("2026-12-10T10:00:00Z") });
+  assert.ok(text.startsWith("BEGIN:VCALENDAR\r\n") && text.endsWith("END:VCALENDAR\r\n"));
+  assert.equal((text.match(/BEGIN:VEVENT/g) || []).length, 2);
+  assert.ok(text.split("\r\n").every((l) => l.length <= 75));
+  assert.ok(!/RRULE:FREQ=YEARLY/.test(text.split("Anniversary")[1] || ""));   // Hebrew repeat is not exported as a Gregorian one
+  const back = parseICS(text, "Asia/Jerusalem").items;
+  assert.deepEqual([back[0].title, back[0].time, back[0].end, back[0].repeat, back[0].note], ["Meeting; with, commas", "09:00", "10:00", "weekly", "line1\nline2"]);
+  assert.deepEqual([back[1].date, back[1].time], ["2027-02-01", ""]);
+});

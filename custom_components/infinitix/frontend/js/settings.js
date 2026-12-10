@@ -16,7 +16,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.24.0";
+const FRONTEND_VERSION = "0.25.0";
 
 export async function openSettings(app) {
   app._view = { name: "settings" };

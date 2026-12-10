@@ -856,4 +856,16 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .ss-s { font-size: var(--ix-fs-sm); text-align: end; }
 :host(.tpl-edge) .sec-row, :host(.tpl-edge) .ss-row, :host(.tpl-edge) .cal-c { backdrop-filter: blur(10px); border-color: var(--ix-border); }
 :host(.tpl-edge) .cal-c.sel, :host(.tpl-edge) .sec-chk[aria-checked="true"] { box-shadow: 0 0 14px rgba(0, 202, 236, .4); }
+
+/* secretary: chat, holidays, hand-over (0.25.0) */
+.chat-posts { max-height: 46vh; overflow-y: auto; padding-inline-end: 4px; }
+.chat-post { padding: var(--ix-sp-3); border-radius: var(--ix-radius-md); background: var(--ix-surface); border: 1px solid var(--ix-border); max-width: 86%; }
+.chat-post.mine { margin-inline-start: auto; background: var(--ix-on); border-color: color-mix(in srgb, var(--ix-accent) 40%, var(--ix-border)); }
+.chat-post p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-meta { display: flex; align-items: center; gap: var(--ix-sp-2); color: var(--ix-muted); font-size: var(--ix-fs-sm); }
+.chat-meta .chat-del { margin-inline-start: auto; width: 44px; height: 44px; }
+.chat-compose { display: grid; grid-template-columns: 1fr auto; gap: var(--ix-sp-2); align-items: end; margin-block: var(--ix-sp-3); }
+.sec-hol .sec-ic { background: color-mix(in srgb, var(--ix-accent) 18%, var(--ix-surface)); color: var(--ix-accent-ink); }
+.sec-io { gap: var(--ix-sp-2); margin-block: var(--ix-sp-4); justify-content: flex-start; }
+.sec-hand { min-height: 44px; flex: none; }
 `;
