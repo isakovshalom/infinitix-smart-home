@@ -1,6 +1,7 @@
 // The phone's fixed bottom bar and the four screens behind it: Home, Rooms, Scenarios, Security, More.
 // Five buttons that never change with the number of rooms.  Tablet / desktop / kiosk keep their own navigation.
 
+import { autoMeButton } from "./autome.js";
 import { esc } from "./util.js";
 import { icon } from "./cards.js";
 import { addRoomTile } from "./prefs.js";
@@ -43,7 +44,9 @@ export function roomsPageHTML(app, cfg) {
 /** Home scenarios (flagged by an admin), "my" scenarios, and the Home Assistant scenes / scripts the admin put on the dashboard. */
 export function scenesPageHTML(app, cfg) {
   const { t } = app, rooms = visibleRooms(cfg), sc = spaceFilter(app, rooms, scenes(cfg)), quick = quickHTML(app);
-  const auto = app._isAdmin || app._tech?.admin ? `<p><button class="btn primary" data-act="sc-quick-new">⚡ ${esc(t("sc_auto_open"))}</button></p>` : "";  // opens the "automatic scenarios" page (templates, builder, one-click add)
+  // two separate settings: "mine" (any user with the scenarios permission, no technician password) and the home's (administrator + technician)
+  const mine = autoMeButton(app), home = app._isAdmin || app._tech?.admin ? `<button class="btn" data-act="sc-quick-new">⚡ ${esc(t("sc_auto_home"))}</button>` : "";
+  const auto = mine || home ? `<p class="row" style="gap:8px;flex-wrap:wrap">${mine}${home}</p>` : "";
   return `<div class="page">${head(t, t("nav_scenes"))}${auto}${spaceSelectHTML(app, rooms)}
     ${quick}
     ${sc.length ? `<h2>${esc(t("g_scenes"))}</h2>${lazyGrid(app, sc)}` : ""}

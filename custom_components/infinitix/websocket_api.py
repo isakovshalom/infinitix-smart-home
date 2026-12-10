@@ -1330,13 +1330,14 @@ async def ws_lists_rename(hass, connection, msg) -> None:
 async def ws_permissions_get(hass, connection, msg) -> None:
     """Own permissions (any user); the manager also gets the user table."""
     data = _manager(hass).data
-    out: dict[str, Any] = {"mine": permissions.effective(data, connection.user), "keys": list(permissions.KEYS)}
+    out: dict[str, Any] = {"mine": permissions.effective(data, connection.user), "keys": list(permissions.KEYS), "levels": permissions.LEVELS}
     if _is_manager(hass, connection):
         cfg = data.get("permissions") or permissions.valid(None)
         out["defaults"] = {**permissions.DEFAULTS, **cfg.get("defaults", {})}
         out["users"] = [
             {"id": u.id, "name": u.name, "is_admin": u.is_admin, "active": u.is_active, "overrides": (cfg.get("users") or {}).get(u.id, {}),
-             "effective": permissions.effective(data, u)}
+             "effective": permissions.effective(data, u), "level": permissions.level_of(permissions.effective(data, u)),
+             "me": u.id == connection.user.id, "owner": u.is_owner, "local_only": u.local_only}
             for u in sorted([x for x in await hass.auth.async_get_users() if not x.system_generated], key=lambda x: (x.name or "").casefold())
         ]
     connection.send_result(msg["id"], out)
@@ -1348,6 +1349,7 @@ async def ws_permissions_get(hass, connection, msg) -> None:
         vol.Optional("defaults"): dict,
         vol.Optional("user_id"): vol.All(str, vol.Length(min=1, max=64)),
         vol.Optional("perms"): vol.Any(None, dict),  # None: back to the default
+        vol.Optional("level"): vol.In(list(permissions.LEVELS)),  # a ready-made level instead of `perms`
     }
 )
 @_require_tech
@@ -1359,8 +1361,10 @@ async def ws_permissions_set(hass, connection, msg) -> None:
         if "defaults" in msg:
             cfg = permissions.valid({"defaults": {**cfg.get("defaults", {}), **msg["defaults"]}, "users": cfg.get("users", {})})
         if "user_id" in msg:
+            if "level" in msg:
+                msg = {**msg, "perms": dict(permissions.LEVELS[msg["level"]])}
             if "perms" not in msg:
-                raise ValueError("perms is required with user_id")
+                raise ValueError("perms or level is required with user_id")
             if await hass.auth.async_get_user(msg["user_id"]) is None:
                 raise ValueError("no such user")
             users = dict(cfg.get("users", {}))

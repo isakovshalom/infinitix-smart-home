@@ -24,6 +24,24 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.27.2 – automatic scenarios for users, extended user management
+
+**Verified (real Home Assistant 2026.11.1, phone width, Signature template)**
+- A normal user (dana) sees "הוספת תרחישים אוטומטיים" on the scenarios page without any technician password; the dialog lists scenarios built from the devices she sees (all lights off/on, open/close shutters); adding them saved four personal scenarios on the server and shows them as tiles. Locks and garage doors are never proposed.
+- The administrator sees both buttons: the personal one and "תרחישי הבית (טכנאי)" (the household one, unchanged).
+- User management (administrator, technician lock open): adding a user through Home Assistant's own `config/auth/create` + `config/auth_provider/homeassistant/create` (password under 8 characters is refused in the form; the new account really signs in through Home Assistant's login flow), applying a ready-made level (guest / member / extended member), deactivating and re-activating, deleting (the delete and administrator checkboxes are disabled for yourself and the owner). After a delete INFINITIX's own permission record and personal settings of that user are gone from storage.
+- Automated: pytest 156 passed, node 56 passed.
+
+**Not verified**
+- Changing a user's administrator status and renaming through the UI (the same Home Assistant commands, but not clicked end to end); resetting another user's password (Home Assistant allows it only for the owner; not offered).
+- Real phones / Companion, all five templates, dark mode.
+- A non-administrator cannot reach these commands because Home Assistant refuses them; this was not re-tested with a hostile client.
+- The new default `scenes: true` applies only to installs that never saved permission defaults; an install that saved them keeps its own value.
+
+**Notes**
+- Passwords go from the form straight to Home Assistant's websocket API; INFINITIX does not store or log them.
+- Personal scenarios run with the user's own Home Assistant rights; they are not shared with the household.
+
 ## 0.27.1 – "Add automatic scenarios" button on the Scenarios screen
 
 A button "Add automatic scenarios" at the top of the Scenarios screen opens the existing automatic-scenarios page (ready ideas, builder, one-click add). It is shown to administrators; if the technician lock is closed, tapping it asks for the technician password first (an administrator with a locked technician previously saw no button, because the screen only treats an unlocked technician as manager).

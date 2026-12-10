@@ -62,9 +62,10 @@ async def test_personal_scenes_need_permission_and_drop_devices_the_user_cannot_
     await _setup(hass, tmp_path)
     admin_ws, user_ws = await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)
     body = {"scenes": [{"id": "s1", "name": "Movie", "icon": "🎬", "actions": [{"entity_id": "light.kids", "action": "off"}, {"entity_id": "lock.door", "action": "on"}]}]}
+    assert (await _call(admin_ws, 1, type="infinitix/permissions/set", defaults={"scenes": False}))["success"]  # 0.27.2: allowed by default, so the test turns it off first
     denied = await _call(user_ws, 1, type="infinitix/prefs/set", prefs=body)
     assert denied["success"] is False and denied["error"]["code"] == "unauthorized"
-    assert (await _call(admin_ws, 1, type="infinitix/permissions/set", defaults={"scenes": True}))["success"]
+    assert (await _call(admin_ws, 2, type="infinitix/permissions/set", defaults={"scenes": True}))["success"]
     ok = await _call(user_ws, 2, type="infinitix/prefs/set", prefs=body)
     saved = ok["result"]["prefs"]["scenes"][0]
     assert ok["success"] and saved["name"] == "Movie" and saved["actions"] == []  # this read-only user may not CONTROL anything in Home Assistant, so nothing is kept

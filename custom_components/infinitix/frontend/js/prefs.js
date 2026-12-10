@@ -32,7 +32,7 @@ export const canRooms = (app) => !!app.can?.("rooms");
 export const canScenes = (app) => !!app.can?.("scenes");
 export const canEditHome = (app) => canArrange(app) || canRooms(app);
 
-async function save(app, mutate) {
+export async function savePrefs(app, mutate) {
   const before = app._prefs || EMPTY(), next = JSON.parse(JSON.stringify(before));
   mutate(next);
   app._prefs = next;
@@ -84,7 +84,7 @@ function openRoomModal(app, id) {
       if (act !== "save") return true;
       const name = (form.name || "").trim();
       if (!name) { app.toast(t("ed_name_needed"), true); return false; }
-      await save(app, (n) => {
+      await savePrefs(app, (n) => {
         const ents = [...picked];
         if (id) Object.assign(n.rooms.find((r) => r.id === id) || {}, { name, icon: form.icon, entities: ents });
         else n.rooms.push({ id: `u${Math.random().toString(36).slice(2, 10)}`, name, icon: form.icon, entities: ents });
@@ -108,7 +108,7 @@ export function bindDrag(app) {
     const id = from, to = t.dataset.drag; from = null;
     const view = personalize(app._cfg, app._prefs || EMPTY(), true), ids = view.rooms.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((r) => r.id);
     ids.splice(ids.indexOf(id), 1); ids.splice(ids.indexOf(to), 0, id);
-    save(app, (n) => { n.layout.order = ids; });
+    savePrefs(app, (n) => { n.layout.order = ids; });
   });
 }
 
@@ -134,28 +134,28 @@ export async function editAct(app, act, el) {
   if (act === "ed-toggle") { app._pedit = !app._pedit; app._dismissDrawer?.(); app._drawer = false; app._view = { name: "home" }; return app.render(); }
   if (act === "ed-reset-all") {
     const ok = await app._confirm(app.t("dz_reset_q"));
-    return ok.ok ? save(app, (n) => { const rooms = n.rooms; Object.assign(n, EMPTY()); n.rooms = rooms; }) : undefined;
+    return ok.ok ? savePrefs(app, (n) => { const rooms = n.rooms; Object.assign(n, EMPTY()); n.rooms = rooms; }) : undefined;
   }
   if (act === "ed-room") return openRoomModal(app, id || null);
   if (act === "ed-reset") {
     const ok = await app._confirm(app.t("ed_reset_q"));
-    return ok.ok ? save(app, (n) => { n.layout = EMPTY().layout; n.rooms = n.rooms; }) : undefined;
+    return ok.ok ? savePrefs(app, (n) => { n.layout = EMPTY().layout; n.rooms = n.rooms; }) : undefined;
   }
   // the order of everything the user sees (hidden ones included, so they can be moved too)
   const view = personalize(app._cfg, p, true), ids = view.rooms.filter((r) => r.id !== UNASSIGNED || view.rooms.length).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((r) => r.id);
-  if (act === "ed-prev" || act === "ed-next") return save(app, (n) => { n.layout.order = move(ids, id, act === "ed-prev" ? -1 : 1); });
-  if (act === "ed-hide") return save(app, (n) => { const h = new Set(n.layout.hidden); h.has(id) ? h.delete(id) : h.add(id); n.layout.hidden = [...h]; });
-  if (act === "ed-size") return save(app, (n) => { const c = n.layout.size[id] || "m"; n.layout.size[id] = SIZES[(SIZES.indexOf(c) + 1) % 3]; });
+  if (act === "ed-prev" || act === "ed-next") return savePrefs(app, (n) => { n.layout.order = move(ids, id, act === "ed-prev" ? -1 : 1); });
+  if (act === "ed-hide") return savePrefs(app, (n) => { const h = new Set(n.layout.hidden); h.has(id) ? h.delete(id) : h.add(id); n.layout.hidden = [...h]; });
+  if (act === "ed-size") return savePrefs(app, (n) => { const c = n.layout.size[id] || "m"; n.layout.size[id] = SIZES[(SIZES.indexOf(c) + 1) % 3]; });
   if (act === "ed-name") {
     const r = view.rooms.find((x) => x.id === id);
     return app.openModal({ title: app.t("ed_rename"), body: `<div class="field"><input class="input" data-mf="name" maxlength="40" value="${esc(r ? roomName(r, app.t) : "")}"></div>`,
       actions: [{ id: "cancel", label: app.t("cancel") }, { id: "reset", label: app.t("ed_orig") }, { id: "save", label: app.t("save"), cls: "primary" }],
-      onAction: async (a, f) => { if (a === "cancel") return true; await save(app, (n) => { const nm = (f.name || "").trim(); if (a === "reset" || !nm) delete n.layout.names[id]; else n.layout.names[id] = nm; if (n.rooms.some((x) => x.id === id) && nm) n.rooms.find((x) => x.id === id).name = nm; }); return true; } });
+      onAction: async (a, f) => { if (a === "cancel") return true; await savePrefs(app, (n) => { const nm = (f.name || "").trim(); if (a === "reset" || !nm) delete n.layout.names[id]; else n.layout.names[id] = nm; if (n.rooms.some((x) => x.id === id) && nm) n.rooms.find((x) => x.id === id).name = nm; }); return true; } });
   }
-  if (act === "ed-del") { const ok = await app._confirm(app.t("ed_delete_q")); return ok.ok ? save(app, (n) => { n.rooms = n.rooms.filter((r) => r.id !== id); }) : undefined; }
+  if (act === "ed-del") { const ok = await app._confirm(app.t("ed_delete_q")); return ok.ok ? savePrefs(app, (n) => { n.rooms = n.rooms.filter((r) => r.id !== id); }) : undefined; }
   if (act === "ed-pref") { // design page: my template and animation
     const k = el.dataset.k, v = el.value ?? el.dataset.v;
-    return save(app, (n) => { if (k === "template") n.template = v || null; else if (k === "name") n.name = (el.value || "").trim().slice(0, 30); else if (k === "anim") n.anim = el.checked ? "full" : "off"; else if (k === "compact") n.compact = !!el.checked; });
+    return savePrefs(app, (n) => { if (k === "template") n.template = v || null; else if (k === "name") n.name = (el.value || "").trim().slice(0, 30); else if (k === "anim") n.anim = el.checked ? "full" : "off"; else if (k === "compact") n.compact = !!el.checked; });
   }
 }
 
@@ -207,7 +207,7 @@ function openSceneModal(app, id) {
       if (act === "cancel") return true;
       const name = (form.name || "").trim();
       if (act === "save" && (!name || !acts.size)) { app.toast(t("ed_sc_needed"), true); return false; }
-      await save(app, (n) => {
+      await savePrefs(app, (n) => {
         n.scenes = n.scenes || [];
         if (act === "del") { n.scenes = n.scenes.filter((s) => s.id !== id); return; }
         const sc = { id: id || `s${Math.random().toString(36).slice(2, 10)}`, name, icon: form.icon, actions: [...acts].map(([entity_id, action]) => ({ entity_id, action })) };
@@ -233,6 +233,7 @@ async function runScene(app, id) {
 }
 
 export function sceneAct(app, act, el) {
+  if (act === "ed-sc-auto") return import("./autome.js").then((m) => m.openAutoPersonal(app));
   if (act === "ed-sc-run") return runScene(app, el.dataset.sid);
   if (act === "ed-sc-edit") return openSceneModal(app, el.dataset.sid || null);
 }

@@ -903,4 +903,12 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .bottombar.fixed5 .tab { min-inline-size: 0; padding-inline: 2px; }
 .bottombar.fixed5 .tab > span:last-child { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-inline-size: 100%; }
 :host(.tpl-edge) .sys-tile, :host(.tpl-edge) .space-select { backdrop-filter: blur(10px); }
+
+.pm-user { border-block-end: 1px solid var(--ix-border); }
+.pm-user .pm-row { border-block-end: 0; }
+.pm-name { min-width: 0; display: grid; gap: 4px; }
+.pm-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.pm-legend { margin: 0 0 var(--ix-sp-3); padding-inline-start: 18px; display: grid; gap: 2px; color: var(--ix-text); }
+.pm-more { padding-block: var(--ix-sp-2) var(--ix-sp-3); }
+.pm-more > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; color: var(--ix-text); font-weight: 600; }
 `;

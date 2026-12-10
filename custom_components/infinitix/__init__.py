@@ -28,6 +28,7 @@ from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
 from . import technician
+from . import permissions
 from .auditlog import AuditLog
 from .secretary import Secretary
 from .images import ImageFileView, ImageUploadView
@@ -76,6 +77,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     domain_data["secretary"] = sec
     await audit.async_start()
     entry.async_on_unload(audit.async_stop)
+
+    async def _user_removed(event: Event) -> None:  # forget a deleted Home Assistant user's permissions and personal settings
+        if permissions.forget_user(manager.data, event.data.get("user_id") or ""):
+            await manager.async_save()
+
+    entry.async_on_unload(hass.bus.async_listen("user_removed", _user_removed))
     domain_data["options"] = _options(entry)
 
     await _async_register_panel(hass, entry)

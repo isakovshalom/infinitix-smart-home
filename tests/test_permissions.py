@@ -16,11 +16,11 @@ class U:
 
 
 def test_effective_and_validation():
-    assert permissions.effective({}, U()) == {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": False}
+    assert permissions.effective({}, U()) == {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True}
     assert permissions.effective({}, U(admin=True)) == {"scan": True, "finance": True, "voice": True, "design": True, "layout": True, "rooms": True, "scenes": True}
     cfg = {"permissions": {"defaults": {"scan": False}, "users": {"u1": {"finance": True}}}}
-    assert permissions.effective(cfg, U()) == {"scan": False, "finance": True, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": False}
-    assert permissions.effective(cfg, U("u2")) == {"scan": False, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": False}
+    assert permissions.effective(cfg, U()) == {"scan": False, "finance": True, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True}
+    assert permissions.effective(cfg, U("u2")) == {"scan": False, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True}
     for bad in ({"defaults": {"admin": True}}, {"defaults": {"scan": "yes"}}, {"users": {"": {}}}, {"users": []}, "x"):
         with pytest.raises(ValueError):
             permissions.valid(bad)
@@ -50,7 +50,7 @@ async def test_permissions_ws_flow(hass, hass_ws_client, hass_read_only_access_t
     await _setup(hass)
     admin, user = await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)
     mine = (await _call(user, 1, type="infinitix/permissions/get"))["result"]
-    assert mine["mine"] == {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": False} and "users" not in mine  # a normal user never sees the table
+    assert mine["mine"] == {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True} and "users" not in mine  # a normal user never sees the table
     assert (await _call(user, 2, type="infinitix/permissions/set", defaults={"finance": True}))["error"]["code"] == "unauthorized"
     table = (await _call(admin, 1, type="infinitix/permissions/get"))["result"]
     assert any(u["id"] == hass_read_only_user.id and not u["is_admin"] for u in table["users"])
@@ -129,3 +129,38 @@ async def test_scan_is_refused_without_permission_ai_or_image(hass, hass_client,
     del hass.data[DOMAIN]["manager"].data["permissions"]["users"][hass_read_only_user.id]
     hass.states.async_remove("ai_task.fake")
     assert (await client.post("/api/infinitix/receipt/scan", data=_form())).status == 409
+
+
+def test_levels_and_forgetting_a_deleted_user():
+    """0.27.2: ready-made levels match exactly, and a deleted Home Assistant user leaves nothing behind."""
+    for name, lv in permissions.LEVELS.items():
+        assert set(lv) == set(permissions.KEYS)
+        assert permissions.level_of(lv) == name
+    assert permissions.level_of({**permissions.LEVELS["member"], "finance": True}) is None  # customised
+    assert permissions.LEVELS["guest"]["scenes"] is False and permissions.LEVELS["trusted"]["finance"] is True
+    data = {"permissions": {"defaults": {}, "users": {"u1": {"finance": True}, "u2": {}}}, "user_prefs": {"u1": {"name": "x"}}}
+    assert permissions.forget_user(data, "u1") is True
+    assert "u1" not in data["permissions"]["users"] and "u1" not in data["user_prefs"]
+    assert permissions.forget_user(data, "u1") is False
+
+
+async def test_level_command_and_cleanup_on_removal(hass, hass_admin_user, hass_ws_client):
+    """The administrator applies a level by name; deleting the user through Home Assistant clears INFINITIX's records of them."""
+    entry = MockConfigEntry(domain=DOMAIN, data={}, title="INFINITIX Smart Home")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    user = await hass.auth.async_create_user("Guesty", group_ids=["system-users"])
+    ws = await hass_ws_client(hass)
+    from custom_components.infinitix import technician  # noqa: F401  (the manager commands need an unlocked administrator session)
+
+    manager = hass.data[DOMAIN]["manager"]
+    manager.data.setdefault("permissions", permissions.valid(None))["users"][user.id] = {"finance": True}
+    manager.data.setdefault("user_prefs", {})[user.id] = {"name": "g"}
+    await ws.send_json({"id": 1, "type": "infinitix/permissions/get"})
+    res = (await ws.receive_json())["result"]
+    row = next(u for u in res["users"] if u["id"] == user.id)
+    assert res["levels"]["guest"]["scenes"] is False and row["level"] is None and row["me"] is False
+    await hass.auth.async_remove_user(user)
+    await hass.async_block_till_done()
+    assert user.id not in manager.data["permissions"]["users"] and user.id not in manager.data["user_prefs"]
