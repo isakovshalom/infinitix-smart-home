@@ -24,6 +24,26 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.28.0 – the Secretary screen redesigned ("היום שלי")
+
+Built after the owner approved the mockup (https://claude.ai/artifact/CjJwi5HqshCz9D6ZWjaAD9). Decisions taken where the owner did not answer: bottom bar = Home, Systems, Spaces, Scenarios, Secretary, More (Security moves under Systems and the menu); no "load family sample" button; "Home today" and "Pickups and rides" are built from real device states and the existing pickup items.
+
+**Verified (real Home Assistant 2026.11.1, phone width, Signature template)**
+- Bottom bar shows the six buttons; the Secretary button opens "היום שלי": header with member drop-down, wall display toggle, "הוספה", search; smart request; day summary; four quick actions; today / tomorrow schedule; open tasks; assignments.
+- Smart request: "מחר ב-17:00 תור לרופא; קניות: חלב, ביצים; תזכורת: להתקשר לסבתא מחר 09:30" produced three drafts, saved nothing until "אישור", then saved a doctor appointment, a reminder task and two shopping items (the test home has no shopping list, so they became tasks). The new items appear in tomorrow's schedule; search finds them.
+- Wall display hides the add button, drafts and suggestions. The Home today tab reads real states; the Pickups tab lists the next 14 days. No page errors.
+- Automated: node 58 passed (parser and signals tests added), pytest 157 passed.
+
+**Not verified**
+- Dictation (needs a browser with speech recognition; not available in the test browser).
+- Shopping items going into a real Home Assistant shopping list (only the fallback to tasks ran).
+- Real battery / door / unavailable suggestions on a real home (covered by unit tests with fake states only).
+- Candle-lighting times were shown from a fixture sensor in the test home; a real Jewish Calendar integration was not tested.
+- Per-member filtering with several real members, real phones, other templates, dark mode, the public demo (not republished: it has no secretary data).
+
+**Known limits**
+- The request parser is rule based: it understands day words, weekdays, dd/mm dates, times like 17:00 or "ב-17", and the words reminder / task / event / shopping. Anything else becomes a task or an event with the text as the title; the person always sees the draft first.
+
 ## 0.27.3 – scenarios without the technician login, Settings split in two
 
 Replaces the personal "my automatic scenarios" setting of 0.27.2 (removed at the owner's request).

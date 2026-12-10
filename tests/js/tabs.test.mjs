@@ -10,12 +10,13 @@ test("each view lights the right button", () => {
   assert.equal(tabOf("rooms"), "rooms");
   assert.equal(tabOf("room"), "rooms");
   assert.equal(tabOf("scenes"), "scenes");
-  assert.equal(tabOf("security"), "security");
+  assert.equal(tabOf("secretary"), "secretary");
+  assert.equal(tabOf("security"), "systems");  // 0.28.0: the Security page lives under Systems
   for (const v of ["more", "settings", "shopping", "design", "mynotify", "prices", "media", "alarm"]) assert.equal(tabOf(v), "more", v);
 });
 
 test("the bar has six fixed buttons (0.27.0: Systems added) and marks exactly one as current", () => {
-  for (const v of ["home", "room", "systems", "system", "scenes", "security", "settings"]) {
+  for (const v of ["home", "room", "systems", "system", "scenes", "secretary", "security", "settings"]) {
     const h = phoneBarHTML(app(v));
     assert.equal((h.match(/class="tab"/g) || []).length, 6);
     assert.equal((h.match(/aria-current="page"/g) || []).length, 1);

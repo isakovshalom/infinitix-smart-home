@@ -1,4 +1,4 @@
-// The phone's fixed bottom bar and the four screens behind it: Home, Rooms, Scenarios, Security, More.
+// The phone's fixed bottom bar and the four screens behind it: Home, Systems, Spaces, Scenarios, Secretary, More.
 // Five buttons that never change with the number of rooms.  Tablet / desktop / kiosk keep their own navigation.
 
 import { esc } from "./util.js";
@@ -11,7 +11,7 @@ import { onFloor, spaceFilter, spaceSelectHTML } from "./floors.js";
 import { groupEntities, scenes, visibleEntities, visibleRooms } from "./logic.js";
 
 /** The views that belong to each button (everything else, e.g. settings or the shopping list, lives under More). */
-export const TAB_OF_VIEW = { home: "home", rooms: "rooms", room: "rooms", systems: "systems", system: "systems", scenes: "scenes", security: "security" };
+export const TAB_OF_VIEW = { home: "home", rooms: "rooms", room: "rooms", systems: "systems", system: "systems", scenes: "scenes", secretary: "secretary", security: "systems" };
 export const tabOf = (view) => TAB_OF_VIEW[view] || "more";
 
 const TABS = [
@@ -19,7 +19,7 @@ const TABS = [
   ["systems", "nav-systems", "mdi:tune-variant", "nav_systems"],
   ["rooms", "nav-rooms", "mdi:view-grid-outline", "nav_spaces"],
   ["scenes", "nav-scenes", "mdi:movie-open-play-outline", "nav_scenes"],
-  ["security", "nav-security", "mdi:shield-home-outline", "nav_security"],
+  ["secretary", "nav-secretary", "mdi:calendar-check-outline", "nav_secretary"],
   ["more", "nav-more", "mdi:dots-horizontal", "nav_more"],
 ];
 

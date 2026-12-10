@@ -918,4 +918,15 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .st-ic { font-size: 30px; line-height: 1; }
 .st-tx { display: grid; gap: 4px; min-width: 0; }
 .st-tx b { font-size: 1.1rem; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sec-hero, .sec-sum, .sec-smart, .sec-agenda, .sec-open, .sec-recs, .sec-assign, .sec-due { display: grid; gap: var(--ix-sp-3); margin-block: var(--ix-sp-3); }
+.sec-hero-ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, var(--ix-accent, #00caec) 18%, transparent); color: var(--ix-text); }
+.sec-hero select.input, .sec-hero input.input { min-height: 48px; }
+.sec-qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ix-sp-3); margin-block: var(--ix-sp-3); }
+.sec-qa .btn { min-height: 60px; justify-content: flex-start; gap: var(--ix-sp-3); font-size: 1.05rem; }
+.sec-smart > summary, .sec-assign > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: var(--ix-sp-2); font-weight: 600; color: var(--ix-text); }
+.sec-smart textarea { min-height: 84px; }
+.sec-draft { display: grid; gap: var(--ix-sp-2); border-top: 1px solid var(--ix-border); padding-top: var(--ix-sp-3); }
+.sec-sum h2, .sec-agenda h2, .sec-open h2, .sec-recs h2, .sec-due h2 { margin: 0; font-size: 1.1rem; }
 `;

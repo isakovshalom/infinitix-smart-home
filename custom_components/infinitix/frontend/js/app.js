@@ -590,7 +590,7 @@ export class InfinitixPanel extends HTMLElement {
       case "dm-ha": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
       case "go-home": return this._go({ name: "home" });
       case "open-room": this._lastRoom = el.dataset.room; return this._go({ name: "room", room: el.dataset.room });
-      case "nav-rooms": case "nav-systems": case "nav-scenes": case "nav-security": case "nav-more": return this._go({ name: act.slice(4) });
+      case "nav-rooms": case "nav-systems": case "nav-scenes": case "nav-security": case "nav-secretary": case "nav-more": return this._go({ name: act.slice(4) });
       case "open-settings": return openSettings(this);
       case "toggle-edit": this._edit = !this._edit; return this.render();
       case "add-card": return this._isAdmin ? openManage(this, el.dataset.room) : undefined;

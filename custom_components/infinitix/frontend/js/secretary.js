@@ -8,12 +8,15 @@ import {
   monthCells, nowIn, occurrences, shift,
 } from "./secretary_logic.js";
 import { buildICS, parseICS } from "./ics.js";
+import { parseRequest } from "./secretary_parse.js";
+import { homeSignals, recommendations, weatherNow, shabbatTimes } from "./secretary_signals.js";
+import { shoppingEid } from "./mynotify.js";
 
-const TABS = ["mine", "calendar", "tasks", "home", "members", "chat"];
+const TABS = ["mine", "today", "calendar", "pickups", "tasks", "home", "members", "chat"];
 const CHECKABLE = (item) => groupOf(item.kind) === "tasks" || PICKUP_KINDS.includes(item.kind) || item.kind === "routine";
 const KIND_ICON = { event: "mdi:calendar-star", birthday: "mdi:cake-variant-outline", doctor: "mdi:stethoscope", school: "mdi:school-outline", sport: "mdi:run", hosting: "mdi:silverware-fork-knife", vacation: "mdi:beach", petvisit: "mdi:paw", meal: "mdi:food-outline", trip: "mdi:car-outline", holiday: "mdi:star-david", pickup: "mdi:car-hatchback", note: "mdi:note-text-outline", task: "mdi:checkbox-marked-circle-outline", health: "mdi:heart-pulse", document: "mdi:file-document-outline", pet: "mdi:paw", checklist: "mdi:format-list-checks", delivery: "mdi:package-variant", bill: "mdi:receipt-text-outline", care: "mdi:hand-heart-outline", maintenance: "mdi:wrench-outline", contact: "mdi:account-box-outline", routine: "mdi:refresh", notice: "mdi:bullhorn-outline" };
 
-const fresh = () => ({ data: null, loading: false, error: null, tab: "mine", month: null, day: null, kind: "", filter: "open", tried: false, chat: { data: null, key: "core", tried: false, loading: false, timer: 0 } });
+const fresh = () => ({ data: null, loading: false, error: null, tab: "mine", member: "", wall: false, q: "", draft: null, dv: 0, month: null, day: null, kind: "", filter: "open", tried: false, chat: { data: null, key: "core", tried: false, loading: false, timer: 0 } });
 export const secState = (app) => (app._sec ||= fresh());
 const tzOf = (app) => app._hass?.config?.time_zone || "Asia/Jerusalem";
 const nowOf = (app) => nowIn(tzOf(app));
@@ -73,18 +76,88 @@ const list = (rows) => `<ul class="sec-list">${rows.join("")}</ul>`;
 const section = (title, body, cls = "") => body ? `<section class="sec-sec ${cls}"><h2>${esc(title)}</h2>${body}</section>` : "";
 
 // ------------------------------------------------------------------ tabs
+const sig = (n) => (n > 1 ? "s" : "");
+const WX_ICON = { sunny: "☀️", "clear-night": "🌙", cloudy: "☁️", partlycloudy: "⛅", rainy: "🌧️", pouring: "🌧️", snowy: "❄️", windy: "💨", fog: "🌫️", lightning: "⛈️", "lightning-rainy": "⛈️", hail: "🌨️" };
+const myMemberId = (app) => { const d = secState(app).data; return d?.members.find((m) => m.user_id && m.user_id === d.me)?.id || ""; };
+
+/** What this screen shows: the whole household's items, narrowed to one family member, and in wall mode only what the family shares. */
+function viewItems(app) {
+  const s = secState(app);
+  let r = items(app);
+  if (s.wall) r = r.filter((i) => i.scope === "family");
+  if (s.member) r = r.filter((i) => i.assignee === s.member || (i.audience || []).includes(s.member) || (i.scope === "family" && !i.assignee));
+  return r;
+}
+
+function summaryCard(app, all, now) {
+  const { t } = app, b = dayBuckets(all, now.date, now.time), events = b.today.filter((r) => isEvent(r.item)).length, open = all.filter((i) => groupOf(i.kind) === "tasks" && !isClosed(i)).length;
+  const wx = weatherNow(app), lines = [`${esc(new Intl.DateTimeFormat(locale(app), { timeZone: tzOf(app), weekday: "long", day: "numeric", month: "long" }).format(new Date()))} · ${esc(t("sec_sum_counts", { e: events, t: open }))}`];
+  if (wx && wx.temp !== null) lines.push(`${wx.state ? `${WX_ICON[wx.state] || ""} ${esc(t(`sw_${wx.state}`))} · ` : ""}<span dir="ltr">${Math.round(wx.temp)}${esc(wx.unit)}</span> <span class="muted small">${esc(t("sec_wx_src"))}</span>`);
+  let sat = now.date; while (!isShabbat(sat)) sat = shift(sat, 1);
+  const holiday = holidayKey(sat), shab = shabbatTimes(app), fmt = (d) => d ? new Intl.DateTimeFormat(locale(app), { timeZone: tzOf(app), hour: "2-digit", minute: "2-digit" }).format(d) : "";
+  lines.push(`${esc(t("sec_shab_next", { date: dayLabel(app, sat) }))}${holiday ? ` · ${esc(t(`sech_${holiday}`))}` : ""}`);
+  lines.push(shab ? `<span class="muted small">${esc([shab.candle ? t("sec_shab_in", { at: fmt(shab.candle) }) : "", shab.havdalah ? t("sec_shab_out", { at: fmt(shab.havdalah) }) : ""].filter(Boolean).join(" · "))}</span>` : `<span class="muted small">${esc(t("sec_shab_note"))}</span>`);
+  return `<section class="panel sec-sum"><h2>${esc(t("sec_sum_h"))}</h2>${lines.map((l) => `<div>${l}</div>`).join("")}</section>`;
+}
+
+function smartBox(app) {
+  const { t } = app, s = secState(app), SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const preview = s.draft ? `<div class="sec-draft"><h3>${esc(t("sec_draft_h"))}</h3>${s.draft.length ? `<ul class="sec-list">${s.draft.map((d) => d.type === "shop"
+    ? `<li class="sec-row"><span class="sec-ic" aria-hidden="true">${icon("mdi:cart-outline", "generic")}</span><div class="sec-main"><div class="sec-t">${esc(d.names.join(", "))}</div><div class="sec-m">${esc(t("sec_draft_shop"))}</div></div></li>`
+    : `<li class="sec-row"><span class="sec-ic" aria-hidden="true">${icon(KIND_ICON[d.kind] || "mdi:calendar", "generic")}</span><div class="sec-main"><div class="sec-t">${esc(d.title)}</div><div class="sec-m">${esc([kindLabel(t, d.kind), d.date ? dayLabel(app, d.date) : "", d.time].filter(Boolean).join(" · "))}</div></div></li>`).join("")}</ul>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="sec-draft-ok">${esc(t("sec_draft_ok"))}</button><button class="btn" data-act="sec-draft-x">${esc(t("sec_draft_x"))}</button></div>
+    <p class="muted small">${esc(t("sec_draft_note"))}</p>` : `<p class="note" role="status">${esc(t("sec_draft_none"))}</p>`}</div>` : "";
+  return `<details class="panel sec-smart" ${s.draft || s.smartOpen ? "open" : ""}><summary>${esc(t("sec_smart"))}</summary>
+    <label class="label" for="sec-req">${esc(t("sec_smart_lbl"))}</label><textarea id="sec-req" class="input" rows="2" placeholder="${esc(t("sec_smart_ph"))}">${esc(s.reqText || "")}</textarea>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="sec-draft">${esc(t("sec_draft_make"))}</button>${SR ? `<button class="btn" data-act="sec-dict">🎙 ${esc(t("sec_dictate"))}</button>` : ""}</div>${preview}</details>`;
+}
+
+function quickActions(app) {
+  const { t } = app, q = [["event", "mdi:calendar-plus", "sec_qa_event"], ["task", "mdi:checkbox-marked-circle-outline", "sec_qa_task"], ["shop", "mdi:cart-outline", "sec_qa_shop"], ["remind", "mdi:bell-outline", "sec_qa_remind"]];
+  return `<div class="sec-qa">${q.map(([k, ic, key]) => `<button class="btn" data-act="sec-quick" data-k="${k}"><span aria-hidden="true">${icon(ic, "generic")}</span>${esc(t(key))}</button>`).join("")}</div>`;
+}
+
 function mineTab(app) {
-  const { t } = app, now = nowOf(app), all = items(app), b = dayBuckets(all, now.date, now.time);
-  const due = dueReminders(all, now.date, now.time);
-  const hits = conflicts(b.today);
-  const body = [
-    section(t("sec_reminders"), due.length ? list(due.map(({ item, day, minsUntil }) => row(app, item, day, { lead: t("sec_lead_in", { n: minsUntil }) }))) : "", "sec-due"),
-    section(t("sec_overdue"), b.overdue.length ? list(b.overdue.map((r) => row(app, r.item, r.day, { showDay: true }))) : "", "sec-late"),
-    section(t("sec_today"), b.today.length ? list(b.today.map((r) => row(app, r.item, r.day, { hit: hits.has(r.item.id) }))) : "", ""),
-    section(t("sec_week"), b.week.length ? list(b.week.map((r) => row(app, r.item, r.day, { showDay: true }))) : ""),
-    section(t("sec_undated"), b.undated.length ? list(b.undated.map((i) => row(app, i, ""))) : ""),
-  ].join("");
-  return body || `<p class="muted sec-empty">${esc(t("sec_nothing"))}</p>`;
+  const { t } = app, s = secState(app), now = nowOf(app), all = viewItems(app), wall = s.wall;
+  const b = dayBuckets(all, now.date, now.time), due = dueReminders(all, now.date, now.time), hits = conflicts(b.today);
+  const day = s.dv ? shift(now.date, 1) : now.date;
+  const agenda = occurrences(all.filter((i) => i.kind !== "note"), day, 1);
+  const openTasks = all.filter((i) => groupOf(i.kind) === "tasks" && !isClosed(i)).sort((a, c) => (a.date || "9999").localeCompare(c.date || "9999"));
+  const recs = wall ? [] : recommendations(app, homeSignals(app), t).filter((r) => !items(app).some((i) => groupOf(i.kind) === "tasks" && !isClosed(i) && i.note === r.key));
+  s.recs = recs;
+  const mineId = s.member || myMemberId(app), mine = mineId ? items(app).filter((i) => i.assignee === mineId && !isClosed(i)) : [];
+  return `${wall ? `<p class="note" role="status">${esc(t("sec_wall_note"))}</p>` : smartBox(app)}${summaryCard(app, all, now)}${wall ? "" : quickActions(app)}
+    ${due.length ? `<div class="panel sec-due" role="status"><h2>${esc(t("sec_reminders"))}</h2>${list(due.map(({ item, day: d, minsUntil }) => row(app, item, d, { lead: t("sec_lead_in", { n: minsUntil }) })))}</div>` : ""}
+    ${b.overdue.length ? section(t("sec_overdue"), list(b.overdue.map((r) => row(app, r.item, r.day, { showDay: true }))), "sec-late") : ""}
+    <section class="panel sec-agenda"><div class="row spread"><h2>${esc(t("sec_agenda"))}</h2><div class="row" role="group" style="gap:6px">${[0, 1].map((n) => `<button class="chip" data-act="sec-dv" data-v="${n}" aria-pressed="${s.dv === n}">${esc(t(n ? "sec_day_tomorrow" : "sec_day_today"))}</button>`).join("")}</div></div>
+      ${agenda.length ? list(agenda.map((r) => row(app, r.item, r.day, { hit: !s.dv && hits.has(r.item.id) }))) : `<p class="muted">${esc(t("sec_nothing"))}</p>`}
+      <button class="btn" data-act="sec-tab" data-v="calendar">${esc(t("sec_all_cal"))}</button></section>
+    <section class="panel sec-open"><div class="row spread"><h2>${esc(t("sec_open_tasks"))}</h2><span class="badge">${openTasks.length}</span></div>
+      ${openTasks.length ? list(openTasks.slice(0, 5).map((i) => row(app, i, i.date || now.date, { showDay: !!i.date }))) : `<p class="muted">${esc(t("sec_nothing"))}</p>`}
+      <button class="btn" data-act="sec-tab" data-v="tasks">${esc(t("sec_all_tasks"))}</button></section>
+    ${recs.length ? `<section class="panel sec-recs"><div class="row spread"><h2>${esc(t("sec_recs"))}</h2><span class="muted small">${esc(t("sec_recs_d"))}</span></div>${list(recs.map((r, i) => `<li class="sec-row"><span class="sec-ic" aria-hidden="true">${icon("mdi:lightbulb-on-outline", "generic")}</span><div class="sec-main"><div class="sec-t">${esc(r.title)}</div><div class="sec-m">${esc(r.detail)}</div></div><button class="btn" data-act="sec-rec" data-i="${i}">${esc(t("sec_rec_make"))}</button></li>`))}</section>` : ""}
+    ${wall ? "" : `<details class="panel sec-assign"><summary>${esc(t("sec_assign"))}${mine.length ? ` <span class="badge">${mine.length}</span>` : ""}</summary>${mine.length ? list(mine.map((i) => row(app, i, i.date || now.date, { showDay: !!i.date }))) : `<p class="muted">${esc(t("sec_assign_none"))}</p>`}</details>`}`;
+}
+
+function todayTab(app) {
+  const { t } = app, g = homeSignals(app, { max: 6 }), lines = [];
+  if (g.lightsOn) lines.push(t("sth_lights", { n: g.lightsOn }));
+  if (g.coversOpen) lines.push(t("sth_covers", { n: g.coversOpen }));
+  if (g.openDoorsTotal) lines.push(t("sth_doors", { n: g.openDoorsTotal }) + `: ${g.openDoors.map((x) => x.name).join(", ")}`);
+  if (g.lowBatteryTotal) lines.push(t("sth_batt", { n: g.lowBatteryTotal }) + `: ${g.lowBattery.map((x) => `${x.name} (${x.pct}%)`).join(", ")}`);
+  if (g.unavailableTotal) lines.push(t("sth_off", { n: g.unavailableTotal }) + `: ${g.unavailable.map((x) => x.name).join(", ")}`);
+  return `<section class="panel"><h2>${esc(t("sec_today_tab"))}</h2>${lines.length ? `<ul class="sec-list">${lines.map((l) => `<li class="sec-row"><div class="sec-main"><div class="sec-t">${esc(l)}</div></div></li>`).join("")}</ul>` : `<p class="muted">${esc(t("sth_ok"))}</p>`}<p class="muted small">${esc(t("sth_src"))}</p></section>`;
+}
+
+function pickupsTab(app) {
+  const { t } = app, now = nowOf(app), rows = occurrences(viewItems(app).filter((i) => PICKUP_KINDS.includes(i.kind)), now.date, 14);
+  return rows.length ? list(rows.map((r) => row(app, r.item, r.day, { showDay: true }))) : `<p class="muted sec-empty">${esc(t("sec_pick_none"))}</p>`;
+}
+
+function searchTab(app) {
+  const { t } = app, s = secState(app), now = nowOf(app), q = s.q.trim().toLowerCase();
+  const hits = viewItems(app).filter((i) => `${i.title} ${i.note || ""} ${i.place || ""}`.toLowerCase().includes(q));
+  return `<section class="panel"><div class="row spread"><h2>${esc(t("sec_search_res", { n: hits.length }))}</h2><button class="btn" data-act="sec-q-clear">${esc(t("sec_clear"))}</button></div>${hits.length ? list(hits.slice(0, 60).map((i) => row(app, i, i.date || now.date, { showDay: !!i.date }))) : `<p class="muted">${esc(t("sec_nothing"))}</p>`}</section>`;
 }
 
 function calendarTab(app) {
@@ -255,16 +328,20 @@ function openHandOver(app, item) {
   });
 }
 
-const TAB_BODY = { mine: mineTab, calendar: calendarTab, tasks: tasksTab, home: homeTab, members: membersTab, chat: chatTab };
+const TAB_BODY = { mine: mineTab, today: todayTab, pickups: pickupsTab, calendar: calendarTab, tasks: tasksTab, home: homeTab, members: membersTab, chat: chatTab };
 
 export function renderSecretary(app) {
   const { t } = app, s = secState(app);
   if ((!s.data && !s.loading && !s.tried) || stale(s)) loadSecretary(app, true);
-  const tabs = TABS.map((k) => `<button class="chip" data-act="sec-tab" data-v="${k}" aria-pressed="${s.tab === k}">${esc(t(`sec_${k}`))}</button>`).join("")
+  const tabs = TABS.map((k) => `<button class="chip" data-act="sec-tab" data-v="${k}" aria-pressed="${s.tab === k}">${esc(t(k === "today" ? "sec_today_tab" : k === "pickups" ? "sec_pickups" : `sec_${k}`))}</button>`).join("")
     + `<button class="chip" data-act="mn-shop">${esc(t("sec_shop"))}</button>`;
-  const body = s.error ? `<p class="muted" role="alert">${esc(s.error)}</p>` : !s.data ? `<p class="muted" role="status">…</p>` : TAB_BODY[s.tab](app);
-  return `<div class="page sec-page"><div class="row spread"><h1>${esc(t("sec_title"))}</h1>${s.data ? `<button class="btn primary" data-act="sec-add">+ ${esc(t("sec_add"))}</button>` : ""}</div>
-    <div class="sec-tabs row" role="group" aria-label="${esc(t("sec_title"))}">${tabs}</div>${body}<p class="muted small">${esc(t("sec_footnote"))}</p></div>`;
+  const body = s.error ? `<p class="muted" role="alert">${esc(s.error)}</p>` : !s.data ? `<p class="muted" role="status">…</p>` : s.q.trim() ? searchTab(app) : TAB_BODY[s.tab](app);
+  const mem = s.data?.members || [];
+  const hero = s.data ? `<section class="panel sec-hero"><div class="row" style="gap:12px"><span class="sec-hero-ic" aria-hidden="true">${icon("mdi:calendar-check-outline", "generic")}</span><div><h1 style="margin:0">${esc(t(s.tab === "today" ? "sec_today_tab" : s.tab === "pickups" ? "sec_pickups" : `sec_${s.tab}`))}</h1><div class="muted small">${esc(t("sec_title"))}</div></div></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${mem.length ? `<label class="sr-only" for="sec-who">${esc(t("sec_who"))}</label><select id="sec-who" class="input" data-act="sec-member" style="flex:1;min-width:140px"><option value="">${esc(t("sec_all_family"))}</option>${mem.map((m) => `<option value="${esc(m.id)}" ${s.member === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select>` : ""}
+      <button class="btn" data-act="sec-wall" aria-pressed="${s.wall}">${esc(t("sec_wall"))}</button>${s.wall ? "" : `<button class="btn primary" data-act="sec-add">+ ${esc(t("sec_add"))}</button>`}</div>
+    <div class="row" style="gap:8px"><label class="sr-only" for="sec-q">${esc(t("sec_search"))}</label><input id="sec-q" class="input" type="search" data-act="sec-q" placeholder="${esc(t("sec_search"))}" value="${esc(s.q)}" style="flex:1;min-width:0"></div></section>` : `<h1>${esc(t("sec_title"))}</h1>`;
+  return `<div class="page sec-page">${hero}<div class="sec-tabs row" role="group" aria-label="${esc(t("sec_title"))}">${tabs}</div>${body}<p class="muted small">${esc(t("sec_footnote"))}</p></div>`;
 }
 
 /** A short "my day" card for the home screen: reminders and today only. */
@@ -299,7 +376,7 @@ function editorBody(app, it) {
 }
 
 function openEditor(app, item) {
-  const { t } = app, s = secState(app), editing = !!item;
+  const { t } = app, s = secState(app), editing = !!item?.id;
   const it = { kind: "task", title: "", date: s.tab === "calendar" ? s.day || "" : "", time: "", end: "", repeat: "none", lead: 0, scope: "family", audience: [], assignee: "", place: "", note: "", status: "open", ...item };
   app.openModal({
     title: editing ? t("sec_edit") : t("sec_new"), wide: true, body: editorBody(app, it),
@@ -353,12 +430,86 @@ async function openPerson(app, id) {
 }
 
 // ------------------------------------------------------------------ actions
+const BLANK = { date: "", time: "", end: "", repeat: "none", lead: 0, scope: "family", audience: [], assignee: "", place: "", note: "", status: "open" };
+
+function quickAdd(app, k) {
+  const { t } = app, today = nowOf(app).date;
+  if (k === "event") return openEditor(app, { kind: "event", date: today });
+  if (k === "task") return openEditor(app, { kind: "task" });
+  if (k === "remind") return openEditor(app, { kind: "task", date: today, lead: 15 });
+  return app.openModal({ title: t("sec_qa_shop"), body: `<div class="field"><label class="label">${esc(t("sec_shop_lbl"))}</label><input class="input" data-mf="names" maxlength="300" placeholder="${esc(t("sec_shop_ph"))}"></div>`,
+    actions: [{ id: "cancel", label: t("sec_cancel") }, { id: "go", label: t("sec_save"), cls: "primary" }],
+    onAction: async (id, f) => {
+      if (id !== "go") return true;
+      const names = String(f.names || "").split(/[,،]/).map((x) => x.trim()).filter(Boolean);
+      if (!names.length) { app.toast(t("sec_need_title"), true); return false; }
+      return (await addShopping(app, names)) >= 0;
+    } });
+}
+
+/** Into the household's shopping list when there is one, otherwise as tasks.  Returns how many were added, or -1 when a call failed. */
+async function addShopping(app, names) {
+  const { t } = app, eid = shoppingEid(app);
+  try {
+    for (const n of names) {
+      if (eid) await app._hass.callService("todo", "add_item", { item: n }, { entity_id: eid });
+      else await app.callWS({ type: "infinitix/secretary/save", item: { ...BLANK, kind: "task", title: `${t("sec_qa_shop")}: ${n}` } });
+    }
+    app.toast(t("sec_draft_saved", { n: names.length })); if (!eid) await loadSecretary(app, true); app.render(); return names.length;
+  } catch (err) { app.toast(err?.message || String(err), true); return -1; }
+}
+
+async function saveDraft(app) {
+  const { t } = app, s = secState(app);
+  let n = 0;
+  try {
+    for (const d of s.draft || []) {
+      if (d.type === "shop") { const k = await addShopping(app, d.names); if (k < 0) throw new Error(t("failed")); n += k; continue; }
+      await app.callWS({ type: "infinitix/secretary/save", item: { ...BLANK, kind: d.kind, title: d.title, date: d.date, time: d.time, lead: d.lead } });
+      n++;
+    }
+  } catch (err) { app.toast(err?.message || String(err), true); }
+  s.draft = null; s.reqText = "";
+  await loadSecretary(app, true);
+  if (n) app.toast(t("sec_draft_saved", { n }));
+  app.render();
+}
+
+function dictate(app) {
+  const { t } = app, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return app.toast(t("vc_no_speech"), true);
+  const r = new SR(); r.lang = app._lang === "he" ? "he-IL" : app._lang === "ru" ? "ru-RU" : "en-US"; r.interimResults = false;
+  r.onresult = (e) => { const box = app._app.querySelector("#sec-req"); if (box) box.value = `${box.value ? `${box.value}; ` : ""}${e.results[0][0].transcript}`; };
+  r.onerror = () => app.toast(t("vc_err"), true);
+  try { r.start(); app.toast(t("vc_listening")); } catch { /* already listening */ }
+  return undefined;
+}
+
 export async function secretaryAct(app, act, el) {
-  const s = secState(app);
+  const s = secState(app), { t } = app;
   switch (act) {
     case "sec-open": s.tab = "mine"; app._go({ name: "secretary" }); return loadSecretary(app, true);
     case "sec-tab": s.tab = el.dataset.v; return app.render();
     case "sec-add": return openEditor(app, null);
+    case "sec-member": s.member = el.value || ""; return app.render();
+    case "sec-wall": s.wall = !s.wall; return app.render();
+    case "sec-q": s.q = el.value || ""; return app.render();
+    case "sec-q-clear": s.q = ""; return app.render();
+    case "sec-dv": s.dv = Number(el.dataset.v) ? 1 : 0; return app.render();
+    case "sec-quick": return quickAdd(app, el.dataset.k);
+    case "sec-draft": {
+      const box = app._app.querySelector("#sec-req"); s.reqText = box?.value || "";
+      s.draft = parseRequest(s.reqText, nowOf(app).date); s.smartOpen = true; return app.render();
+    }
+    case "sec-draft-x": s.draft = null; s.reqText = ""; return app.render();
+    case "sec-draft-ok": return saveDraft(app);
+    case "sec-dict": return dictate(app);
+    case "sec-rec": {
+      const r = s.recs?.[Number(el.dataset.i)]; if (!r) return undefined;
+      try { await app.callWS({ type: "infinitix/secretary/save", item: { ...BLANK, kind: "task", title: r.title, note: r.key } }); app.toast(t("sec_saved")); await loadSecretary(app, true); }
+      catch (err) { app.toast(err?.message || String(err), true); }
+      return app.render();
+    }
     case "sec-import": return app._app.querySelector('[data-act="sec-file"]')?.click();
     case "sec-file": return readICS(app, el);
     case "sec-export": return exportICS(app);
