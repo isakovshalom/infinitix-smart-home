@@ -929,4 +929,8 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .sec-smart textarea { min-height: 84px; }
 .sec-draft { display: grid; gap: var(--ix-sp-2); border-top: 1px solid var(--ix-border); padding-top: var(--ix-sp-3); }
 .sec-sum h2, .sec-agenda h2, .sec-open h2, .sec-recs h2, .sec-due h2 { margin: 0; font-size: 1.1rem; }
+
+.ic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: var(--ix-sp-2); max-height: 220px; overflow-y: auto; padding: var(--ix-sp-1); }
+.ic-b { min-height: 48px; border-radius: var(--ix-radius-md); border: 1px solid var(--ix-border); background: transparent; color: var(--ix-text); display: grid; place-items: center; cursor: pointer; font-size: 22px; }
+.ic-b[aria-pressed="true"] { border-color: var(--ix-accent, #00caec); background: color-mix(in srgb, var(--ix-accent, #00caec) 22%, transparent); outline: 2px solid var(--ix-accent, #00caec); }
 `;

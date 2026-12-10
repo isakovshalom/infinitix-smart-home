@@ -111,6 +111,35 @@ def _require_perm(key: str):
     return deco
 
 
+def _scn_full(hass: HomeAssistant, connection) -> bool:
+    """The technician (administrator with the technician login open) manages every scenario; everybody else only their own."""
+    return connection.user.is_admin and technician.allowed(hass, _manager(hass).data, connection.user.id)
+
+
+def _scn_access(func):
+    """Scenario commands for ANY signed-in user (0.28.1).  The technician keeps full control; a normal user, or an administrator
+    whose technician lock is closed, sees every scenario but can only change, run or delete the ones they created."""
+
+    @wraps(func)
+    def wrapper(hass, connection, msg):
+        kind = str(msg.get("type", "")).removeprefix("infinitix/")
+        if _scn_full(hass, connection):
+            if kind not in _AUDIT_SKIP and (log := _audit(hass)) is not None:
+                log.record_command(connection.user, kind, msg)
+        elif kind not in _AUDIT_SKIP:
+            _note(hass, connection, "config", kind, "limited")
+        return func(hass, connection, msg)
+
+    return wrapper
+
+
+def _scn_limit(connection, sc: dict[str, Any]) -> dict[str, Any] | None:
+    """What a non-technician may keep of a scenario: only devices Home Assistant lets THEM control, never a lock.  None: nothing left."""
+    user = connection.user
+    sc["actions"] = [a for a in sc["actions"] if not a["entity_id"].startswith("lock.") and user.permissions.check_entity(a["entity_id"], "control")]
+    return None if sc["behavior"] == "run" and not sc["actions"] else sc
+
+
 def _can(hass: HomeAssistant, connection, key: str) -> bool:
     return permissions.allowed(_manager(hass).data, connection.user, key)
 
@@ -531,24 +560,25 @@ def _runner(hass: HomeAssistant):
     return hass.data[DOMAIN].get("runner")
 
 
-def _scenario_view(hass: HomeAssistant) -> dict[str, Any]:
+def _scenario_view(hass: HomeAssistant, connection=None) -> dict[str, Any]:
     runner = _runner(hass)
     items = []
+    full = connection is None or _scn_full(hass, connection)
     for sc in _manager(hass).data.get("scenarios", []):
-        items.append({**sc, "next_run": runner.next_run(sc) if runner and sc.get("enabled") else None})
-    return {"scenarios": items, "sources": runner.sources() if runner else {}}
+        mine = full or (connection is not None and sc.get("owner") == connection.user.id)
+        items.append({**sc, "next_run": runner.next_run(sc) if runner and sc.get("enabled") else None, "editable": mine})
+    return {"scenarios": items, "sources": runner.sources() if runner else {}, "full": full}
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/scenarios/list"})
-@_require_tech
+@_scn_access
 @callback
 def ws_scenarios_list(hass, connection, msg) -> None:
-    """Scenarios with their next trigger time and which HA time sources exist."""
-    connection.send_result(msg["id"], _scenario_view(hass))
+    """Scenarios with their next trigger time and which HA time sources exist (every signed-in user; `editable` says which are theirs)."""
+    connection.send_result(msg["id"], _scenario_view(hass, connection))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/scenarios/ids"})
-@_require_perm("scenes")
 @callback
 def ws_scenarios_ids(hass, connection, msg) -> None:
     """Ids and names of the home's scenarios, for any user who may add scenarios (so "add automatic scenarios" can skip duplicates)."""
@@ -558,7 +588,6 @@ def ws_scenarios_ids(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/scenarios/add", vol.Required("scenarios"): vol.All(list, vol.Length(max=20))}
 )
-@_require_perm("scenes")
 @websocket_api.async_response
 async def ws_scenarios_add(hass, connection, msg) -> None:
     """Add scenarios WITHOUT the technician login (0.27.3).  Add only: nobody but the technician edits or deletes the existing ones.
@@ -584,7 +613,7 @@ async def ws_scenarios_add(hass, connection, msg) -> None:
         if sc["id"] in ids or sc["name"] in names:
             skipped += 1
             continue
-        sc["last_run"], sc["alert"] = None, None  # owned by the server
+        sc["last_run"], sc["alert"], sc["owner"] = None, None, ("" if _scn_full(hass, connection) else user.id)  # owned by the server
         ids.add(sc["id"])
         names.add(sc["name"])
         added.append(sc)
@@ -604,7 +633,7 @@ async def ws_scenarios_add(hass, connection, msg) -> None:
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/scenarios/save", vol.Required("scenarios"): list}
 )
-@_require_tech
+@_scn_access
 @websocket_api.async_response
 async def ws_scenarios_save(hass, connection, msg) -> None:
     manager = _manager(hass)
@@ -613,28 +642,54 @@ async def ws_scenarios_save(hass, connection, msg) -> None:
     except ConfigError as err:
         connection.send_error(msg["id"], "invalid_scenarios", str(err))
         return
-    # last_run is owned by the server: keep ours, ignore the client's.
-    old = {s["id"]: s for s in manager.data.get("scenarios", [])}
-    for sc in clean:
-        sc["last_run"] = (old.get(sc["id"]) or {}).get("last_run")
-        sc["alert"] = (old.get(sc["id"]) or {}).get("alert")  # owned by the server
-    manager.data["scenarios"] = clean
+    old_list = list(manager.data.get("scenarios", []))
+    old = {s["id"]: s for s in old_list}
+    uid = connection.user.id
+    if _scn_full(hass, connection):
+        # last_run, alert and owner belong to the server: keep ours, ignore the client's.
+        for sc in clean:
+            sc["last_run"] = (old.get(sc["id"]) or {}).get("last_run")
+            sc["alert"] = (old.get(sc["id"]) or {}).get("alert")
+            sc["owner"] = (old.get(sc["id"]) or {}).get("owner", "")
+        result = clean
+    else:
+        incoming = {sc["id"]: sc for sc in clean}
+        result = []
+        for s in old_list:  # everyone else's scenarios stay exactly as they are, in their place
+            if s.get("owner") != uid:
+                result.append(s)
+            elif s["id"] in incoming and (mine := _scn_limit(connection, incoming[s["id"]])) is not None:
+                mine["last_run"], mine["alert"], mine["owner"] = s.get("last_run"), s.get("alert"), uid
+                result.append(mine)
+        for sc in clean:
+            if sc["id"] not in old and (mine := _scn_limit(connection, sc)) is not None:
+                mine["last_run"], mine["alert"], mine["owner"] = None, None, uid
+                result.append(mine)
+    try:
+        manager.data["scenarios"] = validate_scenarios(result)
+    except ConfigError as err:
+        connection.send_error(msg["id"], "invalid_scenarios", str(err))
+        return
     await manager.async_save()
     if _runner(hass):
         _runner(hass).async_reload()
-    connection.send_result(msg["id"], _scenario_view(hass))
+    connection.send_result(msg["id"], _scenario_view(hass, connection))
 
 
 @websocket_api.websocket_command(
     {vol.Required("type"): "infinitix/scenarios/run", vol.Required("scenario_id"): str}
 )
-@_require_tech
+@_scn_access
 @websocket_api.async_response
 async def ws_scenarios_run(hass, connection, msg) -> None:
-    """Run a scenario's actions now (ignores day/Shabbat conditions: explicit admin action)."""
+    """Run a scenario's actions now (ignores day/Shabbat conditions).  The technician runs any; everyone else only their own."""
     runner = _runner(hass)
     if runner is None:
         connection.send_error(msg["id"], "not_ready", "scenario runner is not running")
+        return
+    if not _scn_full(hass, connection) and next((s.get("owner") for s in _manager(hass).data.get("scenarios", []) if s["id"] == msg["scenario_id"]), None) != connection.user.id:
+        _note(hass, connection, "denied", "scenarios/run", ok=False)
+        connection.send_error(msg["id"], "unauthorized", "only the scenario's creator may run it")
         return
     result = await runner.async_run(msg["scenario_id"], reason="manual", force=True)
     if result.get("note") == "not_found":

@@ -178,11 +178,15 @@ async def test_scenario_commands_admin_only_and_general_save_keeps_them(hass, ha
     assert len(hass.data[DOMAIN]["manager"].data["scenarios"]) == 1
 
     user = await hass_ws_client(hass, hass_read_only_access_token)
-    for i, m in enumerate(({"type": "infinitix/scenarios/list"}, {"type": "infinitix/scenarios/save", "scenarios": []},
-                           {"type": "infinitix/scenarios/run", "scenario_id": "s1"}), start=1):
-        await user.send_json({"id": i, **m})
-        r = await user.receive_json()
-        assert not r["success"] and r["error"]["code"] == "unauthorized"
+    # 0.28.1: everyone may list; the technician's scenarios can neither be removed nor run by a normal user
+    await user.send_json({"id": 1, "type": "infinitix/scenarios/list"})
+    r = await user.receive_json()
+    assert r["success"] and [s["editable"] for s in r["result"]["scenarios"]] == [False]
+    await user.send_json({"id": 2, "type": "infinitix/scenarios/save", "scenarios": []})
+    assert (await user.receive_json())["success"]
+    assert len(hass.data[DOMAIN]["manager"].data["scenarios"]) == 1
+    await user.send_json({"id": 3, "type": "infinitix/scenarios/run", "scenario_id": "s1"})
+    assert (await user.receive_json())["error"]["code"] == "unauthorized"
 
 
 # ---- 0.4.0: richer actions, state triggers, dashboard buttons
@@ -249,9 +253,10 @@ async def test_dashboard_button_any_user_only_for_flagged(hass, hass_ws_client, 
     assert (await user.receive_json())["error"]["code"] == "not_found" and not calls
     await user.send_json({"id": 3, "type": "infinitix/scenarios/quick_run", "scenario_id": "shown"})
     assert (await user.receive_json())["success"] and calls == ["cover.a"]
-    # the full list stays admin-only
+    # 0.28.1: the full list is open, but the technician's scenarios are read-only for them
     await user.send_json({"id": 4, "type": "infinitix/scenarios/list"})
-    assert (await user.receive_json())["error"]["code"] == "unauthorized"
+    r = await user.receive_json()
+    assert r["success"] and not any(s["editable"] for s in r["result"]["scenarios"])
 
 
 # ---------------------------------------------------------------- 0.5.0: condition + alert-only scenarios

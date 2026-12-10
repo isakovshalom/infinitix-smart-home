@@ -164,11 +164,11 @@ export function renderScenariosBody(app) {
   html += `<div class="elist">${s.list.map((x) => {
     const nxt = fmt(x.next_run), last = x.last_run;
     const lastRes = last ? (last.ran ? (last.ok ? t("ok") : t("failed")) : (t(`sc_note_${last.note}`) !== `sc_note_${last.note}` ? t(`sc_note_${last.note}`) : last.note)) : "";
-    return `<div class="erow ${x.enabled ? "" : "off"}" data-sid="${esc(x.id)}"><label class="row"><input type="checkbox" class="chk" data-act="sc-toggle" ${x.enabled ? "checked" : ""} aria-label="${esc(t("sc_enabled"))}"></label>
+    return `<div class="erow ${x.enabled ? "" : "off"}" data-sid="${esc(x.id)}"><label class="row"><input type="checkbox" class="chk" data-act="sc-toggle" ${x.enabled ? "checked" : ""} ${x.editable === false ? "disabled" : ""} aria-label="${esc(t("sc_enabled"))}"></label>
       <div class="meta"><div class="nm">${x.icon ? `<span aria-hidden="true">${esc(x.icon)}</span> ` : ""}${esc(x.name)}${x.dashboard ? ` <span class="muted small">· ${esc(t("sc_home_title"))}</span>` : ""}</div>
       <div class="id">${esc(summary(app, x))}</div>
       <div class="id">${x.enabled && nxt ? esc(t("sc_next", { when: nxt })) : ""}${last ? `${x.enabled && nxt ? " · " : ""}${esc(t("sc_last", { when: fmt(last.at), res: lastRes }))}` : ""}</div></div>
-      <div class="acts"><button class="btn" data-act="sc-run">${esc(t("sc_run_now"))}</button><button class="btn" data-act="sc-edit">${esc(t("edit"))}</button><button class="btn danger" data-act="sc-del">${esc(t("remove"))}</button></div></div>`;
+      ${x.editable === false ? `<div class="acts"><span class="badge">${esc(t("sc_by_tech"))}</span></div>` : `<div class="acts"><button class="btn" data-act="sc-run">${esc(t("sc_run_now"))}</button><button class="btn" data-act="sc-edit">${esc(t("edit"))}</button><button class="btn danger" data-act="sc-del">${esc(t("remove"))}</button></div>`}</div>`;
   }).join("")}</div>`;
   return html;
 }
@@ -333,8 +333,9 @@ export async function scenariosAct(app, act, el) {
   if (act === "sc-auto") {  // no technician password: any user with the scenes permission may add (server: infinitix/scenarios/add)
     return openAutoScenarios(app);
   }
-  if (act === "sc-quick-new" && !app._isAdmin) return app._tech?.admin ? techLoginModal(app) : app.toast(t("admin_only"), true);  // locked technician: ask for the password first
-  if (act === "sc-quick-new") { resetScenarios(app); scState(app).draft = null; return app._go({ name: "scenarios" }); }
+  if (act === "sc-quick-new") {  // the full scenarios page for EVERY user (0.28.1); the server limits what a non-technician may change
+    if (!app._inv?.entities?.length) { try { await app._loadInventory(); } catch { /* nothing to offer */ } }
+    resetScenarios(app); scState(app).draft = null; return app._go({ name: "scenarios" }); }
   if (act === "sc-back") { resetScenarios(app); return app._go({ name: "settings" }); }
   const sid = el.closest("[data-sid]")?.dataset.sid;
   const find = () => s.list.find((x) => x.id === sid);

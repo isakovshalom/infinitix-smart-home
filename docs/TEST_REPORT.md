@@ -24,6 +24,15 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.28.1 — scenarios page for every user, icon grid
+
+**Verified (pytest 157, node 58; live HA 2026.11.1 as a regular user):**
+- "הוספת תרחישים אוטומטיים" (settings and scenarios tab) opens the technician's full scenarios page for a regular user; no technician password, no special permission.
+- Server: `scenarios/list|save|run|add|ids` open to every signed-in user; a user changes, deletes and runs only scenarios they created (`owner`, server-side); technician scenarios are shown read-only and survive a tampered save; actions limited to devices HA lets the user control, no locks; the technician keeps full control.
+- Personal space: visual icon grid (58 icons) instead of a drop-down; selection verified.
+
+**Not verified:** timed triggers of user-owned scenarios on a real home; phones; the technician dashboard / 7-step wizard / property questionnaire (not built yet — spec to be approved).
+
 ## 0.28.0 – the Secretary screen redesigned ("היום שלי")
 
 Built after the owner approved the mockup (https://claude.ai/artifact/CjJwi5HqshCz9D6ZWjaAD9). Decisions taken where the owner did not answer: bottom bar = Home, Systems, Spaces, Scenarios, Secretary, More (Security moves under Systems and the menu); no "load family sample" button; "Home today" and "Pickups and rides" are built from real device states and the existing pickup items.

@@ -17,7 +17,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.28.0";
+const FRONTEND_VERSION = "0.28.1";
 
 export async function openSettings(app) {
   app._stTab = ""; app._view = { name: "settings" };
@@ -54,13 +54,13 @@ export function renderSettings(app) {
 }
 
 function renderUserSettings(app) {
-  const { t } = app, rooms = app._prefs?.rooms || [], canR = !!app.can?.("rooms"), canS = !!app.can?.("scenes");
+  const { t } = app, rooms = app._prefs?.rooms || [], canR = !!app.can?.("rooms");
   return `<div class="page"><div class="row spread"><h1>${esc(t("st_user"))}</h1><button class="btn" data-act="s-tab" data-tab="">${esc(t("back"))}</button></div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("st_spaces"))}</h2><p class="muted">${esc(t("st_spaces_d"))}</p>
       ${rooms.length ? `<div class="elist">${rooms.map((r) => `<div class="erow"><span></span><div class="meta"><div class="nm">${esc(r.name)}</div><div class="id">${esc(t("st_n_dev", { n: r.entities.length }))}</div></div><div class="acts"><button class="btn" data-act="ed-room" data-room="${esc(r.id)}">${esc(t("st_assign"))}</button><button class="btn danger" data-act="ed-del" data-room="${esc(r.id)}" aria-label="${esc(t("ed_delete"))}">🗑</button></div></div>`).join("")}</div>` : `<p class="muted">${esc(t("st_no_spaces"))}</p>`}
       ${canR ? `<button class="btn primary" data-act="ed-room" data-room="">＋ ${esc(t("ed_add_room"))}</button>` : `<p class="note">${esc(t("st_need_rooms"))}</p>`}</div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("sc_auto"))}</h2><p class="muted">${esc(t("st_auto_d"))}</p>
-      ${canS ? `<button class="btn primary" data-act="sc-auto">⚡ ${esc(t("sc_auto_open"))}</button>` : `<p class="note">${esc(t("st_need_scenes"))}</p>`}</div>
+      <button class="btn primary" data-act="sc-quick-new">⚡ ${esc(t("sc_auto_open"))}</button></div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("dz_title"))}</h2><p class="muted">${esc(t("dz_note"))}</p><button class="btn" data-act="tpl-open">${esc(t("dz_title"))}</button></div></div>`;
 }
 

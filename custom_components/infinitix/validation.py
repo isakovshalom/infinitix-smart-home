@@ -374,6 +374,7 @@ def validate_scenarios(raw: Any) -> list[dict[str, Any]]:
                 "condition": _scenario_condition(item.get("condition")),
                 "alert": _scenario_alert(item.get("alert")),
                 "dashboard": bool(item.get("dashboard", False)),
+                "owner": _text(item.get("owner"), 64) or "",  # owned by the server: the user who created it ("" = the technician)
                 "icon": _text(item.get("icon"), 40) or "",
                 "last_run": _scenario_last_run(item.get("last_run")),
             }

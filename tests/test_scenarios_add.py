@@ -30,12 +30,20 @@ async def test_user_adds_scenarios_without_technician_but_cannot_edit(hass, hass
     assert [s["id"] for s in (await _call(user, 3, type="infinitix/scenarios/ids"))["result"]["scenarios"]] == ["auto_n"]
     r = await _call(user, 4, type="infinitix/scenarios/add", scenarios=[alert])  # same id again: skipped, not duplicated
     assert r["result"] == {"added": 0, "skipped": 1}
-    # editing, deleting and reading the full list stay with the technician
-    assert (await _call(user, 5, type="infinitix/scenarios/save", scenarios=[]))["error"]["code"] == "unauthorized"
-    assert (await _call(user, 6, type="infinitix/scenarios/list"))["error"]["code"] == "unauthorized"
+    # 0.28.1: the full scenarios page works for every signed-in user, limited to their own scenarios
+    admin_sc = _sc("adm1", "Admin one")
+    assert (await _call(admin, 1, type="infinitix/scenarios/save", scenarios=[admin_sc, alert]))["success"]  # the technician sends the whole list: the user's one keeps its owner
+    listing = (await _call(user, 5, type="infinitix/scenarios/list"))["result"]
+    assert listing["full"] is False and {s["id"]: s["editable"] for s in listing["scenarios"]} == {"auto_n": True, "adm1": False}
+    # the user "saves" a list that renames the technician's scenario and drops it: neither takes effect, their own one stays
+    tampered = [{**admin_sc, "name": "Hacked"}, alert]
+    res = (await _call(user, 6, type="infinitix/scenarios/save", scenarios=tampered))["result"]
+    assert [(s["id"], s["name"]) for s in res["scenarios"]] == [("adm1", "Admin one"), ("auto_n", "N")]
+    # they may delete their own scenario, but never the technician's
+    res = (await _call(user, 7, type="infinitix/scenarios/save", scenarios=[]))["result"]
+    assert [s["id"] for s in res["scenarios"]] == ["adm1"]
+    # running: only your own
+    assert (await _call(user, 8, type="infinitix/scenarios/run", scenario_id="adm1"))["error"]["code"] == "unauthorized"
     # an administrator adds without being asked for a technician password
-    r = await _call(admin, 1, type="infinitix/scenarios/add", scenarios=[_sc("auto_b", "B")])
+    r = await _call(admin, 2, type="infinitix/scenarios/add", scenarios=[_sc("auto_b", "B")])
     assert r["success"] and r["result"]["added"] == 1
-    # a user whose scenes permission is off is refused
-    assert (await _call(admin, 2, type="infinitix/permissions/set", defaults={"scenes": False}))["success"]
-    assert (await _call(user, 7, type="infinitix/scenarios/add", scenarios=[alert]))["error"]["code"] == "unauthorized"

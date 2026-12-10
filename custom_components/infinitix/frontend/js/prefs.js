@@ -3,10 +3,16 @@
 // personal rooms from devices they are already allowed to use.  Nothing here changes the home for anyone else.
 
 import { esc } from "./util.js";
+import { icon } from "./cards.js";
 import { UNASSIGNED, roomName, visibleEntities } from "./logic.js";
 
 export const EMPTY = () => ({ template: null, anim: "full", compact: false, name: "", layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [], scenes: [] });
-const ICONS = ["mdi:star-outline", "mdi:sofa", "mdi:bed", "mdi:silverware-fork-knife", "mdi:baby-face-outline", "mdi:desk", "mdi:car", "mdi:flower"];
+// Every icon a personal space can use, shown as a picture grid (0.28.1) instead of a list of names.
+const ICONS = ["mdi:star-outline", "mdi:home", "mdi:sofa", "mdi:bed", "mdi:bed-king", "mdi:baby-face-outline", "mdi:baby-carriage", "mdi:silverware-fork-knife", "mdi:countertop", "mdi:fridge-outline", "mdi:shower", "mdi:toilet", "mdi:bathtub-outline",
+  "mdi:desk", "mdi:laptop", "mdi:book-open-variant", "mdi:television", "mdi:movie-open", "mdi:gamepad-variant-outline", "mdi:piano", "mdi:dumbbell", "mdi:yoga", "mdi:door", "mdi:door-open", "mdi:stairs", "mdi:elevator", "mdi:garage", "mdi:car", "mdi:bicycle",
+  "mdi:washing-machine", "mdi:iron", "mdi:hanger", "mdi:wardrobe-outline", "mdi:balcony", "mdi:flower", "mdi:tree-outline", "mdi:pool", "mdi:grill-outline", "mdi:sprinkler", "mdi:fence", "mdi:paw", "mdi:fish", "mdi:shield-home-outline", "mdi:cctv", "mdi:lightbulb-outline",
+  "mdi:fan", "mdi:air-conditioner", "mdi:radiator", "mdi:water-boiler", "mdi:blinds", "mdi:window-closed-variant", "mdi:lock-outline", "mdi:tools", "mdi:warehouse", "mdi:office-building-outline", "mdi:store-outline", "mdi:weather-sunny", "mdi:weather-night", "mdi:party-popper"];
+const iconGrid = (cur) => `<input type="hidden" data-mf="icon" value="${esc(cur)}"><div class="ic-grid" role="group" aria-label="icons">${ICONS.map((i) => `<button type="button" class="ic-b" data-pf-icon="${i}" aria-pressed="${i === cur}" aria-label="${esc(i.replace("mdi:", ""))}">${icon(i, "generic")}</button>`).join("")}</div>`;
 const SIZES = ["m", "l", "s"];
 
 export async function loadPrefs(app) {
@@ -76,7 +82,7 @@ function openRoomModal(app, id) {
   app.openModal({
     title: id ? t("ed_devices") : t("ed_add_room"), wide: true,
     body: `<div class="field"><label class="label">${esc(t("ed_room_name"))}</label><input class="input" data-mf="name" maxlength="40" value="${esc(cur.name)}"></div>
-      <div class="field"><label class="label">${esc(t("ed_icon"))}</label><select class="input" data-mf="icon">${ICONS.map((i) => `<option value="${i}" ${i === cur.icon ? "selected" : ""}>${i.replace("mdi:", "")}</option>`).join("")}</select></div>
+      <div class="field"><label class="label">${esc(t("ed_icon"))}</label>${iconGrid(cur.icon || ICONS[0])}</div>
       <div class="field"><label class="label">${esc(t("ed_pick"))}</label><input class="input" data-pf-q placeholder="${esc(t("search"))}"><div class="ed-list" data-pf-list>${entityRows(app, picked)}</div></div>
       <p class="muted small">${esc(t("ed_pick_note"))}</p>`,
     actions: [{ id: "cancel", label: t("cancel") }, { id: "save", label: t("save"), cls: "primary" }],
@@ -118,6 +124,13 @@ export function bindPrefs(app) {
     const list = app._overlay.querySelector("[data-pf-list]");
     if (list && app._pf?.acts) list.innerHTML = sceneRows(app, app._pf.acts, e.target.value);
     else if (list && app._pf) list.innerHTML = entityRows(app, app._pf.picked, e.target.value);
+  });
+  app._overlay.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-pf-icon]");
+    if (!b) return;
+    const box = b.closest(".field"), hid = box?.querySelector('input[data-mf="icon"]');
+    if (hid) hid.value = b.dataset.pfIcon;
+    box?.querySelectorAll("[data-pf-icon]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   });
   app._overlay.addEventListener("change", (e) => {
     const d = e.target.dataset || {};

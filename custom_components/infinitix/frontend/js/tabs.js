@@ -43,9 +43,8 @@ export function roomsPageHTML(app, cfg) {
 /** Home scenarios (flagged by an admin), "my" scenarios, and the Home Assistant scenes / scripts the admin put on the dashboard. */
 export function scenesPageHTML(app, cfg) {
   const { t } = app, rooms = visibleRooms(cfg), sc = spaceFilter(app, rooms, scenes(cfg)), quick = quickHTML(app);
-  // "Add automatic scenarios" needs no technician password (infinitix/scenarios/add, scenes permission); the full templates page stays with the technician
-  const adv = app._isAdmin || app._tech?.admin ? `<button class="btn" data-act="sc-quick-new">⚙ ${esc(t("sc_auto_home"))}</button>` : "";
-  const auto = app.can?.("scenes") ? `<p class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="sc-auto">⚡ ${esc(t("sc_auto_open"))}</button>${adv}</p>` : "";
+  // 0.28.1: the same full scenarios page for everyone (no technician password, no special permission); the server limits non-technicians to their own scenarios
+  const auto = `<p><button class="btn primary" data-act="sc-quick-new">⚡ ${esc(t("sc_auto_open"))}</button></p>`;
   return `<div class="page">${head(t, t("nav_scenes"))}${auto}${spaceSelectHTML(app, rooms)}
     ${quick}
     ${sc.length ? `<h2>${esc(t("g_scenes"))}</h2>${lazyGrid(app, sc)}` : ""}

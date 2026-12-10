@@ -326,7 +326,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "settings") content = renderSettings(this);
     else if (v === "manage" && this._isAdmin) content = renderManage(this);
     else if (v === "cameras" && this._isAdmin) content = renderCamerasPage(this);
-    else if (v === "scenarios" && this._isAdmin) content = renderScenariosPage(this);
+    else if (v === "scenarios") content = renderScenariosPage(this);
     else if (v === "pairing" && this._isAdmin) content = renderPairingPage(this);
     else if (v === "media" && this._isAdmin) content = renderMediaPage(this);
     else if (v === "alarm" && this._isAdmin) content = renderAlarmPage(this);
