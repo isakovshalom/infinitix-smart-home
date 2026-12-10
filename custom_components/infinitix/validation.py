@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from .scenario_ops import ACTION_DOMAINS, OPS, VALUE_RANGE
-from .const import CARD_TYPES, UNASSIGNED_ROOM
+from .const import BUILTIN_SYSTEMS, CARD_TYPES, MAX_SYSTEMS, UNASSIGNED_ROOM
 from .storage import LAYOUT_RENAMES, default_config
 
 _ENTITY_ID_MAX = 255
@@ -440,6 +440,19 @@ def validate_config(raw: Any) -> dict[str, Any]:
         )
     out["rooms"] = clean_rooms
 
+    systems_raw = raw.get("systems") or []
+    if not isinstance(systems_raw, list) or len(systems_raw) > MAX_SYSTEMS:
+        raise ConfigError(f"systems must be a list of at most {MAX_SYSTEMS} items")
+    clean_systems: list[dict[str, Any]] = []
+    for sysd in systems_raw:
+        sid = sysd.get("id") if isinstance(sysd, dict) else None
+        name = _text(sysd.get("name"), 30) if isinstance(sysd, dict) else None
+        if not isinstance(sid, str) or not re.fullmatch(r"x[A-Za-z0-9_\-]{1,40}", sid) or not name or any(s["id"] == sid for s in clean_systems):
+            raise ConfigError("a system needs a unique id (x...) and a name")
+        clean_systems.append({"id": sid, "name": name, "icon": _text(sysd.get("icon"), 8) or ""})
+    out["systems"] = clean_systems
+    system_ids = set(BUILTIN_SYSTEMS) | {s["id"] for s in clean_systems}
+
     entities = raw.get("entities") or {}
     if not isinstance(entities, dict) or len(entities) > 5000:
         raise ConfigError("entities must be an object of at most 5000 items")
@@ -456,6 +469,7 @@ def validate_config(raw: Any) -> dict[str, Any]:
             "name": _text(pref.get("name")),
             "icon": _icon(pref.get("icon")),
             "room": room,
+            "system": pref.get("system") if pref.get("system") in system_ids else None,
             "hidden": bool(pref.get("hidden", False)),
             "favorite": bool(pref.get("favorite", False)),
             "size": _choice(pref.get("size"), _SIZES, "m"),

@@ -14,7 +14,7 @@ PANEL_WEBCOMPONENT = "infinitix-panel"
 STATIC_URL = "/infinitix_static"
 PANEL_MODULE = "infinitix-panel.js"
 # Appended to the module URL so browsers fetch a new bundle after an update.
-FRONTEND_VERSION = "0.26.0"
+FRONTEND_VERSION = "0.27.0"
 
 CONF_SHOW_IN_SIDEBAR = "show_in_sidebar"
 CONF_SIDEBAR_TITLE = "sidebar_title"
@@ -44,3 +44,7 @@ CARD_TYPES = (
 )
 
 UNASSIGNED_ROOM = "__unassigned__"
+
+# Systems of the home (0.27.0): the built-in ones; an administrator may add more (config["systems"]) and assign devices to any of them.
+BUILTIN_SYSTEMS = ("lighting", "shading", "climate", "energy", "security", "media", "sensors")
+MAX_SYSTEMS = 20

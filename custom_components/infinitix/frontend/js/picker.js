@@ -4,6 +4,7 @@
 
 import { esc } from "./util.js";
 import { CARD_TYPES_UI } from "./constants.js";
+import { systemOptionsHTML, systemsAct } from "./systems.js";
 import { UNASSIGNED, filterInventory, isIncluded, newPref, roomForArea, roomName, uniqueValues } from "./logic.js";
 
 export function initPicker(app, keep = {}) {
@@ -58,7 +59,8 @@ function rowHTML(app, w, e) {
     if (text !== key) note = `<div class="note">${esc(text)}</div>`;
   }
   const cardSel = inc && !e.disabled
-    ? `<select data-act="pk-card" aria-label="${esc(t("card_type"))}">${CARD_TYPES_UI.map((c) => opt(c, c, pref.card)).join("")}</select>` : "";
+    ? `<select data-act="pk-card" aria-label="${esc(t("card_type"))}">${CARD_TYPES_UI.map((c) => opt(c, c, pref.card)).join("")}</select>
+      <select data-act="pk-system" aria-label="${esc(t("sys_one"))}">${systemOptionsHTML(app, w, pref.system || "")}</select>` : "";
   return `<div class="erow ${inc ? "" : "off"}" data-eid="${esc(e.entity_id)}">
     <input type="checkbox" class="chk" data-act="pk-sel" aria-label="select" ${app._pk.sel.has(e.entity_id) ? "checked" : ""}>
     <div class="meta"><div class="nm">${esc(pref?.name || e.name)}</div><div class="id">${esc(e.entity_id)}</div>
@@ -90,6 +92,7 @@ function renderBulk(app) {
       <button class="btn" data-act="pk-bulk" data-op="exclude">${esc(t("bulk_exclude"))}</button>
       <button class="btn" data-act="pk-bulk" data-op="favorite">${esc(t("bulk_favorite"))}</button>
       <select data-act="pk-bulk-room" aria-label="${esc(t("bulk_assign"))}"><option value="">${esc(t("bulk_assign"))}</option>${w.rooms.map((r) => opt(r.id, roomName(r, t), "")).join("")}</select>
+      <select data-act="pk-bulk-system" aria-label="${esc(t("sys_bulk"))}">${systemOptionsHTML(app, w, "", { bulk: true })}</select>
       <button class="btn" data-act="pk-clear">${esc(t("clear_visible"))}</button>` : ""}</div>`;
 }
 
@@ -159,6 +162,18 @@ export function pickerAct(app, act, el) {
       for (const id of app._pk.sel) {
         include(app, id, true);
         if (w.entities[id]) w.entities[id].room = el.value;
+      }
+      app.workChanged();
+      renderPickerList(app);
+      return true;
+    case "pk-system":
+      systemsAct(app, act, el);
+      return true;
+    case "pk-bulk-system":
+      if (!el.value) return true;
+      for (const id of app._pk.sel) {
+        include(app, id, true);
+        if (w.entities[id]) w.entities[id].system = el.value === "__auto__" ? null : el.value;
       }
       app.workChanged();
       renderPickerList(app);

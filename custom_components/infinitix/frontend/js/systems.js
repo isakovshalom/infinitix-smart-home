@@ -1,139 +1,103 @@
-// "Home systems" navigation (lighting, covers, climate, ...) and the dashboard home,
-// styled after the INFINITIX Smart Control 360° reference design.  Systems are derived
-// from the card type of each entity, so nothing extra has to be configured.
+// The Systems screen (0.27.0): lighting, shading, climate, energy, security, media, sensors and the administrator's own systems.
+// Choose a space, then a system.  Administrators add systems and assign devices to them in device management (the "manage" page).
 
-import { esc, formatClock, formatDate, greetingKey } from "./util.js";
+import { esc } from "./util.js";
 import { icon } from "./cards.js";
-import { UNASSIGNED, GROUP_OF_CARD, GROUP_ORDER, visibleEntities, visibleRooms, favorites, roomName, entitiesOfRoom } from "./logic.js";
-import { hebrewDate } from "./scenarios.js";
-import { weatherHTML, roomTempText } from "./dashboard.js";
-import { myMusicHTML } from "./music.js";
+import { lazyGrid } from "./dashboard.js";
+import { UNASSIGNED, roomName, visibleEntities, visibleRooms } from "./logic.js";
+import { spaceFilter, spaceSelectHTML, spaceValue, onFloor } from "./floors.js";
+import { allSystems, countBySystem, inSystem, knownSystem, newSystemId, systemOf } from "./systems_logic.js";
 
-export const SYSTEM_ICON = {
-  lighting: "mdi:lightbulb-group-outline", covers: "mdi:blinds", climate: "mdi:thermostat", media: "mdi:television",
-  security: "mdi:shield-home-outline", sensors: "mdi:motion-sensor", scenes: "mdi:palette-outline", lists: "mdi:cart-outline",
-};
-const UNAVAIL = new Set(["unavailable", "unknown"]);
-let jobId = 0;
-function lazyGrid(app, items) {
-  const id = `sy${++jobId}`;
-  if (items.length) app._lazy.push({ id, items });
-  return `<div class="grid" data-lazy="${id}"></div>`;
-}
+const dcOf = (app) => (eid) => app._invMap?.get(eid)?.device_class || app._hass.states[eid]?.attributes?.device_class || null;
+const countText = (t, n) => (n === 1 ? t("sys_item1") : t("sys_count", { n }));
+const sysName = (app, s) => (s.builtin ? app.t(`sys_${s.id}`) : s.name);
+const sysIcon = (s) => (s.builtin ? icon(s.ic, s.fb) : `<span class="sys-emoji" aria-hidden="true">${esc(s.icon || "▣")}</span>`);
 
-/** Entities of one system, optionally limited to one room. */
-export function systemItems(cfg, group, room = "") {
-  return visibleEntities(cfg).filter((e) => (GROUP_OF_CARD[e.pref.card] || "sensors") === group && (!room || (e.pref.room || UNASSIGNED) === room));
-}
-
-/** Systems that have at least one visible card, in display order. */
-export function presentSystems(cfg) {
-  const has = new Set(visibleEntities(cfg).map((e) => GROUP_OF_CARD[e.pref.card] || "sensors"));
-  return GROUP_ORDER.filter((g) => has.has(g));
-}
-
-/** Short live summary, e.g. "3 דולקים · 5 כבויים" (counts come from HA states only). */
-export function systemStatus(app, cfg, group, room = "") {
-  const { t } = app, items = systemItems(cfg, group, room);
-  if (!items.length) return t("sys_none");
-  const st = (e) => app._hass.states[e.eid]?.state;
-  const unav = items.filter((e) => !st(e) || UNAVAIL.has(st(e))).length;
-  const tail = unav ? ` · ${t("sys_unavail", { n: unav })}` : "";
-  if (group === "lighting") {
-    const on = items.filter((e) => st(e) === "on").length, off = items.filter((e) => st(e) === "off").length;
-    return `${t("sys_on", { n: on })} · ${t("sys_off", { n: off })}${tail}`;
-  }
-  if (group === "covers") {
-    const open = items.filter((e) => ["open", "opening"].includes(st(e))).length;
-    return `${t("sys_open", { n: open })} · ${t("sys_closed", { n: items.length - open - unav })}${tail}`;
-  }
-  return `${t("sys_avail", { n: items.length - unav, total: items.length })}`;
-}
-
-export function sideSystemsHTML(app, cfg, current) {
-  const { t } = app;
-  return presentSystems(cfg).map((g) => `<button class="side-cat" data-act="open-cat" data-cat="${g}" aria-current="${current === g ? "page" : "false"}">
-      <span class="tile-ico">${icon(SYSTEM_ICON[g], "generic")}</span><strong>${esc(t(`g_${g}`))}</strong>
-      <span class="side-count" aria-label="${esc(t("sys_count", { n: systemItems(cfg, g).length }))}">${systemItems(cfg, g).length}</span></button>`).join("");
-}
-
-// ------------------------------------------------------------------ dashboard home
-function homeState(app, cfg) {
-  const { t } = app;
-  const items = visibleEntities(cfg).filter((e) => !["scene", "script", "shopping"].includes(e.pref.card));
-  const unav = items.filter((e) => { const s = app._hass.states[e.eid]?.state; return !s || UNAVAIL.has(s); }).length;
-  if (!items.length) return { title: t("dash_title_empty"), detail: t("dash_detail_empty") };
-  return unav ? { title: t("dash_title_ok"), detail: t("dash_detail_unavail", { n: unav, total: items.length }), warn: true }
-    : { title: t("dash_title_ok"), detail: t("dash_detail_ok", { n: items.length }) };
-}
-
-export function dashboardHTML(app, cfg, { roomsGrid = true } = {}) {
-  const { t } = app, now = new Date();
-  const first = (app._hass.user?.name || "").split(" ")[0];
-  const state = homeState(app, cfg);
-  const systems = presentSystems(cfg).filter((g) => g !== "scenes" && g !== "lists");
-  const scenesList = visibleEntities(cfg).filter((e) => e.pref.card === "scene" || e.pref.card === "script");
-  const favs = favorites(cfg);
+/** Entities of the chosen space, with the systems counted. */
+function scoped(app, cfg) {
   const rooms = visibleRooms(cfg);
-  const shortcut = (act, attrs, ic, label) => `<button class="dash-shortcut" data-act="${act}" ${attrs}>${icon(ic, "generic")}<strong>${esc(label)}</strong></button>`;
-  return `<div class="page">
-    <header class="dash-heading"><h1 data-greet>${esc(t(greetingKey(now.getHours())))}${first ? `, ${esc(first)}` : ""}</h1><p>${esc(t("dash_sub"))}</p></header>
-    <div class="dash-hero-grid">
-      <section class="dash-hero"><div>${cfg.home.name ? `<span class="dash-pill">${esc(cfg.home.name)}</span>` : ""}<h2>${esc(state.title)}</h2>
-        <p class="${state.warn ? "warn-text" : ""}" data-home-state>${esc(state.detail)}</p></div>
-        <div class="dash-shortcuts">
-          ${systems.includes("lighting") ? shortcut("open-cat", 'data-cat="lighting"', SYSTEM_ICON.lighting, t("g_lighting")) : ""}
-          ${scenesList.length ? shortcut("open-cat", 'data-cat="scenes"', SYSTEM_ICON.scenes, t("g_scenes")) : ""}
-          ${shortcut("open-status", "", "mdi:timer-outline", t("sc_status"))}
-          ${systems.includes("climate") ? shortcut("open-cat", 'data-cat="climate"', SYSTEM_ICON.climate, t("g_climate")) : ""}
-        </div></section>
-      <section class="dash-clock" aria-label="${esc(t("clock"))}"><span>${esc(t("clock"))}</span>
-        <time data-clock>${esc(formatClock(now, app.lang))}</time><strong data-date>${esc(formatDate(now, app.lang))}</strong>
-        <small data-hdate>${esc(hebrewDate(now, app.lang))}</small>${weatherHTML(app, cfg)}</section>
-    </div>
-    ${systems.length ? `<div class="dash-metrics">${systems.map((g) => `<button class="dash-metric" data-act="open-cat" data-cat="${g}">
-        <span class="tile-ico">${icon(SYSTEM_ICON[g], "generic")}</span><span><strong>${esc(t(`g_${g}`))}</strong>
-        <small class="live-scope" data-cat-status="${g}">${esc(systemStatus(app, cfg, g))}</small></span></button>`).join("")}</div>` : ""}
-    ${scenesList.length ? `<section class="dash-section"><div class="row spread"><h2>${esc(t("quick_scenes"))}</h2>
-        <button class="linkbtn" data-act="open-cat" data-cat="scenes">${esc(t("all"))} ‹</button></div>${lazyGrid(app, scenesList.slice(0, 8))}</section>` : ""}
-    ${app._view?.name === "wizard" ? "" : myMusicHTML(app, lazyGrid)}
-    <section class="dash-section"><h2>${esc(t("favorites"))}</h2>${favs.length ? lazyGrid(app, favs) : `<div class="empty">${esc(t("no_favorites"))}</div>`}</section>
-    ${roomsGrid ? `<section class="dash-section"><h2>${esc(t("rooms"))}</h2>${rooms.length ? `<div class="grid room-grid">${rooms.map((r) => roomTile(app, cfg, r)).join("")}</div>` : `<div class="empty">${esc(t("no_rooms"))}</div>`}</section>` : ""}
-  </div>`;
+  return { rooms, list: spaceFilter(app, rooms, visibleEntities(cfg)) };
 }
 
-function roomTile(app, cfg, r) {
-  const n = entitiesOfRoom(cfg, r.id).length;
-  return `<button class="room-tile" data-act="open-room" data-room="${esc(r.id)}">
-    <div class="rt-top"><span class="tile-ico">${icon(r.icon || "mdi:door", "generic")}</span><span class="rt-meta" data-room-temp="${esc(r.id)}">${roomTempText(app, cfg, r.id)}</span></div>
-    <div><div class="rt-name">${esc(roomName(r, app.t))}</div><div class="rt-meta">${esc(app.t("sys_count", { n }))}</div></div></button>`;
+export function systemsPageHTML(app, cfg) {
+  const { t } = app, { rooms, list } = scoped(app, cfg), dc = dcOf(app), counts = countBySystem(cfg, list, dc);
+  const tiles = allSystems(cfg).filter((s) => counts[s.id] || (app._isAdmin && !s.builtin)).map((s) =>
+    `<button class="sys-tile" data-act="sys-open" data-sys="${esc(s.id)}"><span class="sys-ic">${sysIcon(s)}</span><b>${esc(sysName(app, s))}</b><span class="muted">${esc(countText(t, counts[s.id] || 0))}</span></button>`).join("");
+  const admin = app._isAdmin ? `<p><button class="btn" data-act="sys-manage">${esc(t("sys_manage"))}</button></p>` : "";
+  return `<div class="page sys-page"><h1>${esc(t("sys_title"))}</h1><p class="muted sys-sub">${esc(t("sys_sub"))}</p>${spaceSelectHTML(app, rooms)}
+    ${tiles ? `<div class="sys-grid">${tiles}</div>` : `<div class="empty">${esc(t("sys_none"))}</div>`}${admin}</div>`;
 }
 
-// ------------------------------------------------------------------ category (system) view
-export function categoryHTML(app, cfg, group, room = "") {
-  const { t } = app;
-  const all = systemItems(cfg, group);
-  const roomsWith = visibleRooms(cfg).filter((r) => all.some((e) => (e.pref.room || UNASSIGNED) === r.id));
-  if (room && !roomsWith.some((r) => r.id === room)) room = "";
-  const scope = room ? roomName(cfg.rooms.find((r) => r.id === room), t) : t("whole_home");
-  const batch = group === "lighting" && app._isLightingBatchable?.(cfg, room)
-    ? `<div class="row"><button class="btn primary" data-act="cat-batch" data-op="on" data-room="${esc(room)}">${esc(t("all_on"))}</button>
-       <button class="btn" data-act="cat-batch" data-op="off" data-room="${esc(room)}">${esc(t("all_off"))}</button></div>` : "";
-  const chips = roomsWith.length > 1 ? `<div class="chips" role="group" aria-label="${esc(t("rooms"))}">
-      <button class="chip" data-act="open-cat" data-cat="${group}" data-room="" aria-pressed="${!room}">${esc(t("whole_home"))}</button>
-      ${roomsWith.map((r) => `<button class="chip" data-act="open-cat" data-cat="${group}" data-room="${esc(r.id)}" aria-pressed="${room === r.id}">${esc(roomName(r, t))}</button>`).join("")}</div>` : "";
-  const sections = (room ? roomsWith.filter((r) => r.id === room) : roomsWith).map((r) => {
-    const items = systemItems(cfg, group, r.id);
-    return `<section class="dash-section"><div class="row spread"><h2>${esc(roomName(r, t))}</h2><span class="muted small">${esc(t("sys_count", { n: items.length }))}</span></div>${lazyGrid(app, items)}</section>`;
-  }).join("");
-  return `<div class="page">
-    <nav class="crumbs" aria-label="${esc(t("breadcrumb"))}"><ol><li><button class="linkbtn" data-act="go-home">${esc(t("home"))}</button></li>
-      <li>${room ? `<button class="linkbtn" data-act="open-cat" data-cat="${group}" data-room="">${esc(t(`g_${group}`))}</button>` : `<span aria-current="page">${esc(t(`g_${group}`))}</span>`}</li>
-      ${room ? `<li><span aria-current="page">${esc(scope)}</span></li>` : ""}</ol></nav>
-    <div class="flow-heading"><h1>${esc(t(`g_${group}`))}</h1><span class="tag">${esc(scope)}</span></div>
-    <section class="overview"><span class="tile-ico big">${icon(SYSTEM_ICON[group], "generic")}</span>
-      <div class="ov-data"><h2>${esc(scope)}</h2><span class="live-scope" data-cat-status="${group}" data-cat-room="${esc(room)}">${esc(systemStatus(app, cfg, group, room))}</span></div>${batch}</section>
-    ${chips}
-    ${sections || `<div class="empty">${esc(t("sys_none"))}</div>`}
-  </div>`;
+export function systemPageHTML(app, cfg) {
+  const { t } = app, id = app._view.sys, sys = allSystems(cfg).find((s) => s.id === id);
+  if (!sys || !knownSystem(cfg, id)) return `<div class="page"><div class="empty">${esc(t("sys_none"))}</div></div>`;
+  const { rooms, list } = scoped(app, cfg), items = inSystem(cfg, list, dcOf(app), id);
+  const back = `<button class="iconbtn" data-act="nav-systems" aria-label="${esc(t("back"))}">${app.dir === "rtl" ? "→" : "←"}</button>`;
+  const byRoom = new Map();
+  for (const e of items) { const r = e.pref.room || UNASSIGNED; (byRoom.get(r) || byRoom.set(r, []).get(r)).push(e); }
+  const shownRooms = rooms.filter((r) => byRoom.has(r.id));
+  const body = !items.length ? `<div class="empty">${esc(t("sys_empty"))}</div>`
+    : spaceValue(app).startsWith("r:") || shownRooms.length < 2 ? lazyGrid(app, items)
+      : shownRooms.map((r) => `<h2 class="cc-room">${esc(roomName(r, t))}</h2>${lazyGrid(app, byRoom.get(r.id))}`).join("");
+  const links = [id === "security" && items.some((e) => e.pref.card === "camera") ? `<button class="btn" data-act="cc-open">${esc(t("cc_title"))}</button>` : "",
+    id === "energy" ? `<button class="btn" data-act="en-open">${esc(t("en_title"))}</button>` : ""].join("");
+  return `<div class="page sys-page"><div class="row">${back}<h1>${esc(sysName(app, sys))}</h1></div>${spaceSelectHTML(app, rooms)}${links ? `<p class="row">${links}</p>` : ""}${body}</div>`;
+}
+
+// ------------------------------------------------------------------ administrator: add systems, assign devices (device management page)
+/** The panel on top of the device management page. */
+export function systemsManagerHTML(app) {
+  const w = app.workCfg(), { t } = app, own = w.systems || [];
+  return `<div class="panel"><div class="row spread"><h2 style="margin-block-start:0">${esc(t("sys_title"))}</h2><button class="btn" data-act="sys-add">+ ${esc(t("sys_add"))}</button></div>
+    <p class="muted small">${esc(t("sys_mgr_note"))}</p>
+    ${own.length ? `<div class="elist">${own.map((s) => `<div class="erow" data-sysid="${esc(s.id)}"><span class="sys-emoji" aria-hidden="true">${esc(s.icon || "▣")}</span><div class="meta"><div class="nm">${esc(s.name)}</div>
+      <div class="id">${esc(countText(t, Object.values(w.entities).filter((p) => p.system === s.id && !p.hidden).length))}</div></div>
+      <div class="acts"><button class="btn" data-act="sys-edit">${esc(t("edit"))}</button><button class="btn danger" data-act="sys-del">${esc(t("remove"))}</button></div></div>`).join("")}</div>` : `<p class="muted">${esc(t("sys_mgr_none"))}</p>`}</div>`;
+}
+
+/** The "system" drop-down of a device row / the bulk assignment ("" = automatic). */
+export function systemOptionsHTML(app, w, current, { bulk = false } = {}) {
+  const { t } = app, o = (v, l, sel) => `<option value="${esc(v)}" ${sel ? "selected" : ""}>${esc(l)}</option>`;
+  const auto = bulk ? o("", t("sys_bulk"), true) : o("", t("sys_auto"), !current);
+  return auto + (bulk ? o("__auto__", t("sys_auto"), false) : "") + allSystems(w).map((s) => o(s.id, sysName(app, s), current === s.id)).join("");
+}
+
+function editSystem(app, id) {
+  const w = app.workCfg(), { t } = app, cur = (w.systems || []).find((s) => s.id === id) || { name: "", icon: "" };
+  app.openModal({
+    title: id ? t("sys_edit") : t("sys_add"),
+    body: `<div class="field"><label class="label">${esc(t("sys_name"))}</label><input class="input" data-mf="name" maxlength="30" value="${esc(cur.name)}"></div>
+      <div class="field"><label class="label">${esc(t("sys_icon"))}</label><input class="input" data-mf="icon" maxlength="2" value="${esc(cur.icon || "")}" placeholder="💧"></div>`,
+    actions: [{ id: "cancel", label: t("cancel") }, { id: "ok", label: t("save"), cls: "primary" }],
+    onAction: (aid, form) => {
+      if (aid !== "ok") return true;
+      const name = (form.name || "").trim();
+      if (!name) { app.toast(t("sys_need_name"), true); return false; }
+      w.systems ||= [];
+      if (id) Object.assign(w.systems.find((s) => s.id === id), { name, icon: (form.icon || "").trim() });
+      else w.systems.push({ id: newSystemId(w), name, icon: (form.icon || "").trim() });
+      app.workChanged(); app.render();
+      return true;
+    },
+  });
+}
+
+export function systemsAct(app, act, el) {
+  const w = app.workCfg(), id = el?.closest?.("[data-sysid]")?.dataset.sysid;
+  switch (act) {
+    case "sys-open": return app._go({ name: "system", sys: el.dataset.sys });
+    case "sys-add": return editSystem(app, "");
+    case "sys-edit": return editSystem(app, id);
+    case "sys-del": {
+      w.systems = (w.systems || []).filter((s) => s.id !== id);
+      for (const p of Object.values(w.entities)) if (p.system === id) p.system = null;  // its devices go back to their automatic system
+      app.workChanged(); return app.render();
+    }
+    case "pk-system": {
+      const eid = el.closest("[data-eid]")?.dataset.eid;
+      if (w.entities[eid]) w.entities[eid].system = el.value || null;
+      app.workChanged(); return undefined;
+    }
+    default: return undefined;
+  }
 }

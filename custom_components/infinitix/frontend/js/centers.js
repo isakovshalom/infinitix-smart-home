@@ -13,7 +13,7 @@ export const cameras = (cfg) => visibleEntities(cfg).filter((e) => e.pref.card =
 export function cameraCenterHTML(app) {
   const { t } = app, cfg = app._vcfg(), all = cameras(cfg), rooms = visibleRooms(cfg);
   const shownRooms = new Set(onFloor(app, rooms).map((r) => r.id));
-  const list = all.filter((e) => shownRooms.has(e.pref.room || UNASSIGNED) || (!app._floor && !e.pref.room));
+  const list = all.filter((e) => shownRooms.has(e.pref.room || UNASSIGNED) || (!app._space && !e.pref.room));
   const byRoom = new Map();
   for (const e of list) (byRoom.get(e.pref.room || UNASSIGNED) || byRoom.set(e.pref.room || UNASSIGNED, []).get(e.pref.room || UNASSIGNED)).push(e);
   const groups = rooms.filter((r) => byRoom.has(r.id));

@@ -8,7 +8,7 @@ import { myMusicHTML } from "./music.js";
 import { personalCardsHTML } from "./mynotify.js";
 import { whatsOnHTML, activity } from "./whatson.js";
 import { statusHTML } from "./status.js";
-import { floorBarHTML, onFloor } from "./floors.js";
+import { onFloor, spaceFilter, spaceSelectHTML } from "./floors.js";
 import { secretaryCardHTML } from "./secretary.js";
 import { logCardHTML } from "./sheets.js";
 import { shopWidgetHTML } from "./shopsmart.js";
@@ -46,7 +46,7 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
   const now = new Date();
   const first = displayName(app);
   const allRooms = visibleRooms(cfg), rooms = onFloor(app, allRooms);
-  const favs = favorites(cfg), sc = scenes(cfg);
+  const favs = spaceFilter(app, allRooms, favorites(cfg)), sc = spaceFilter(app, allRooms, scenes(cfg));
   const hbg = hero ? bgHTML(app, "home:main", { kind: "facade", thumb: false }) : "";
   return `<div class="page">
     ${hero ? editBanner(app) : ""}
@@ -66,7 +66,7 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
         ${hero || roomsGrid ? myMusicHTML(app, lazyGrid) : ""}
       </div>
       <div class="home-main">
-        ${roomsGrid ? `<h2 class="first">${esc(t("rooms"))}</h2>${floorBarHTML(app, allRooms)}
+        ${roomsGrid ? `<h2 class="first">${esc(t("nav_spaces"))}</h2>${spaceSelectHTML(app, allRooms)}
         ${rooms.length ? `<div class="grid room-grid">${rooms.map((r) => roomTile(app, cfg, r)).join("")}${addRoomTile(app)}</div>` : `<div class="empty">${esc(t("no_rooms"))}</div>`}` : ""}
         <h2>${esc(t("favorites"))}</h2>
         ${favs.length ? lazyGrid(app, favs) : `<div class="empty">${esc(t("no_favorites"))}</div>`}
@@ -121,8 +121,9 @@ export function roomHTML(app, cfg, roomId, { back = true, title = true } = {}) {
       <div class="row">${back ? `<button class="iconbtn" data-act="go-home" aria-label="${esc(t("back"))}">${app.dir === "rtl" ? "→" : "←"}</button>` : ""}
         ${title ? `<h1>${esc(rname)}</h1>` : ""}</div>
       <span class="muted" data-room-temp="${esc(roomId)}">${tmp}</span></div>`;
+  const pick = back || title ? spaceSelectHTML(app, visibleRooms(cfg), { current: roomId }) : "";
   return `<div class="page">
-    ${rbg ? `<div class="rhero has-bg">${rbg}${head}${editBtn(app, rkey, rname, defaultKind(rname))}</div>` : head}
+    ${rbg ? `<div class="rhero has-bg">${rbg}${head}${editBtn(app, rkey, rname, defaultKind(rname))}</div>` : head}${pick}
     ${groups.length ? groups.map((g) => `<h2>${esc(t(`g_${g.group}`))}</h2>${lazyGrid(app, g.items)}`).join("") : `<div class="empty">${esc(t("none_in_room"))}</div>`}
   </div>`;
 }

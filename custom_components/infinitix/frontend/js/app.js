@@ -35,6 +35,7 @@ import { renderSecretary, secretaryAct } from "./secretary.js";
 import { renderSearch, searchInput } from "./search.js";
 import { loadFloors } from "./floors.js";
 import { cameraCenterHTML, energyCenterHTML, refreshCameras, refreshEnergy } from "./centers.js";
+import { systemsPageHTML, systemPageHTML, systemsAct } from "./systems.js";
 import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityPageHTML, morePageHTML } from "./tabs.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
@@ -336,6 +337,8 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "design") content = renderDesignPage(this);
     else if (v === "mynotify") content = renderMyNotify(this);
     else if (v === "secretary") content = renderSecretary(this);
+    else if (v === "systems") content = systemsPageHTML(this, cfg);
+    else if (v === "system") content = systemPageHTML(this, cfg);
     else if (v === "cameracenter") content = cameraCenterHTML(this);
     else if (v === "energy") content = energyCenterHTML(this);
     else if (v === "search") content = renderSearch(this);
@@ -545,7 +548,13 @@ export class InfinitixPanel extends HTMLElement {
     if (act === "cc-open") return this._go({ name: "cameracenter" });
     if (act === "en-open") return this._go({ name: "energy" });
     if (act === "cc-refresh") return refreshCameras(this);
-    if (act === "fl-set") { this._floor = el.dataset.v; return this.render(); }
+    if (act === "sp-set") { this._space = el.value; return this.render(); }
+    if (act === "sp-room") {  // on a room page the drop-down switches rooms; a floor or "whole home" goes to the spaces list
+      this._space = el.value;
+      return el.value.startsWith("r:") ? (this._lastRoom = el.value.slice(2), this._go({ name: "room", room: el.value.slice(2) })) : this._go({ name: "rooms" });
+    }
+    if (act === "sys-manage") return openManage(this);
+    if (act.startsWith("sys-") || act === "pk-system") return systemsAct(this, act, el);
     if (act.startsWith("tpl-")) return templateAct(this, act, el);
     if (act.startsWith("ig-")) return imageAct(this, act, el);
     if (act.startsWith("ed-sc-")) return sceneAct(this, act, el);
@@ -581,7 +590,7 @@ export class InfinitixPanel extends HTMLElement {
       case "dm-ha": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
       case "go-home": return this._go({ name: "home" });
       case "open-room": this._lastRoom = el.dataset.room; return this._go({ name: "room", room: el.dataset.room });
-      case "nav-rooms": case "nav-scenes": case "nav-security": case "nav-more": return this._go({ name: act.slice(4) });
+      case "nav-rooms": case "nav-systems": case "nav-scenes": case "nav-security": case "nav-more": return this._go({ name: act.slice(4) });
       case "open-settings": return this._isAdmin ? openSettings(this) : this.toast(t("admin_only"), true);
       case "toggle-edit": this._edit = !this._edit; return this.render();
       case "add-card": return this._isAdmin ? openManage(this, el.dataset.room) : undefined;

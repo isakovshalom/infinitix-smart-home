@@ -49,3 +49,20 @@ async def test_edge_template_can_be_chosen_and_persists(hass, hass_ws_client):
     assert (await _call(admin, 1, type="infinitix/template/set", template="edge"))["result"] == {"template": "edge"}
     assert (await _call(admin, 2, type="infinitix/get_config"))["result"]["config"]["template"] == "edge"
     assert (await _call(admin, 3, type="infinitix/template/set", template="nope"))["success"] is False
+
+
+def test_systems_are_validated_and_assignment_is_cleaned():
+    """0.27.0: custom systems need an x-id and a name; an entity may only be assigned to a system that exists."""
+    import pytest
+    from custom_components.infinitix.validation import ConfigError, validate_config
+
+    base = {"rooms": [], "entities": {"light.a": {"card": "light", "system": "xpool"}, "switch.b": {"card": "switch", "system": "xgone"}, "cover.c": {"card": "cover", "system": "media"}}}
+    ok = validate_config({**base, "systems": [{"id": "xpool", "name": "  Pool  ", "icon": "💧"}]})
+    assert ok["systems"] == [{"id": "xpool", "name": "Pool", "icon": "💧"}]
+    assert ok["entities"]["light.a"]["system"] == "xpool"
+    assert ok["entities"]["switch.b"]["system"] is None      # that system does not exist
+    assert ok["entities"]["cover.c"]["system"] == "media"    # built-in ones always exist
+    for bad in ([{"id": "pool", "name": "x"}], [{"id": "xa", "name": ""}], [{"id": "xa", "name": "a"}, {"id": "xa", "name": "b"}], [{"id": "x%"}], "nope", [{"id": f"x{i}", "name": "n"} for i in range(21)]):
+        with pytest.raises(ConfigError):
+            validate_config({"rooms": [], "entities": {}, "systems": bad})
+    assert validate_config({"rooms": [], "entities": {}})["systems"] == []

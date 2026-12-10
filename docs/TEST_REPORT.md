@@ -24,6 +24,26 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.27.0 – systems, spaces, space drop-down, automatic scenarios
+
+**Systems button**: a sixth button in the bottom bar (Home, Systems, Spaces, Scenarios, Security, More). The Systems screen shows tiles (lighting, shading, climate, power and energy, security and entry, media, sensors, plus the administrator's own) with the number of devices; a tile opens that system's devices. Every device belongs to one system: the one an administrator assigned, otherwise an automatic one from its card type and device class (scenes and scripts belong to none).
+**Add / assign (administrator)**: in device management ("manage"), reachable from Settings and from the Systems screen: add, rename and delete own systems (name + optional emoji, up to 20), assign a system per device or in bulk. Deleting a system returns its devices to their automatic system. Saved through the existing configuration save (technician-gated); the server validates ids and drops an assignment to a system that does not exist.
+**Spaces**: the "Rooms" button is now "Spaces" (button and page title).
+**Space drop-down**: one choice (whole home, a floor when Home Assistant has floors, or one room) shared by Home, Spaces, Systems, a system, Scenarios (Home Assistant scenes and scripts only), Security and the camera center. On a room page it switches rooms. It replaces the floor chips. Not on Settings, More or Search.
+**Scenarios**: the "new personal scenario" tile is removed (existing personal scenarios stay and still run). New "Add automatically" button (scenarios screen for administrators, and on the scenarios page in Settings): proposes ready scenarios from the templates that match the devices on the dashboard, with checkboxes. Scenarios with a time / sun / Shabbat trigger are added **turned off**; alert-only ones are offered only when a matching smoke / gas / leak sensor exists. Existing scenarios (same id or name) are never duplicated, and the existing list is read first, because the server replaces the whole list on save.
+
+**Verified**
+- pytest 154 passed (new: systems validation, assignment cleaning, limits); node tests 53 passed (new: automatic systems, assignment, space filter, drop-down, strings he/en/ru; the bottom-bar test now expects six buttons).
+- Real HA 2026.11.1, administrator, phone width: six buttons in the bar; Systems tiles with counts; the auto-scenarios dialog listed 11 proposals and saved them (manual ones on, timed ones off); an own system was added, a shutter was assigned to it and the configuration was saved and read back from the server; the drop-down switched rooms on a room page and filtered systems; no page errors from this code.
+- Demo (fixtures): all new screens render, no page errors.
+
+**Not verified**
+- Real phones, the Companion app, kiosk; all five design templates and dark mode on the new screens (checked Signature on a phone-sized browser).
+- Floors: the test HA has none, so the floor part of the drop-down was only tested with fake data.
+- The automatic scenarios were not run against real devices (a manual run would switch them).
+- Home Assistant scenes/scripts are filtered by space, but the household scenarios (buttons) are not tied to a space and are not filtered.
+- Hebrew grammar of counts is handled for one item only ("רכיב אחד"); two or more use "N רכיבים".
+
 ## 0.26.0 – camera center and energy center
 
 **Camera center**: one screen with every camera on the dashboard, grouped by room and filtered by the floor selector, with a "refresh pictures" button; live video still opens with each camera's own button. It reuses the existing camera card, so no new Home Assistant calls and no new permissions. A shortcut appears in the menu and on the Security page only when cameras exist.

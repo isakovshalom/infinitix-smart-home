@@ -15,10 +15,10 @@ test("matching ignores case, spaces, niqqud and word order", () => {
 
 test("floor selector", () => {
   const rooms = [{ id: "a", area_id: "x" }, { id: "b", area_id: "y" }, { id: "c", area_id: null }];
-  const app = { _floor: "", _floors: { floors: [{ id: "f1", name: "1" }, { id: "f0", name: "0" }], areas: { x: "f1", y: "f0" } } };
+  const app = { _space: "", _floors: { floors: [{ id: "f1", name: "1" }, { id: "f0", name: "0" }], areas: { x: "f1", y: "f0" } } };
   assert.equal(onFloor(app, rooms).length, 3);
-  app._floor = "f1"; assert.deepEqual(onFloor(app, rooms).map((r) => r.id), ["a"]);
-  app._floor = "none"; assert.deepEqual(onFloor(app, rooms).map((r) => r.id), ["c"]);
+  app._space = "f:f1"; assert.deepEqual(onFloor(app, rooms).map((r) => r.id), ["a"]);
+  app._space = "f:none"; assert.deepEqual(onFloor(app, rooms).map((r) => r.id), ["c"]);
   assert.deepEqual(usedFloors(app, rooms).map((f) => f.id), ["f1", "f0"]);
   assert.deepEqual(usedFloors({ _floors: { floors: [], areas: {} } }, rooms), []);
 });

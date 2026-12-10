@@ -17,17 +17,41 @@ export function usedFloors(app, rooms) {
   return f.floors.filter((x) => used.has(x.id));
 }
 
-/** Rooms of the selected floor ("" = all, "none" = rooms without a floor). */
+/** The chosen space (0.27.0): "" = whole home, "f:<floor id>" / "f:none" = a floor, "r:<room id>" = one room.  One choice for every page. */
+export const spaceValue = (app) => app._space || "";
+
+/** Rooms that belong to the chosen space. */
 export function onFloor(app, rooms) {
-  const sel = app._floor || "";
+  const sel = spaceValue(app);
   if (!sel) return rooms;
-  return rooms.filter((r) => (sel === "none" ? !floorOf(app, r) : floorOf(app, r) === sel));
+  if (sel.startsWith("r:")) return rooms.filter((r) => r.id === sel.slice(2));
+  const f = sel.slice(2);
+  return rooms.filter((r) => (f === "none" ? !floorOf(app, r) : floorOf(app, r) === f));
 }
 
-export function floorBarHTML(app, rooms) {
-  const used = usedFloors(app, rooms);
-  if (used.length < 2) return "";
-  const { t } = app, sel = app._floor || "", anyOther = rooms.some((r) => !floorOf(app, r));
-  const chip = (id, label) => `<button class="chip" data-act="fl-set" data-v="${esc(id)}" aria-pressed="${sel === id}">${esc(label)}</button>`;
-  return `<div class="floor-bar row" role="group" aria-label="${esc(t("fl_label"))}">${chip("", t("fl_all"))}${used.map((f) => chip(f.id, f.name)).join("")}${anyOther ? chip("none", t("fl_other")) : ""}</div>`;
+/** Whether an entity (by its dashboard pref) is in the chosen space.  Always true for "whole home". */
+export function inSpace(app, rooms, pref) {
+  if (!spaceValue(app)) return true;
+  const ids = new Set(onFloor(app, rooms).map((r) => r.id));
+  return ids.has(pref.room || "__unassigned__");
 }
+
+export const spaceFilter = (app, rooms, list) => {
+  if (!spaceValue(app)) return list;
+  const ids = new Set(onFloor(app, rooms).map((r) => r.id));
+  return list.filter((e) => ids.has(e.pref.room || "__unassigned__"));
+};
+
+/** The drop-down for choosing a space.  `current` (a room id) makes it a switcher on a room page. */
+export function spaceSelectHTML(app, rooms, { current = "" } = {}) {
+  if (rooms.length < 2 && !usedFloors(app, rooms).length) return "";
+  const { t } = app, used = usedFloors(app, rooms), anyOther = rooms.some((r) => !floorOf(app, r));
+  const sel = current ? `r:${current}` : spaceValue(app);
+  const opt = (v, label) => `<option value="${esc(v)}" ${sel === v ? "selected" : ""}>${esc(label)}</option>`;
+  const floors = used.length >= 2 ? `<optgroup label="${esc(t("fl_label"))}">${used.map((f) => opt(`f:${f.id}`, f.name)).join("")}${anyOther ? opt("f:none", t("fl_other")) : ""}</optgroup>` : "";
+  const list = rooms.map((r) => opt(`r:${r.id}`, r.name || t("unassigned"))).join("");
+  return `<div class="space-pick"><select class="space-select" data-act="${current ? "sp-room" : "sp-set"}" aria-label="${esc(t("sp_label"))}">${opt("", t("sp_all"))}${floors}<optgroup label="${esc(t("sp_rooms"))}">${list}</optgroup></select></div>`;
+}
+
+/** Old name, kept so existing pages keep working: the drop-down replaces the floor chips. */
+export const floorBarHTML = (app, rooms) => spaceSelectHTML(app, rooms);

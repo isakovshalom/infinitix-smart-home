@@ -50,6 +50,7 @@ def default_config() -> dict[str, Any]:
         "wizard": {"completed": False, "step": 0, "draft": {}},
         "rooms": [],
         "entities": {},
+        "systems": [],
         "room_temp_sensor": {},
         "weather_entity": None,
         "tablet": {"hide_nav": False},

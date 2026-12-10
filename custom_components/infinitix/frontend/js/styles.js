@@ -886,4 +886,21 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .en-row.low .en-bar > i { background: var(--ix-warn); }
 .en-row.low .en-v { color: var(--ix-warn); }
 :host(.tpl-edge) .en-row { backdrop-filter: blur(10px); }
+
+/* systems, space drop-down, 6-button bar (0.27.0) */
+.space-pick { margin-block: var(--ix-sp-3); }
+.space-select { inline-size: 100%; min-block-size: 56px; padding-inline: var(--ix-sp-4) 44px; border-radius: var(--ix-radius-lg); border: 1px solid var(--ix-border); background-color: var(--ix-surface); color: var(--ix-text); font: inherit; font-size: var(--ix-fs-lg); font-weight: var(--ix-fw-medium); appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2300caec' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: left 16px center; }
+:host([dir="ltr"]) .space-select, .app[dir="ltr"] .space-select { background-position: right 16px center; padding-inline: 44px var(--ix-sp-4); }
+.sys-sub { margin-block: 0 var(--ix-sp-2); }
+.sys-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--ix-sp-3); margin-block-start: var(--ix-sp-3); }
+.sys-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ix-sp-2); min-block-size: 168px; padding: var(--ix-sp-4); border-radius: var(--ix-radius-lg); border: 1px solid var(--ix-border); background: var(--ix-surface); color: var(--ix-text); font: inherit; cursor: pointer; text-align: center; }
+.sys-tile b { font-size: var(--ix-fs-lg); }
+.sys-tile:hover, .sys-tile:focus-visible { border-color: var(--ix-accent); }
+.sys-ic { display: grid; place-items: center; inline-size: 64px; block-size: 64px; border-radius: var(--ix-radius-md); background: var(--ix-surface-2); color: var(--ix-accent); font-size: 28px; }
+.sys-ic .ico { --mdc-icon-size: 30px; }
+.sys-emoji { font-size: 26px; line-height: 1; }
+.bottombar.fixed5 .tab { min-inline-size: 0; padding-inline: 2px; }
+.bottombar.fixed5 .tab > span:last-child { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-inline-size: 100%; }
+:host(.tpl-edge) .sys-tile, :host(.tpl-edge) .space-select { backdrop-filter: blur(10px); }
 `;

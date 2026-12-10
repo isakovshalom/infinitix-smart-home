@@ -1,5 +1,6 @@
 // Settings (admin), "manage entities" editor, export / import with re-mapping.
 
+import { systemsManagerHTML } from "./systems.js";
 import { renderAuditPanel } from "./auditui.js";
 import { techPasswordPanel } from "./techlogin.js";
 import { resetScenarios } from "./scenarios.js";
@@ -16,7 +17,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.26.0";
+const FRONTEND_VERSION = "0.27.0";
 
 export async function openSettings(app) {
   app._view = { name: "settings" };
@@ -67,6 +68,7 @@ export function renderSettings(app) {
     ${renderShopNotify(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("manage_entities"))}</h2>
       <div class="row"><button class="btn primary" data-act="s-manage">${esc(t("manage_entities"))}</button>
+        <button class="btn" data-act="s-manage">${esc(t("sys_manage"))}</button>
         <button class="btn" data-act="s-wizard">${esc(t("reopen_wizard"))}</button>
         <button class="btn" data-act="s-cameras">${esc(t("cam_add_btn"))}</button>
         <button class="btn" data-act="s-pairing">${esc(t("pr_title"))}</button>
@@ -105,7 +107,7 @@ export function renderManage(app) {
   app._postRender = () => renderPickerList(app);
   return `<div class="page"><div class="row spread"><h1>${esc(t("manage_entities"))}</h1>
     <div class="row"><button class="btn" data-act="m-cancel">${esc(t("cancel"))}</button><button class="btn primary" data-act="m-save">${esc(t("save"))}</button></div></div>
-    <div class="panel">${renderPicker(app)}</div></div>`;
+    ${systemsManagerHTML(app)}<div class="panel">${renderPicker(app)}</div></div>`;
 }
 
 // ------------------------------------------------------------------ import

@@ -14,10 +14,10 @@ test("each view lights the right button", () => {
   for (const v of ["more", "settings", "shopping", "design", "mynotify", "prices", "media", "alarm"]) assert.equal(tabOf(v), "more", v);
 });
 
-test("the bar has five fixed buttons and marks exactly one as current", () => {
-  for (const v of ["home", "room", "scenes", "security", "settings"]) {
+test("the bar has six fixed buttons (0.27.0: Systems added) and marks exactly one as current", () => {
+  for (const v of ["home", "room", "systems", "system", "scenes", "security", "settings"]) {
     const h = phoneBarHTML(app(v));
-    assert.equal((h.match(/class="tab"/g) || []).length, 5);
+    assert.equal((h.match(/class="tab"/g) || []).length, 6);
     assert.equal((h.match(/aria-current="page"/g) || []).length, 1);
   }
 });

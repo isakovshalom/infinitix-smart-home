@@ -156,6 +156,7 @@ export function renderScenariosBody(app) {
 
   html += `<div class="panel"><h2 style="margin-block-start:0">${esc(t("sc_start_h"))}</h2><p class="muted">${esc(t("sc_start_hint"))}</p>
     <div class="tpl-grid">${Object.entries(TEMPLATES).map(([k, tp]) => `<button class="tpl" data-act="sc-tpl" data-tpl="${k}"><span class="tpl-ic" aria-hidden="true">${tp.icon}</span><b>${esc(t(`tpl_${k}`))}</b><span class="muted small">${esc(t(`tpl_${k}_d`))}</span></button>`).join("")}
+      <button class="tpl scratch" data-act="sc-auto"><span class="tpl-ic" aria-hidden="true">⚡</span><b>${esc(t("sc_auto"))}</b><span class="muted small">${esc(t("sc_auto_d"))}</span></button>
       <button class="tpl scratch" data-act="sc-new"><span class="tpl-ic" aria-hidden="true">＋</span><b>${esc(t("sc_scratch"))}</b><span class="muted small">${esc(t("sc_scratch_d"))}</span></button></div>
     <p class="muted small"><b>${esc(t("sc_greg", { d: gregorianDate(new Date()) }))}</b><br><b>${esc(t("sc_heb", { d: hebrewDate(new Date(), app.lang) }))}</b></p></div>`;
   html += s.list.length ? `<h2>${esc(t("sc_my"))}</h2>` : (s.loaded ? `<p class="muted">${esc(t("sc_empty"))}</p>` : "");
@@ -328,6 +329,7 @@ export async function scenariosAct(app, act, el) {
   const s = scState(app), { t } = app;
   if (act === "sc-quick") return quickRun(app, el);
   if (act === "sc-alert-dismiss") return dismissAlert(app, el);
+  if (act === "sc-auto") return openAutoScenarios(app);
   if (act === "sc-quick-new") { resetScenarios(app); scState(app).draft = null; return app._go({ name: "scenarios" }); }
   if (act === "sc-back") { resetScenarios(app); return app._go({ name: "settings" }); }
   const sid = el.closest("[data-sid]")?.dataset.sid;
@@ -420,6 +422,52 @@ export async function scenariosAct(app, act, el) {
   }
 }
 
+// ------------------------------------------------------------------ automatic scenarios (0.27.0)
+/** Ready-made scenarios that fit the devices this home really has.  Nothing that would run by itself is switched on:
+ *  the ones with a time / sun / Shabbat trigger are added turned off, for the administrator to review and enable. */
+export function autoProposals(app, existing) {
+  const { t } = app, out = [];
+  for (const [key, tp] of Object.entries(TEMPLATES)) {
+    const id = `auto_${key}`, name = t(`tpl_${key}`);
+    if (existing.some((x) => x.id === id || x.name === name)) continue;
+    const timed = !!tp.trigger && tp.trigger.type !== "manual";
+    if (tp.alert) {
+      const sensor = app._inv.entities.find((e) => dom(e.entity_id) === "binary_sensor" && tp.sensor.includes(e.device_class || e.original_device_class));
+      if (!sensor) continue;
+      out.push({ key, name, timed: false, n: 0, scenario: { id, name, enabled: true, trigger: { type: "state", entity_id: sensor.entity_id, mode: "equals", value: "on" }, days: [], shabbat: "any", actions: [], behavior: "notify", message: t(`tpl_${key}_msg`), condition: null, dashboard: false, icon: tp.icon } });
+      continue;
+    }
+    const actions = applyRules(app, tp.rules);
+    if (!actions.length) continue;
+    out.push({ key, name, timed, n: actions.length, scenario: { id, name, enabled: !timed, trigger: JSON.parse(JSON.stringify(tp.trigger)), days: [], shabbat: "any", actions, behavior: "run", message: "", condition: null, dashboard: !!tp.dashboard, icon: tp.icon } });
+  }
+  return out;
+}
+
+export async function openAutoScenarios(app) {
+  const { t } = app;
+  let list;
+  try { list = (await app.callWS({ type: "infinitix/scenarios/list" })).scenarios; }
+  catch (err) { app.toast(`${t("failed")}: ${err?.message || err}`, true); return; }
+  const props = autoProposals(app, list);
+  if (!props.length) { app.toast(t("sc_auto_none")); return; }
+  app.openModal({
+    title: t("sc_auto"), wide: true,
+    body: `<p class="muted">${esc(t("sc_auto_note"))}</p><div class="ed-list">${props.map((p) => `<label class="ed-row row" style="gap:10px"><input type="checkbox" class="chk" data-mf="p_${esc(p.key)}" checked>
+      <span style="flex:1;min-width:0"><b>${p.scenario.icon ? `${esc(p.scenario.icon)} ` : ""}${esc(p.name)}</b><br><span class="muted small">${esc(p.scenario.behavior === "notify" ? t("sc_auto_alert") : p.n === 1 ? t("sc_auto_act1") : t("sc_auto_acts", { n: p.n }))}${p.timed ? ` · ${esc(t("sc_auto_off"))}` : ""}</span></span></label>`).join("")}</div>`,
+    actions: [{ id: "cancel", label: t("cancel") }, { id: "add", label: t("sc_auto_add"), cls: "primary" }],
+    onAction: async (a, form) => {
+      if (a !== "add") return true;
+      const chosen = props.filter((p) => form[`p_${p.key}`]);
+      if (!chosen.length) return true;
+      const ok = await persist(app, [...list, ...chosen.map((p) => p.scenario)]);
+      app.toast(ok ? t("sc_auto_done", { n: chosen.length }) : `${t("failed")}: ${scState(app).error}`, !ok);
+      app.render();
+      return true;
+    },
+  });
+}
+
 // ------------------------------------------------------------------ home-screen buttons
 /** Buttons for scenarios an admin flagged "show on the dashboard".  Visible to every user. */
 export function quickHTML(app) {
@@ -446,7 +494,8 @@ export function quickHTML(app) {
   const add = admin ? (q.list.length
     ? `<button class="scn-tile add" data-act="sc-quick-new"><span class="scn-ic" aria-hidden="true">＋</span><span class="scn-nm">${esc(t("sc_home_add"))}</span></button>`
     : `<button class="scn-empty" data-act="sc-quick-new"><span class="scn-ic" aria-hidden="true">＋</span><span><b>${esc(t("sc_home_empty_t"))}</b><br><span class="muted small">${esc(t("sc_home_empty_d"))}</span></span></button>`) : "";
-  return `<h2>${esc(t("sc_home_title"))}</h2><div class="scn-row">${tiles}${mine}${add}</div>`;
+  const auto = admin && app._view.name === "scenes" ? `<p><button class="btn" data-act="sc-auto">⚡ ${esc(t("sc_auto"))}</button></p>` : "";
+  return `<h2>${esc(t("sc_home_title"))}</h2><div class="scn-row">${tiles}${mine}${add}</div>${auto}`;
 }
 
 async function quickRun(app, el) {
