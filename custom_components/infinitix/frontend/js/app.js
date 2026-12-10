@@ -323,7 +323,7 @@ export class InfinitixPanel extends HTMLElement {
     const banner = this._hass.__demo ? `<div class="banner">${esc(t("demo_banner"))}</div>` : "";
     let content = "";
     if (v === "wizard") content = renderWizard(this);
-    else if (v === "settings" && this._isAdmin) content = renderSettings(this);
+    else if (v === "settings") content = renderSettings(this);
     else if (v === "manage" && this._isAdmin) content = renderManage(this);
     else if (v === "cameras" && this._isAdmin) content = renderCamerasPage(this);
     else if (v === "scenarios" && this._isAdmin) content = renderScenariosPage(this);
@@ -591,7 +591,7 @@ export class InfinitixPanel extends HTMLElement {
       case "go-home": return this._go({ name: "home" });
       case "open-room": this._lastRoom = el.dataset.room; return this._go({ name: "room", room: el.dataset.room });
       case "nav-rooms": case "nav-systems": case "nav-scenes": case "nav-security": case "nav-more": return this._go({ name: act.slice(4) });
-      case "open-settings": return this._isAdmin ? openSettings(this) : this.toast(t("admin_only"), true);
+      case "open-settings": return openSettings(this);
       case "toggle-edit": this._edit = !this._edit; return this.render();
       case "add-card": return this._isAdmin ? openManage(this, el.dataset.room) : undefined;
       case "exit-admin": return this._exitToAdmin();
@@ -708,7 +708,7 @@ export class InfinitixPanel extends HTMLElement {
         { id: "nav", label: t("show_nav") },
         { id: "mynotify", label: t("mn_title") },
         { id: "design", label: t("dz_title") },
-        ...(this._isAdmin ? [{ id: "settings", label: t("settings") }] : []),
+        { id: "settings", label: t("settings") },
         ...(this._tech?.admin && !this._isAdmin ? [{ id: "tech", label: t("tl_title") }] : []),
         ...(this._isAdmin ? [{ id: "admin", label: t("tl_ha") }] : []),
         { id: "close", label: t("close"), cls: "primary" },

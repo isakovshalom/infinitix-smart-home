@@ -32,7 +32,7 @@ export const canRooms = (app) => !!app.can?.("rooms");
 export const canScenes = (app) => !!app.can?.("scenes");
 export const canEditHome = (app) => canArrange(app) || canRooms(app);
 
-export async function savePrefs(app, mutate) {
+async function savePrefs(app, mutate) {
   const before = app._prefs || EMPTY(), next = JSON.parse(JSON.stringify(before));
   mutate(next);
   app._prefs = next;
@@ -233,7 +233,6 @@ async function runScene(app, id) {
 }
 
 export function sceneAct(app, act, el) {
-  if (act === "ed-sc-auto") return import("./autome.js").then((m) => m.openAutoPersonal(app));
   if (act === "ed-sc-run") return runScene(app, el.dataset.sid);
   if (act === "ed-sc-edit") return openSceneModal(app, el.dataset.sid || null);
 }

@@ -911,4 +911,11 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .pm-legend { margin: 0 0 var(--ix-sp-3); padding-inline-start: 18px; display: grid; gap: 2px; color: var(--ix-text); }
 .pm-more { padding-block: var(--ix-sp-2) var(--ix-sp-3); }
 .pm-more > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; color: var(--ix-text); font-weight: 600; }
+
+.st-cards { display: grid; gap: var(--ix-sp-3); }
+.st-card { display: flex; align-items: center; gap: var(--ix-sp-4); text-align: start; width: 100%; min-height: 88px; cursor: pointer; color: var(--ix-text); font: inherit; }
+.st-card:disabled { opacity: .55; cursor: default; }
+.st-ic { font-size: 30px; line-height: 1; }
+.st-tx { display: grid; gap: 4px; min-width: 0; }
+.st-tx b { font-size: 1.1rem; }
 `;

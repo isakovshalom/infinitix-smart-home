@@ -330,8 +330,7 @@ export async function scenariosAct(app, act, el) {
   const s = scState(app), { t } = app;
   if (act === "sc-quick") return quickRun(app, el);
   if (act === "sc-alert-dismiss") return dismissAlert(app, el);
-  if (act === "sc-auto") {  // an administrator whose technician lock is closed is asked for the technician password first
-    if (!app._isAdmin) return app._tech?.admin ? techLoginModal(app) : app.toast(t("admin_only"), true);
+  if (act === "sc-auto") {  // no technician password: any user with the scenes permission may add (server: infinitix/scenarios/add)
     return openAutoScenarios(app);
   }
   if (act === "sc-quick-new" && !app._isAdmin) return app._tech?.admin ? techLoginModal(app) : app.toast(t("admin_only"), true);  // locked technician: ask for the password first
@@ -452,8 +451,9 @@ export function autoProposals(app, existing) {
 export async function openAutoScenarios(app) {
   const { t } = app;
   let list;
-  try { list = (await app.callWS({ type: "infinitix/scenarios/list" })).scenarios; }
+  try { list = (await app.callWS({ type: "infinitix/scenarios/ids" })).scenarios; }
   catch (err) { app.toast(`${t("failed")}: ${err?.message || err}`, true); return; }
+  if (!app._inv?.entities?.length) { try { await app._loadInventory(); } catch { /* a user may have nothing to show */ } }  // the inventory is limited to what this user may read
   const props = autoProposals(app, list);
   if (!props.length) { app.toast(t("sc_auto_none")); return; }
   app.openModal({
@@ -465,8 +465,11 @@ export async function openAutoScenarios(app) {
       if (a !== "add") return true;
       const chosen = props.filter((p) => form[`p_${p.key}`]);
       if (!chosen.length) return true;
-      const ok = await persist(app, [...list, ...chosen.map((p) => p.scenario)]);
-      app.toast(ok ? t("sc_auto_done", { n: chosen.length }) : `${t("failed")}: ${scState(app).error}`, !ok);
+      try {
+        const r = await app.callWS({ type: "infinitix/scenarios/add", scenarios: chosen.map((p) => clean(p.scenario)) });
+        app._quick = null;
+        app.toast(r.added ? t("sc_auto_done", { n: r.added }) : t("sc_auto_none"), !r.added);
+      } catch (err) { app.toast(`${t("failed")}: ${err?.message || err}`, true); }
       app.render();
       return true;
     },

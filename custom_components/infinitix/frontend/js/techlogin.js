@@ -15,7 +15,7 @@ const errText = (app, err) => {
 const field = (id, label, extra = "") => `<div class="field"><label class="label" for="${id}">${esc(label)}</label><input id="${id}" class="input" data-mf="${id}" type="password" autocomplete="off" ${extra}></div>`;
 
 /** Ask for the password; resolves true when the technician is unlocked. */
-export function techLoginModal(app) {
+export function techLoginModal(app, after) {
   const t = app.t;
   app.render(); // the ☰ drawer was just closed by the click; redraw so it does not stay over the dialog
   app.openModal({
@@ -28,6 +28,7 @@ export function techLoginModal(app) {
         await app.callWS({ type: "infinitix/technician/login", password: form.pw || "" });
         await app._reloadConfig();
         app.toast(t("tl_in"));
+        if (typeof after === "function") after();
         return true;
       } catch (err) {
         const n = app._overlay.querySelector("[data-tl-err]"); if (n) n.textContent = errText(app, err);

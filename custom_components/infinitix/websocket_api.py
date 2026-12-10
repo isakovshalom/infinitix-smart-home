@@ -202,6 +202,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_shopping_notify_services,
         ws_alerts_dismiss,
         ws_scenarios_save,
+        ws_scenarios_ids,
+        ws_scenarios_add,
         ws_scenarios_run,
         ws_floors,
         ws_secretary_list,
@@ -543,6 +545,60 @@ def _scenario_view(hass: HomeAssistant) -> dict[str, Any]:
 def ws_scenarios_list(hass, connection, msg) -> None:
     """Scenarios with their next trigger time and which HA time sources exist."""
     connection.send_result(msg["id"], _scenario_view(hass))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/scenarios/ids"})
+@_require_perm("scenes")
+@callback
+def ws_scenarios_ids(hass, connection, msg) -> None:
+    """Ids and names of the home's scenarios, for any user who may add scenarios (so "add automatic scenarios" can skip duplicates)."""
+    connection.send_result(msg["id"], {"scenarios": [{"id": s["id"], "name": s["name"]} for s in _manager(hass).data.get("scenarios", [])]})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "infinitix/scenarios/add", vol.Required("scenarios"): vol.All(list, vol.Length(max=20))}
+)
+@_require_perm("scenes")
+@websocket_api.async_response
+async def ws_scenarios_add(hass, connection, msg) -> None:
+    """Add scenarios WITHOUT the technician login (0.27.3).  Add only: nobody but the technician edits or deletes the existing ones.
+    A user who is not an administrator may only use devices Home Assistant lets THEM control, never a lock, and a scenario with
+    nothing left to do is dropped.  Checked once, when it is added (a scenario runs on the server with the home's rights)."""
+    manager = _manager(hass)
+    user = connection.user
+    try:
+        fresh = validate_scenarios(msg["scenarios"])
+    except ConfigError as err:
+        connection.send_error(msg["id"], "invalid_scenarios", str(err))
+        return
+    existing = list(manager.data.get("scenarios", []))
+    ids, names = {s["id"] for s in existing}, {s["name"] for s in existing}
+    added: list[dict[str, Any]] = []
+    skipped = 0
+    for sc in fresh:
+        if not user.is_admin:
+            sc["actions"] = [a for a in sc["actions"] if not a["entity_id"].startswith("lock.") and user.permissions.check_entity(a["entity_id"], "control")]
+            if sc["behavior"] == "run" and not sc["actions"]:
+                skipped += 1
+                continue
+        if sc["id"] in ids or sc["name"] in names:
+            skipped += 1
+            continue
+        sc["last_run"], sc["alert"] = None, None  # owned by the server
+        ids.add(sc["id"])
+        names.add(sc["name"])
+        added.append(sc)
+    if added:
+        try:
+            manager.data["scenarios"] = validate_scenarios(existing + added)
+        except ConfigError as err:  # e.g. too many scenarios in total
+            connection.send_error(msg["id"], "invalid_scenarios", str(err))
+            return
+        await manager.async_save()
+        if _runner(hass):
+            _runner(hass).async_reload()
+        _note(hass, connection, "config", "scenarios/add", f"n={len(added)}")
+    connection.send_result(msg["id"], {"added": len(added), "skipped": skipped})
 
 
 @websocket_api.websocket_command(

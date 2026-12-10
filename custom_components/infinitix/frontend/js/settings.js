@@ -2,7 +2,7 @@
 
 import { systemsManagerHTML } from "./systems.js";
 import { renderAuditPanel } from "./auditui.js";
-import { techPasswordPanel } from "./techlogin.js";
+import { techPasswordPanel, techLoginModal } from "./techlogin.js";
 import { resetScenarios } from "./scenarios.js";
 import { esc, clone } from "./util.js";
 import { LANGUAGES } from "./i18n.js";
@@ -17,10 +17,10 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.27.2";
+const FRONTEND_VERSION = "0.27.3";
 
 export async function openSettings(app) {
-  app._view = { name: "settings" };
+  app._stTab = ""; app._view = { name: "settings" };
   app.render();
   refreshSuggestions(app);
 }
@@ -39,12 +39,37 @@ export async function refreshSuggestions(app) {
 }
 
 // ------------------------------------------------------------------ settings view
+/** Settings have two levels: "User settings" (everyone: my spaces, automatic scenarios, design) and "Technician settings"
+ *  (administrator with the technician login open: everything that configures the home). */
 export function renderSettings(app) {
+  const tab = app._stTab === "tech" && app._isAdmin ? "tech" : app._stTab === "user" ? "user" : "";
+  if (tab === "user") return renderUserSettings(app);
+  if (tab === "tech") return renderTechSettings(app);
+  const { t } = app, locked = !app._isAdmin && app._tech?.admin, off = !app._isAdmin && !app._tech?.admin;
+  const card = (tab, ic, title, note, extra = "", dis = false) => `<button class="panel st-card" data-act="s-tab" data-tab="${tab}" ${dis ? "disabled" : ""}><span class="st-ic" aria-hidden="true">${ic}</span><span class="st-tx"><b>${esc(title)}</b><span class="muted small">${esc(note)}</span>${extra}</span></button>`;
+  return `<div class="page"><h1>${esc(t("settings"))}</h1><div class="st-cards">
+    ${card("user", "👤", t("st_user"), t("st_user_d"))}
+    ${card("tech", "🔧", t("st_tech"), t(off ? "st_tech_off" : "st_tech_d"), locked ? `<span class="badge warn">🔒 ${esc(t("st_tech_locked"))}</span>` : app._isAdmin && app._tech?.has_password ? `<span class="badge ok">🔓 ${esc(t("st_tech_open"))}</span>` : "", off)}
+    </div><p class="muted small">${esc(t("version"))}: ${FRONTEND_VERSION}</p></div>`;
+}
+
+function renderUserSettings(app) {
+  const { t } = app, rooms = app._prefs?.rooms || [], canR = !!app.can?.("rooms"), canS = !!app.can?.("scenes");
+  return `<div class="page"><div class="row spread"><h1>${esc(t("st_user"))}</h1><button class="btn" data-act="s-tab" data-tab="">${esc(t("back"))}</button></div>
+    <div class="panel"><h2 style="margin-block-start:0">${esc(t("st_spaces"))}</h2><p class="muted">${esc(t("st_spaces_d"))}</p>
+      ${rooms.length ? `<div class="elist">${rooms.map((r) => `<div class="erow"><span></span><div class="meta"><div class="nm">${esc(r.name)}</div><div class="id">${esc(t("st_n_dev", { n: r.entities.length }))}</div></div><div class="acts"><button class="btn" data-act="ed-room" data-room="${esc(r.id)}">${esc(t("st_assign"))}</button><button class="btn danger" data-act="ed-del" data-room="${esc(r.id)}" aria-label="${esc(t("ed_delete"))}">🗑</button></div></div>`).join("")}</div>` : `<p class="muted">${esc(t("st_no_spaces"))}</p>`}
+      ${canR ? `<button class="btn primary" data-act="ed-room" data-room="">＋ ${esc(t("ed_add_room"))}</button>` : `<p class="note">${esc(t("st_need_rooms"))}</p>`}</div>
+    <div class="panel"><h2 style="margin-block-start:0">${esc(t("sc_auto"))}</h2><p class="muted">${esc(t("st_auto_d"))}</p>
+      ${canS ? `<button class="btn primary" data-act="sc-auto">⚡ ${esc(t("sc_auto_open"))}</button>` : `<p class="note">${esc(t("st_need_scenes"))}</p>`}</div>
+    <div class="panel"><h2 style="margin-block-start:0">${esc(t("dz_title"))}</h2><p class="muted">${esc(t("dz_note"))}</p><button class="btn" data-act="tpl-open">${esc(t("dz_title"))}</button></div></div>`;
+}
+
+function renderTechSettings(app) {
   const { t } = app, c = app._cfg;
   const s = app._suggest;
   const opts = (items, cur) => items.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
   return `<div class="page">
-    <h1>${esc(t("settings"))}</h1>
+    <div class="row spread"><h1>${esc(t("st_tech"))}</h1><button class="btn" data-act="s-tab" data-tab="">${esc(t("back"))}</button></div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("dz_title"))}</h2><p class="muted">${esc(t("dz_note"))}</p><button class="btn primary" data-act="tpl-open">${esc(t("dz_title"))}</button></div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("s_general"))}</h2>
       <div class="field"><label class="label" for="s-name">${esc(t("home_name"))}</label><input id="s-name" class="input" data-field="s.home.name" value="${esc(c.home.name)}" maxlength="60"></div>
@@ -166,6 +191,12 @@ export async function settingsAct(app, act, el) {
   const c = app._cfg, { t } = app;
   if (app._view.name === "manage" && pickerAct(app, act, el)) return;
   switch (act) {
+    case "s-tab": {
+      const tab = el.dataset.tab || "";
+      if (tab !== "tech" || app._isAdmin) { app._stTab = tab; return app.render(); }
+      if (app._tech?.admin) return techLoginModal(app, () => { app._stTab = "tech"; app.render(); });  // the technician password is asked here
+      return app.toast(t("admin_only"), true);
+    }
     case "s-lang": c.home.language = el.value; app._pickLang(null); app.setLang(el.value); app.persistSoon(); return app.render();
     case "s-screen": c.home.screen = el.value; return app.persistSoon();
     case "s-theme": c.theme.mode = el.value; app.applyTheme(); return app.persistSoon();

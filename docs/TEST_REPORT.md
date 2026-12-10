@@ -24,6 +24,26 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.27.3 – scenarios without the technician login, Settings split in two
+
+Replaces the personal "my automatic scenarios" setting of 0.27.2 (removed at the owner's request).
+
+**Verified (real Home Assistant 2026.11.1, phone width, Signature template)**
+- A normal user (dana) presses "הוספת תרחישים אוטומטיים" on the Scenarios screen and on User settings: no technician password; the dialog lists templates that fit her devices and 11 household scenarios were added on the server (manual ones on, timed ones off). A second press says nothing is left to add.
+- New server commands `scenarios/ids` and `scenarios/add` (permission `scenes`; add only). pytest: a read-only user's scenarios are dropped when no device is controllable, locks are never accepted from a non-administrator, duplicates are skipped, edit / delete / full list stay technician-only, a user without the permission is refused.
+- Settings now open on two cards: "הגדרות משתמש" (my spaces with device assignment including switches and cameras, automatic scenarios, design) and "הגדרות טכנאי" (everything that existed). A normal user sees the technician card disabled; an administrator with the lock open enters it.
+- A user added a personal space with a device through User settings.
+- pytest 157 passed, node 53 passed.
+
+**Not verified**
+- The technician card with a real technician password set and the lock closed (the test home has no password; the code asks for it through the existing login dialog and then opens the page).
+- A scenario added by a user is checked against that user's rights only when it is added; it later runs on the server with the home's rights.
+- Timed scenarios added by a normal user stay off until an administrator enables them.
+- Real phones, other templates, dark mode.
+
+**Notes**
+- Personal spaces and scenarios are now allowed by default (`rooms`, `scenes`, and the member level); installs that already saved permission defaults keep their own values.
+
 ## 0.27.2 – automatic scenarios for users, extended user management
 
 **Verified (real Home Assistant 2026.11.1, phone width, Signature template)**

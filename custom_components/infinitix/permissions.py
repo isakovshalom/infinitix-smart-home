@@ -9,12 +9,12 @@ from __future__ import annotations
 from typing import Any
 
 KEYS = ("scan", "finance", "voice", "design", "layout", "rooms", "scenes")
-DEFAULTS = {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True}  # a normal user may scan and talk, but does not see prices / budget / spending
+DEFAULTS = {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True}  # a normal user may scan and talk, but does not see prices / budget / spending
 MAX_USERS = 200
 # Ready-made permission levels for the user table (administrators are a Home Assistant group, not a level here).
 LEVELS: dict[str, dict[str, bool]] = {
     "guest": {"scan": False, "finance": False, "voice": True, "design": False, "layout": False, "rooms": False, "scenes": False},
-    "member": {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True},
+    "member": {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True},
     "trusted": {k: True for k in KEYS},
 }
 

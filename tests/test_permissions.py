@@ -16,11 +16,11 @@ class U:
 
 
 def test_effective_and_validation():
-    assert permissions.effective({}, U()) == {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True}
+    assert permissions.effective({}, U()) == {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True}
     assert permissions.effective({}, U(admin=True)) == {"scan": True, "finance": True, "voice": True, "design": True, "layout": True, "rooms": True, "scenes": True}
     cfg = {"permissions": {"defaults": {"scan": False}, "users": {"u1": {"finance": True}}}}
-    assert permissions.effective(cfg, U()) == {"scan": False, "finance": True, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True}
-    assert permissions.effective(cfg, U("u2")) == {"scan": False, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True}
+    assert permissions.effective(cfg, U()) == {"scan": False, "finance": True, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True}
+    assert permissions.effective(cfg, U("u2")) == {"scan": False, "finance": False, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True}
     for bad in ({"defaults": {"admin": True}}, {"defaults": {"scan": "yes"}}, {"users": {"": {}}}, {"users": []}, "x"):
         with pytest.raises(ValueError):
             permissions.valid(bad)
@@ -50,7 +50,7 @@ async def test_permissions_ws_flow(hass, hass_ws_client, hass_read_only_access_t
     await _setup(hass)
     admin, user = await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)
     mine = (await _call(user, 1, type="infinitix/permissions/get"))["result"]
-    assert mine["mine"] == {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": False, "scenes": True} and "users" not in mine  # a normal user never sees the table
+    assert mine["mine"] == {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True} and "users" not in mine  # a normal user never sees the table
     assert (await _call(user, 2, type="infinitix/permissions/set", defaults={"finance": True}))["error"]["code"] == "unauthorized"
     table = (await _call(admin, 1, type="infinitix/permissions/get"))["result"]
     assert any(u["id"] == hass_read_only_user.id and not u["is_admin"] for u in table["users"])
