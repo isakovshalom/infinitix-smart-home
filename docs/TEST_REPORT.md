@@ -24,6 +24,18 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.23.1 – fifth design template "INFINITIX Edge"
+
+Added to the design list (Design page, "my own look" selector, server whitelist): dark teal glass, glowing outlines, status band that glows with its verdict. Always dark. Applies to home, rooms and control cards. The four existing templates are unchanged; brand cyan, Rubik and the logo are unchanged.
+
+**Verified**
+- pytest 145 passed (new: Edge can be chosen, persists, and an unknown name is rejected); node tests 30 passed.
+- Demo (fixtures): home on phone and desktop and the Design page rendered with `tpl-edge`, no page errors.
+
+**Not verified**
+- On the real running HA and on real phone/tablet/kiosk devices; the other pages (settings, alarm, music, shopping) were not reviewed in Edge, only home, rooms and the Design page.
+- Contrast of every text colour in Edge against WCAG AA was not measured.
+
 ## 0.23.0 – dashboard redesign (home, rooms, control cards)
 
 Status-first home: one sentence about the house ("הכול תקין" / "יש כמה דברים לבדוק" / "התראה בבית"), chips for alarm, locks, open doors, lights, climate, music and unavailable devices, updated live. Scenes as a swipeable rail on phones. Room tiles show the temperature large and what is on right now. Control cards: icon tile, name with state beneath, thick filled sliders, segmented HVAC/fan modes (up to 5 options; longer lists stay a select). No change to HA communication, permissions or data.

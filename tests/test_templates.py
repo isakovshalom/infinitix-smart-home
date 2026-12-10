@@ -41,3 +41,11 @@ async def test_template_rejects_unknown_values(hass, hass_ws_client):
         r = await _call(admin, 1 + len(str(bad)), type="infinitix/template/set", template=bad)
         assert r["success"] is False
     assert hass.data[DOMAIN]["manager"].data["template"] == "classic"
+
+
+async def test_edge_template_can_be_chosen_and_persists(hass, hass_ws_client):
+    await _setup(hass)
+    admin = await hass_ws_client(hass)
+    assert (await _call(admin, 1, type="infinitix/template/set", template="edge"))["result"] == {"template": "edge"}
+    assert (await _call(admin, 2, type="infinitix/get_config"))["result"]["config"]["template"] == "edge"
+    assert (await _call(admin, 3, type="infinitix/template/set", template="nope"))["success"] is False

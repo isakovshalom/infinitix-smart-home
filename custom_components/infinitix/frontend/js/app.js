@@ -163,11 +163,12 @@ export class InfinitixPanel extends HTMLElement {
     else if (c.theme.mode === "light") dark = false;
     else dark = typeof this._hass?.themes?.darkMode === "boolean" ? this._hass.themes.darkMode : !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
     const tpl = this._tpl();
-    if (tpl === "night") dark = true;                       // the night template is a dark look by definition
+    if (tpl === "night" || tpl === "edge") dark = true;                       // the night template is a dark look by definition
     this.classList.toggle("dark", dark);
     this.classList.toggle("tpl-night", tpl === "night");
     this.classList.toggle("tpl-hotel", tpl === "hotel");
     this.classList.toggle("tpl-signature", tpl === "signature");
+    this.classList.toggle("tpl-edge", tpl === "edge");
     this.classList.toggle("no-anim", this._prefs?.anim === "off");
     this.classList.toggle("compact", !!this._prefs?.compact);
     if (c.theme.accent) this.style.setProperty("--ix-accent", c.theme.accent); else this.style.removeProperty("--ix-accent");

@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-TEMPLATES = ("classic", "night", "hotel", "signature")
+TEMPLATES = ("classic", "night", "hotel", "signature", "edge")
 ID_RE = re.compile(r"^[A-Za-z0-9_.\-:]{1,64}$")
 EID_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 SIZES = ("s", "m", "l")

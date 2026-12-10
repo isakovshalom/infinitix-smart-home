@@ -775,4 +775,44 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
   .st-verdict { font-size: 1.6rem; }
 }
 @media (min-width: 900px) { .st-chips { max-width: 760px; } }
+
+/* ======================= INFINITIX Edge (0.23.1) =======================
+   Dark teal glass: frosted surfaces, glowing outlines, a status band that glows with its verdict. Always dark. Brand cyan, Rubik and the logo are unchanged. */
+:host(.tpl-edge) {
+  --ix-bg: #04121c; --ix-surface: rgba(14, 52, 66, .62); --ix-surface-2: rgba(22, 78, 96, .5); --ix-soft: rgba(0, 202, 236, .14);
+  --ix-border: rgba(0, 202, 236, .28); --ix-muted: #8fb6c2; --ix-text: #e6faff;
+  --ix-radius-sm: 12px; --ix-radius-md: 18px; --ix-radius-lg: 24px;
+  --ix-shadow: 0 0 0 1px rgba(0, 202, 236, .1), 0 10px 32px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);
+  --ix-on: linear-gradient(160deg, rgba(0, 202, 236, .3), rgba(0, 120, 150, .22));
+  --ix-card-min: 190px;
+}
+:host(.tpl-edge) .app { background: radial-gradient(900px 520px at 85% -8%, rgba(0, 202, 236, .2), transparent 62%), radial-gradient(700px 480px at 0% 100%, rgba(0, 110, 140, .22), transparent 60%), var(--ix-bg); }
+:host(.tpl-edge) .ix-card, :host(.tpl-edge) .panel, :host(.tpl-edge) .room-tile, :host(.tpl-edge) .tpl, :host(.tpl-edge) .status, :host(.tpl-edge) .wo, :host(.tpl-edge) .modal, :host(.tpl-edge) .erow {
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border-color: var(--ix-border); }
+:host(.tpl-edge) .topbar, :host(.tpl-edge) .bottombar { background: rgba(4, 22, 32, .78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-color: var(--ix-border); }
+:host(.tpl-edge) .brand::after { content: "EDGE"; font-size: .56em; font-weight: 600; letter-spacing: .32em; margin-inline-start: .7em; color: var(--ix-accent); }
+:host(.tpl-edge) .tab[aria-current="page"], :host(.tpl-edge) .chip[aria-pressed="true"], :host(.tpl-edge) .chip.on { background: rgba(0, 202, 236, .2); border-color: var(--ix-accent); color: #fff; box-shadow: 0 0 14px rgba(0, 202, 236, .35); }
+:host(.tpl-edge) .btn { border-radius: var(--ix-radius-pill); }
+:host(.tpl-edge) .btn.primary { background: linear-gradient(135deg, #00caec, #00b6fe); border-color: transparent; color: #021824; box-shadow: 0 0 18px rgba(0, 202, 236, .4); }
+:host(.tpl-edge) .input, :host(.tpl-edge) select, :host(.tpl-edge) textarea { background: rgba(2, 18, 28, .6); border-color: var(--ix-border); border-radius: var(--ix-radius-sm); color: var(--ix-text); }
+:host(.tpl-edge) .input:focus, :host(.tpl-edge) select:focus, :host(.tpl-edge) textarea:focus { outline: 2px solid var(--ix-accent); outline-offset: 1px; box-shadow: 0 0 14px rgba(0, 202, 236, .35); }
+:host(.tpl-edge) .ix-card.is-on, :host(.tpl-edge) .room-tile.on { border-color: var(--ix-accent); box-shadow: 0 0 20px rgba(0, 202, 236, .25), inset 0 1px 0 rgba(255, 255, 255, .1); }
+:host(.tpl-edge) .ix-card.is-on .card-head > .ico, :host(.tpl-edge) .room-tile.on .rt-ic { background: rgba(0, 202, 236, .28); color: #fff; box-shadow: 0 0 12px rgba(0, 202, 236, .5); }
+:host(.tpl-edge) .room-tile .rt-temp { color: #fff; text-shadow: 0 0 14px rgba(0, 202, 236, .45); }
+:host(.tpl-edge) .status { border-color: rgba(0, 202, 236, .5); box-shadow: 0 0 28px rgba(0, 202, 236, .18), var(--ix-shadow); }
+:host(.tpl-edge) .status.st-notice { border-color: var(--ix-warn); box-shadow: 0 0 28px color-mix(in srgb, var(--ix-warn) 25%, transparent), var(--ix-shadow); }
+:host(.tpl-edge) .status.st-alert { border-color: var(--ix-danger); box-shadow: 0 0 32px color-mix(in srgb, var(--ix-danger) 35%, transparent), var(--ix-shadow); }
+:host(.tpl-edge) .st-ring { box-shadow: 0 0 16px var(--st); }
+:host(.tpl-edge) .st-verdict { text-shadow: 0 0 22px color-mix(in srgb, var(--st) 55%, transparent); }
+:host(.tpl-edge) .st-chip { background: rgba(2, 18, 28, .45); border-color: var(--ix-border); }
+:host(.tpl-edge) .st-chip.on { background: rgba(0, 202, 236, .2); }
+:host(.tpl-edge) .seg-row { background: rgba(2, 18, 28, .55); }
+:host(.tpl-edge) .seg[aria-pressed="true"] { background: rgba(0, 202, 236, .25); color: #fff; box-shadow: 0 0 12px rgba(0, 202, 236, .35); }
+:host(.tpl-edge) .slider-row input[type="range"]::-webkit-slider-thumb { box-shadow: 0 0 10px rgba(0, 202, 236, .8); }
+:host(.tpl-edge) .scn-tile { border-radius: var(--ix-radius-pill); }
+:host(.tpl-edge) .toast { border-radius: var(--ix-radius-pill); backdrop-filter: blur(8px); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :host(.tpl-edge) .ix-card, :host(.tpl-edge) .room-tile { transition: border-color .2s, box-shadow .25s; }
+  :host(.tpl-edge) .ix-card:hover, :host(.tpl-edge) .room-tile:hover { border-color: var(--ix-accent); box-shadow: 0 0 22px rgba(0, 202, 236, .3), inset 0 1px 0 rgba(255, 255, 255, .1); }
+}
 `;
