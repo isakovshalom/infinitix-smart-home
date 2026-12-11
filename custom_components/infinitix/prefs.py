@@ -6,7 +6,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
-TEMPLATES = ("classic", "night", "hotel", "signature", "edge")
+TEMPLATES = ("classic", "night", "hotel", "signature", "edge", "soft", "glass", "obsidian")
+CARD_SIZES = ("xs", "s", "m", "l")
+DENSITIES = ("dense", "auto", "roomy")
+ANIMS = ("full", "reduced", "off")
 ID_RE = re.compile(r"^[A-Za-z0-9_.\-:]{1,64}$")
 EID_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 SIZES = ("s", "m", "l")
@@ -27,6 +30,13 @@ def _ids(raw: Any) -> list[str]:
 
 def _text(v: Any, limit: int = MAX_NAME) -> str:
     return " ".join(v.split())[:limit] if isinstance(v, str) else ""
+
+
+def _int(v: Any, lo: int, hi: int, default: int | None) -> int | None:
+    """An integer clamped to lo..hi (booleans and non-numbers give the default)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return default
+    return max(lo, min(hi, int(v)))
 
 
 def valid(raw: Any) -> dict[str, Any]:
@@ -54,8 +64,16 @@ def valid(raw: Any) -> dict[str, Any]:
         scenes.append({"id": sc["id"], "name": _text(sc["name"]), "icon": _text(sc.get("icon"), 8), "actions": acts[:MAX_ACTIONS]})
     return {
         "template": raw.get("template") if raw.get("template") in TEMPLATES else None,
-        "anim": "off" if raw.get("anim") == "off" else "full",
+        "anim": raw.get("anim") if raw.get("anim") in ANIMS else "full",
         "compact": raw.get("compact") is True,
+        # 0.30.0 personal appearance; every value is clamped, anything else falls back to the default
+        "csize": raw.get("csize") if raw.get("csize") in CARD_SIZES else "m",
+        "dens": raw.get("dens") if raw.get("dens") in DENSITIES else "auto",
+        "radius": _int(raw.get("radius"), 4, 28, None),
+        "shadow": _int(raw.get("shadow"), 0, 3, None),
+        "fs": _int(raw.get("fs"), 85, 140, 100),
+        "hc": raw.get("hc") is True,
+        "big": raw.get("big") is True,
         "name": _text(raw.get("name"), 30),
         "layout": {"order": _ids(layout.get("order")), "hidden": _ids(layout.get("hidden")), "size": dict(list(sizes.items())[:MAX_LIST]), "names": dict(list(names.items())[:MAX_LIST])},
         "rooms": rooms[:MAX_ROOMS],

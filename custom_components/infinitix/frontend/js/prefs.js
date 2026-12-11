@@ -7,7 +7,7 @@ import { icon } from "./cards.js";
 import { iconPicker, ICONS } from "./icongrid.js";
 import { UNASSIGNED, roomName, visibleEntities } from "./logic.js";
 
-export const EMPTY = () => ({ template: null, anim: "full", compact: false, name: "", layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [], scenes: [] });
+export const EMPTY = () => ({ template: null, anim: "full", compact: false, csize: "m", dens: "auto", radius: null, shadow: null, fs: 100, hc: false, big: false, name: "", layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [], scenes: [] });
 const SIZES = ["m", "l", "s"];
 
 export async function loadPrefs(app) {
@@ -155,8 +155,10 @@ export async function editAct(app, act, el) {
   }
   if (act === "ed-del") { const ok = await app._confirm(app.t("ed_delete_q")); return ok.ok ? savePrefs(app, (n) => { n.rooms = n.rooms.filter((r) => r.id !== id); }) : undefined; }
   if (act === "ed-pref") { // design page: my template and animation
-    const k = el.dataset.k, v = el.value ?? el.dataset.v;
-    return savePrefs(app, (n) => { if (k === "template") n.template = v || null; else if (k === "name") n.name = (el.value || "").trim().slice(0, 30); else if (k === "anim") n.anim = el.checked ? "full" : "off"; else if (k === "compact") n.compact = !!el.checked; });
+    const k = el.dataset.k, v = el.dataset.v ?? el.value;
+    return savePrefs(app, (n) => { if (k === "template") n.template = v || null; else if (k === "name") n.name = (el.value || "").trim().slice(0, 30); else if (k === "anim") n.anim = ["full", "reduced", "off"].includes(v) ? v : (el.checked === false ? "off" : "full"); else if (k === "compact") n.compact = !!el.checked;
+      else if (k === "csize") n.csize = v; else if (k === "dens") n.dens = v; else if (k === "radius") n.radius = Number(v); else if (k === "shadow") n.shadow = Number(v);
+      else if (k === "fs") n.fs = Number(v); else if (k === "hc") n.hc = !!el.checked; else if (k === "big") n.big = !!el.checked; });
   }
 }
 

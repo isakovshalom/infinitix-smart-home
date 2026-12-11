@@ -24,6 +24,16 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.30.0 – design templates, wide action buttons, personal look (2026-12-12)
+**Verified**
+- Unit tests: 187 passed (new: personal look values are clamped/defaulted), JS tests 66 passed.
+- Live Home Assistant 2026.11.1 (desktop browser, 420px wide): Soft, Glass and Obsidian apply to the home page, to a room with a
+  dimmable light and to a shutter; the design page lists the new templates, the look controls and a sample card.
+**Not verified**
+- Real phones/tablets and the HA companion app; the "Sending…" state was set in code but not seen on screen (HA answered first);
+  the controls on the design page were rendered but not each saved and reloaded; high-contrast and large-controls look not reviewed
+  visually; Zigbee/Z-Wave devices; ARIA and screen-reader behaviour of the new button.
+
 ## 0.29.2 — scenario catch-up after a restart, repository base, fixes
 
 **Verified (pytest 185, node 66, ruff syntax check; real Home Assistant 2026.2.3 harness):**

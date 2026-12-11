@@ -208,8 +208,19 @@ export function cardHTML(ctx, eid, pref) {
     }
     if (unavail) status = `<div class="card-state err">${esc(ctx.t("unavailable"))}</div>`;
     else if (unknown) status = `<div class="card-state err">${esc(ctx.t("unknown"))}</div>`;
-    else if (!parts.noState) status = `<div class="card-state">${esc(parts.state ?? stateLabel(ctx, st))}</div>`;
+    else if (!parts.noState) {
+      let label = parts.state ?? stateLabel(ctx, st);
+      if (type === "light" && !parts.state) { // feminine form for a light ("תאורה" is feminine in Hebrew); with the brightness when it is on
+        label = st.state === "on" ? ctx.t("st_on_f") : st.state === "off" ? ctx.t("st_off_f") : label;
+        const b = num(st.attributes.brightness);
+        if (st.state === "on" && b != null && (info?.capabilities ?? []).includes("brightness")) label += ` · ${Math.round((b / 255) * 100)}%`;
+      }
+      status = `<div class="card-state"><span class="st-dot" aria-hidden="true"></span><span class="st-txt">${esc(label)}</span><span class="st-pend">${esc(ctx.t("sending"))}</span></div>`;
+    }
   }
+  // wide action button (shown by the newer design templates; the small switch stays in the others)
+  const pwr = !missing && !unavail && ["light", "switch", "outlet", "fan"].includes(type)
+    ? `<button class="pwr" data-act="toggle" aria-pressed="${active}" aria-label="${esc(name)}"><svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span>${esc(ctx.t(active ? "ed_a_off" : "ed_a_on"))}</span></button>` : "";
 
   const edit = ctx.edit
     ? `<div class="edit-row" role="group" aria-label="${esc(ctx.t("edit_mode"))}">
@@ -232,5 +243,5 @@ export function cardHTML(ctx, eid, pref) {
   return `<div class="ix-card size-${esc(pref.size || "m")} ${active ? "is-on" : ""} ${unavail ? "unavail" : ""} ${ctx.inert ? "inert" : ""}"
       data-eid="${esc(eid)}" data-card="${esc(type)}" data-mode="${esc(mode)}" style="--lvl:${lvl}">
     <div class="card-head">${icon(ic, type)}<div class="card-text"><div class="card-title" title="${esc(name)}">${esc(name)}</div>${status}</div>${parts.right ?? ""}</div>
-    ${parts.body ?? ""}${edit}</div>`;
+    ${parts.body ?? ""}${pwr}${edit}</div>`;
 }

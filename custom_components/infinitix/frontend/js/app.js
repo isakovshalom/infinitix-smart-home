@@ -186,15 +186,31 @@ export class InfinitixPanel extends HTMLElement {
     else if (c.theme.mode === "light") dark = false;
     else dark = typeof this._hass?.themes?.darkMode === "boolean" ? this._hass.themes.darkMode : !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
     const tpl = this._tpl();
-    if (tpl === "night" || tpl === "edge") dark = true;                       // the night template is a dark look by definition
+    if (tpl === "night" || tpl === "edge" || tpl === "obsidian") dark = true;
+    if (tpl === "soft" || tpl === "glass") dark = false;                      // these two are light looks by definition                       // the night template is a dark look by definition
     this.classList.toggle("dark", dark);
     requestAnimationFrame(() => this._paintBehind());
     this.classList.toggle("tpl-night", tpl === "night");
     this.classList.toggle("tpl-hotel", tpl === "hotel");
     this.classList.toggle("tpl-signature", tpl === "signature");
     this.classList.toggle("tpl-edge", tpl === "edge");
-    this.classList.toggle("no-anim", this._prefs?.anim === "off");
-    this.classList.toggle("compact", !!this._prefs?.compact);
+    const P = this._prefs || {};
+    this.classList.toggle("no-anim", P.anim === "off");
+    this.classList.toggle("reduce-anim", P.anim === "reduced");
+    this.classList.toggle("compact", !!P.compact || P.dens === "dense");
+    this.classList.toggle("roomy", P.dens === "roomy");
+    this.classList.toggle("hc", !!P.hc);
+    this.classList.toggle("tpl-soft", tpl === "soft");
+    this.classList.toggle("tpl-glass", tpl === "glass");
+    this.classList.toggle("tpl-obsidian", tpl === "obsidian");
+    const setv = (k, v) => (v == null ? this.style.removeProperty(k) : this.style.setProperty(k, v));
+    setv("--ix-fsx", P.fs && P.fs !== 100 ? String(P.fs / 100) : null);
+    setv("--ix-radius-lg", P.radius != null ? `${P.radius}px` : null);
+    setv("--ix-radius-md", P.radius != null ? `${Math.round(P.radius * 0.7)}px` : null);
+    setv("--ix-radius-sm", P.radius != null ? `${Math.max(4, Math.round(P.radius * 0.45))}px` : null);
+    setv("--ix-shadow", P.shadow != null ? ["none", "0 1px 4px rgba(0,0,0,.18)", null, "0 14px 38px rgba(0,0,0,.45)"][P.shadow] ?? null : null);
+    setv("--ix-card-min", { xs: "130px", s: "150px", l: "210px" }[P.csize] ?? null);
+    setv("--ix-touch", P.big ? "56px" : null);
     if (c.theme.accent) this.style.setProperty("--ix-accent", c.theme.accent); else this.style.removeProperty("--ix-accent");
   }
 
@@ -634,6 +650,8 @@ export class InfinitixPanel extends HTMLElement {
     switch (act) {
       case "toggle": {
         const on = domain === "media_player" ? st.state !== "off" : st.state === "on";
+        card?.classList?.add("pending");   // "sending…" until Home Assistant answers (the next render replaces the card)
+        clearTimeout(this._pendT); this._pendT = setTimeout(() => this.render?.(), 4000);
         return call(domain, on ? "turn_off" : "turn_on");
       }
       case "slider": {

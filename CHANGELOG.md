@@ -3,6 +3,18 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.30.0
+
+### Added
+- Three new design templates: **Soft** (warm sand, brown action buttons, green status), **Glass** (bright translucent glass,
+  always light) and **Obsidian** (black glass with an amber glow, always dark). Designed after the owner's reference renders,
+  drawn in CSS; no images were copied.
+- A wide action button on light, switch, outlet and fan cards (shown by the three new templates), a status pill with a dot,
+  a "Sending…" state until Home Assistant answers, and a feminine state word with the brightness for lights.
+- "My display and design" block on the design page: card size, density, corner radius, shadow, text size, animations in
+  three levels (normal / reduced / off), high contrast and large controls, with a sample card that follows each change.
+  Values are personal, clamped by the server and stored per user.
+
 ## 0.29.2
 
 ### Fixed

@@ -1632,7 +1632,7 @@ def ws_voice_test_entity(hass, connection, msg) -> None:
 
 
 # ------------------------------------------------------------------ design template (0.13.0)
-TEMPLATES = ("classic", "night", "hotel", "signature", "edge")
+TEMPLATES = ("classic", "night", "hotel", "signature", "edge", "soft", "glass", "obsidian")
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/template/set", vol.Required("template"): vol.In(TEMPLATES)})

@@ -70,3 +70,16 @@ async def test_personal_scenes_need_permission_and_drop_devices_the_user_cannot_
     ok = await _call(user_ws, 2, type="infinitix/prefs/set", prefs=body)
     saved = ok["result"]["prefs"]["scenes"][0]
     assert ok["success"] and saved["name"] == "Movie" and saved["actions"] == []  # this read-only user may not CONTROL anything in Home Assistant, so nothing is kept
+
+
+def test_appearance_prefs_are_clamped_and_defaulted():
+    """0.30.0: personal look values are clamped; anything unknown falls back to the default (never trusted)."""
+    v = prefs.valid({"template": "obsidian", "anim": "reduced", "csize": "xl", "dens": "roomy", "radius": 99, "shadow": -4, "fs": "big", "hc": 1, "big": True})
+    assert v["template"] == "obsidian" and v["anim"] == "reduced"
+    assert v["csize"] == "m" and v["dens"] == "roomy"
+    assert v["radius"] == 28 and v["shadow"] == 0 and v["fs"] == 100
+    assert v["hc"] is False and v["big"] is True          # only a real boolean counts
+    d = prefs.valid({})
+    assert d["radius"] is None and d["shadow"] is None and d["fs"] == 100 and d["csize"] == "m" and d["anim"] == "full"
+    assert prefs.valid({"anim": "bogus"})["anim"] == "full"
+    assert prefs.valid({"radius": True})["radius"] is None  # a boolean is not a number

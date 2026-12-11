@@ -5,7 +5,7 @@ import { defaultKind } from "./scenes.js";
 import { canArrange, canEditHome, displayName } from "./prefs.js";
 import { esc } from "./util.js";
 
-export const TEMPLATES = ["classic", "night", "hotel", "signature", "edge"];
+export const TEMPLATES = ["classic", "night", "hotel", "signature", "edge", "soft", "glass", "obsidian"];
 export const templateOf = (cfg) => (TEMPLATES.includes(cfg?.template) ? cfg.template : "classic");
 
 // colours used only to draw the small preview of each template
@@ -14,15 +14,18 @@ const PREVIEW = {
   night: { bg: "#020618", surface: "#0f172b", text: "#f4f9ff", line: "#1d293d", radius: 14 },
   hotel: { bg: "#ffffff", surface: "#ffffff", text: "#020618", line: "#cfdbe1", radius: 4 },
   edge: { bg: "radial-gradient(120% 90% at 80% 0%,#0d3a47,#04121c 70%)", surface: "linear-gradient(160deg,rgba(24,86,102,.55),rgba(8,32,44,.7))", text: "#e6faff", line: "rgba(0,202,236,.35)", radius: 18 },
+  soft: { bg: "#ece6e3", surface: "linear-gradient(#f5f1ee,#efeae7)", text: "#3a3532", line: "#d9d1cc", radius: 14 },
+  glass: { bg: "linear-gradient(145deg,#f4f1f7,#cfcbd8)", surface: "rgba(255,255,255,.7)", text: "#26232e", line: "rgba(255,255,255,.95)", radius: 16 },
+  obsidian: { bg: "radial-gradient(120% 80% at 50% 0%,#3a3436,#1d1b1d 70%)", surface: "linear-gradient(135deg,#34302f,#121112)", text: "#f5efe6", line: "rgba(255,190,110,.5)", radius: 18 },
   signature: { bg: "linear-gradient(160deg,#f4f6f8,#e4eef2)", surface: "linear-gradient(160deg,#ffffff,#eef6f8)", text: "#101c2c", line: "#d9e6eb", radius: 16 },
 };
 
 function preview(k) {
   const p = PREVIEW[k];
-  const card = (w) => `<span style="display:block;height:26px;width:${w};background:${p.surface};border:1px solid ${p.line};border-radius:${p.radius}px;${k === "signature" ? "box-shadow:0 6px 14px rgba(16,28,44,.14);" : ""}${k === "night" ? "box-shadow:0 0 12px rgba(0,202,236,.22);" : ""}${k === "edge" ? "box-shadow:0 0 14px rgba(0,202,236,.35),inset 0 1px 0 rgba(255,255,255,.12);" : ""}"></span>`;
+  const card = (w) => `<span style="display:block;height:26px;width:${w};background:${p.surface};border:1px solid ${p.line};border-radius:${p.radius}px;${k === "signature" ? "box-shadow:0 6px 14px rgba(16,28,44,.14);" : ""}${k === "night" ? "box-shadow:0 0 12px rgba(0,202,236,.22);" : ""}${k === "obsidian" ? "box-shadow:0 0 14px rgba(255,170,70,.45);" : ""}${k === "glass" ? "box-shadow:0 0 14px rgba(255,170,70,.3);" : ""}${k === "edge" ? "box-shadow:0 0 14px rgba(0,202,236,.35),inset 0 1px 0 rgba(255,255,255,.12);" : ""}"></span>`;
   return `<div class="tpl-prev" aria-hidden="true" style="background:${p.bg};border:1px solid ${p.line}">
     <span class="tpl-prev-bar" style="background:${p.surface};border-block-end:1px solid ${p.line}"><i style="background:#00caec"></i><b style="background:${p.text};opacity:.55"></b></span>
-    <span class="tpl-prev-body">${k === "hotel" ? card("100%") + card("100%") : k === "signature" || k === "edge" ? card("100%") + card("48%") + card("48%") : card("48%") + card("48%")}<span style="display:block;height:8px;width:38%;background:#00caec;border-radius:${p.radius}px"></span></span></div>`;
+    <span class="tpl-prev-body">${k === "hotel" ? card("100%") + card("100%") : k === "signature" || k === "edge" || k === "soft" || k === "glass" || k === "obsidian" ? card("100%") + card("48%") + card("48%") : card("48%") + card("48%")}<span style="display:block;height:8px;width:38%;background:#00caec;border-radius:${p.radius}px"></span></span></div>`;
 }
 
 function picRows(app) {
@@ -34,6 +37,30 @@ function picRows(app) {
   }).join("");
 }
 const t_ = (app, set) => app.t(set ? "dz_pic_set" : "dz_pic_default");
+
+const P = (app) => app._prefs || {};
+const segRow = (app, label, k, opts, cur) => `<div class="field"><span class="label">${esc(label)}</span><div class="seg-row" role="group" aria-label="${esc(label)}">${opts.map(([v, tx]) =>
+  `<button class="seg" data-act="ed-pref" data-k="${k}" data-v="${esc(v)}" aria-pressed="${String(cur) === String(v)}">${esc(tx)}</button>`).join("")}</div></div>`;
+const rangeRow = (app, label, k, min, max, step, cur, unit) => `<div class="field"><label class="label" for="lk-${k}">${esc(label)}: <b>${cur == null ? esc(app.t("dz_default")) : cur + unit}</b></label>
+  <input id="lk-${k}" type="range" class="lk-range" data-act="ed-pref" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${cur ?? Math.round((min + max) / 2)}"></div>`;
+const swRow = (app, label, note, k, on) => `<label class="row lk-sw" style="min-height:48px"><input type="checkbox" class="chk" data-act="ed-pref" data-k="${k}" ${on ? "checked" : ""}> <span>${esc(label)}<small class="muted" style="display:block">${esc(note)}</small></span></label>`;
+
+/** 0.30.0: one block with everything personal about how things look; the sample card below it follows every change at once. */
+function lookSection(app) {
+  const { t } = app, p = P(app);
+  const sample = (on, ic, nm, st, body) => `<div class="ix-card size-m ${on ? "is-on" : ""} inert" data-card="${ic}" style="--lvl:70"><div class="card-head"><span class="ico">${ic === "light" ? "💡" : "▤"}</span><div class="card-text"><div class="card-title">${esc(nm)}</div><div class="card-state"><span class="st-dot"></span><span class="st-txt">${esc(st)}</span></div></div></div>${body}</div>`;
+  return `<h3>${esc(t("dz_look"))}</h3>
+    ${segRow(app, t("dz_cardsize"), "csize", [["xs", t("dz_xs")], ["s", t("dz_s")], ["m", t("dz_m")], ["l", t("dz_l")]], p.csize || "m")}
+    ${segRow(app, t("dz_dens"), "dens", [["dense", t("dz_dense")], ["auto", t("dz_auto")], ["roomy", t("dz_roomy")]], p.dens || "auto")}
+    ${rangeRow(app, t("dz_radius"), "radius", 4, 28, 2, p.radius ?? null, "px")}
+    ${segRow(app, t("dz_shadow"), "shadow", [[0, t("dz_sh0")], [1, t("dz_sh1")], [2, t("dz_sh2")], [3, t("dz_sh3")]], p.shadow ?? 2)}
+    ${rangeRow(app, t("dz_fs"), "fs", 85, 140, 5, p.fs ?? 100, "%")}
+    ${segRow(app, t("dz_anim"), "anim", [["full", t("dz_anim_full")], ["reduced", t("dz_anim_red")], ["off", t("dz_anim_off")]], p.anim || "full")}
+    <p class="muted small">${esc(t("dz_anim_note"))}</p>
+    ${swRow(app, t("dz_hc"), t("dz_hc_d"), "hc", p.hc)}${swRow(app, t("dz_big"), t("dz_big_d"), "big", p.big)}
+    <h3>${esc(t("dz_sample"))}</h3>
+    <div class="grid lk-sample">${sample(true, "light", t("dz_sample_light"), t("st_on_f") + " · 70%", `<button class="pwr" tabindex="-1"><span>${esc(t("ed_a_off"))}</span></button>`)}${sample(false, "cover", t("dz_sample_blind"), t("close"), "")}</div>`;
+}
 
 export function renderDesignPage(app) {
   const { t } = app, cur = templateOf(app._cfg);
@@ -48,8 +75,7 @@ export function renderDesignPage(app) {
     ${canArrange(app) ? `<h2>${esc(t("dz_mine"))}</h2><p class="muted small">${esc(t("dz_mine_note"))}</p>
       <div class="field"><label class="label" for="dz-name">${esc(t("dz_name"))}</label><input id="dz-name" class="input" maxlength="30" value="${esc(app._prefs?.name || "")}" placeholder="${esc(displayName(app))}" data-act="ed-pref" data-k="name"></div>
       <div class="field"><label class="label">${esc(t("dz_mine_tpl"))}</label><select class="input" data-act="ed-pref" data-k="template"><option value="">${esc(t("dz_mine_same"))}</option>${TEMPLATES.map((k) => `<option value="${k}" ${app._prefs?.template === k ? "selected" : ""}>${esc(t(`dz_${k}`))}</option>`).join("")}</select></div>
-      <label class="row" style="min-height:44px"><input type="checkbox" class="chk" data-act="ed-pref" data-k="anim" ${app._prefs?.anim === "off" ? "" : "checked"}> ${esc(t("dz_anim"))}</label>
-      <label class="row" style="min-height:44px"><input type="checkbox" class="chk" data-act="ed-pref" data-k="compact" ${app._prefs?.compact ? "checked" : ""}> ${esc(t("dz_compact"))}</label>
+      ${lookSection(app)}
       <div class="row" style="justify-content:flex-start">${canEditHome(app) ? `<button class="btn" data-act="ed-toggle">${esc(t("ed_mode"))}</button>` : ""}<button class="btn" data-act="ed-reset-all">${esc(t("dz_reset"))}</button></div>` : ""}
     ${canEdit(app) ? `<h2>${esc(t("dz_pics"))}</h2><div class="row">
       <button class="btn" data-act="ig-edit" data-ik="home:main" data-in="${esc(t("dz_banner"))}" data-kind="facade">${esc(t("dz_banner"))}</button>
