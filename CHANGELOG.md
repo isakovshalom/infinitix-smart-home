@@ -3,6 +3,15 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.30.1
+
+### Added
+- LANBON panels (L8, L10): the add-devices page has a LANBON section with the state of each panel (connected, not
+  responding, new token needed), entity counts and links to add or manage it in Home Assistant. LANBON devices are listed and
+  can be named and put in a room like Matter and Zigbee devices. The technician dashboard shows a warning when a panel
+  is not responding or its token was rejected. The panel token is typed only in Home Assistant's own flow.
+  See `docs/LANBON_HE.md`. Not tested against a real panel.
+
 ## 0.30.0
 
 ### Added

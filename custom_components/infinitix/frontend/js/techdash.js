@@ -24,11 +24,16 @@ export function renderTechDashboard(app, panels) {
   const nav = `<nav class="td-side" aria-label="${esc(t("st_tech"))}">${navBtn("dash", t("td_title"))}<button class="td-nav" data-act="s-wizard">${esc(t("reopen_wizard"))}</button>
     ${navBtn("assets", t("td_assets"))}${navBtn("tools", t("td_tools"))}${navBtn("settings", t("td_settings"))}
     ${app._tech?.has_password ? `<button class="td-nav" data-act="tl-lock">${esc(t("tl_leave"))}</button>` : `<button class="td-nav" data-act="s-tab" data-tab="">${esc(t("back"))}</button>`}</nav>`;
+  if (app._pairSt === undefined) { // LANBON (and other pairing) state, fetched once; a banner appears only when a panel needs attention
+    app._pairSt = null;
+    app.callWS({ type: "infinitix/pairing/status" }).then((r) => { app._pairSt = r; if (r?.lanbon?.problem) app.render(); }).catch(() => {});
+  }
+  const lbBad = app._pairSt?.lanbon?.problem ? `<div class="note" role="alert"><b>LANBON</b> – ${esc(t("td_lb_problem"))} <button class="btn" data-act="s-pairing">${esc(t("td_lb_open"))}</button></div>` : "";
   let main;
   if (tab === "dash") {
     const next = done < total ? names[done] : "";
     main = `<section class="td-hero"><h1>${esc(t("td_title"))}</h1><p>${esc(c.home.name || t("td_noname"))} · ${esc(t("td_sub"))}</p></section>
-      <div class="td-kpis"><div class="td-kpi"><b>${ents.length}</b><span>${esc(t("td_k_devices"))}</span></div><div class="td-kpi"><b>${free}</b><span>${esc(t("td_k_free"))}</span></div>
+      ${lbBad}<div class="td-kpis"><div class="td-kpi"><b>${ents.length}</b><span>${esc(t("td_k_devices"))}</span></div><div class="td-kpi"><b>${free}</b><span>${esc(t("td_k_free"))}</span></div>
         <div class="td-kpi"><b>${done}</b><span>${esc(t("td_k_done"))}</span></div><div class="td-kpi"><b>${total - done}</b><span>${esc(t("td_k_open"))}</span></div></div>
       <div class="panel"><h2 style="margin-block-start:0">${esc(t("td_active"))}</h2>
         <p>${esc(done >= total ? t("td_complete") : t("td_stage", { n: done + 1, total, name: next }))}</p>

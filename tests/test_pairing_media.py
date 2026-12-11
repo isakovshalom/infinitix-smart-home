@@ -73,3 +73,22 @@ async def test_pairing_and_media_commands_admin_only(hass, hass_ws_client, hass_
     admin = await hass_ws_client(hass)
     await admin.send_json({"id": 1, "type": "infinitix/pairing/status"})
     assert (await admin.receive_json())["success"]
+
+
+async def test_lanbon_status_reports_entries_without_secrets(hass):
+    """0.31.0: the LANBON panel state is read from Home Assistant's config entries; host and token never leave the server."""
+    from homeassistant.config_entries import ConfigEntryState
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    assert pairing.async_status(hass)["lanbon"] == {"entries": [], "problem": False}
+    ok = MockConfigEntry(domain="lanbon", title="L8 salon", data={"host": "10.0.0.7", "token": "SECRET"})
+    bad = MockConfigEntry(domain="lanbon", title="L10 kitchen", data={"host": "10.0.0.8", "token": "SECRET2"})
+    ok.add_to_hass(hass)
+    bad.add_to_hass(hass)
+    ok.mock_state(hass, ConfigEntryState.LOADED)
+    bad.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    st = pairing.async_status(hass)["lanbon"]
+    by = {e["title"]: e for e in st["entries"]}
+    assert by["L10 kitchen"]["problem"] is True and by["L10 kitchen"]["state"] == "setup_retry"
+    assert by["L8 salon"]["problem"] is False and st["problem"] is True
+    assert "SECRET" not in str(st) and "10.0.0" not in str(st)

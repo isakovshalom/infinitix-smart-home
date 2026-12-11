@@ -83,7 +83,14 @@ export function renderPairing(app) {
         <div class="row"><input id="pr-topic" class="input" dir="ltr" value="zigbee2mqtt" style="max-width:240px" aria-label="${esc(t("pr_z2m_topic"))}" maxlength="64">
         <button class="btn primary" data-act="pr-z2m" ${s.busy ? "disabled" : ""}>${esc(t("pr_open_network"))}</button></div>`
         : `<p class="note">${esc(t("pr_mqtt_missing"))} ${add("mqtt")}</p>`}
-      ${countLine("mqtt")}</div>`;
+      ${countLine("mqtt")}</div>
+    <div class="panel"><h2 style="margin-block-start:0">LANBON</h2>
+      <p class="muted small">${esc(t("pr_lb_hint"))}</p>
+      ${(st.lanbon?.entries || []).length ? `<ul class="lb-list">${st.lanbon.entries.map((e) => `<li class="${e.problem ? "lb-bad" : ""}"><b>${esc(e.title)}</b>
+        <span class="muted small">${esc(e.reauth ? t("pr_lb_reauth") : t(`pr_lb_${e.state}`) || e.state)} · ${esc(t("pr_lb_ents", { n: e.entities, bad: e.unavailable }))}</span></li>`).join("")}</ul>
+        <p class="muted small"><a href="/config/integrations/integration/lanbon" target="_top">${esc(t("pr_lb_manage"))}</a> · ${add("lanbon")}</p>`
+        : `<p class="note">${esc(t("pr_lb_missing"))} ${add("lanbon")}</p>`}
+      ${countLine("lanbon")}</div>`;
     if (joining) html += `<div class="panel"><p role="status"><b>${esc(t("pr_joining"))}</b> ${esc(t("pr_joining_hint"))}</p></div>`;
     html += `<div class="panel"><h2 style="margin-block-start:0">${esc(t("pr_new"))}</h2>${fresh.length
       ? `<div class="elist">${fresh.map((d) => devRow(d, true)).join("")}</div>`

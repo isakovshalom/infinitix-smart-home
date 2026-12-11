@@ -1035,4 +1035,9 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 :host(.tpl-obsidian) .ix-card { background: radial-gradient(130% 90% at 0% 0%, #34302f, #121112 60%); }
 :host(.tpl-obsidian) .ix-card.is-on { border-color: rgba(255, 190, 110, .45); box-shadow: 0 18px 40px rgba(0, 0, 0, .6), 0 10px 30px -10px rgba(255, 170, 70, .7); }
 :host(.tpl-obsidian) .ix-card.is-on .card-head > .ico { filter: drop-shadow(0 0 6px var(--nx-glow)); }
+
+/* ---- LANBON pairing panel (0.31.0) ---- */
+.lb-list { list-style: none; margin: 0 0 var(--ix-sp-2); padding: 0; display: grid; gap: var(--ix-sp-2); }
+.lb-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ix-sp-2); padding: var(--ix-sp-2) var(--ix-sp-3); border-radius: var(--ix-radius-md); background: var(--ix-surface-2); }
+.lb-list li.lb-bad { border: 1px solid var(--ix-warn); }
 `;

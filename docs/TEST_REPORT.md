@@ -1,3 +1,7 @@
+## 0.30.1 — LANBON panels (L8, L10)
+**Verified:** pytest 188 (new: LANBON state from config entries, no host or token in the answer), node 66; live HA 2026.11.1: the add-devices page shows the LANBON section ("not set up" state) and the status command answers; no page errors.
+**Not verified:** a real LANBON panel or the LANBON integration itself; the entry list and the technician banner were not rendered with a real problem entry; the `/config/integrations/dashboard/add?domain=lanbon` link was not followed in Home Assistant's frontend; scenes and light-type cards from a real panel; reauthentication.
+
 # INFINITIX Smart Home 0.2.0 – test report
 
 Date: 2026-11-14. HA versions tested: **2026.2.3** (Python 3.13) and **2026.11.1** (Python 3.14, live instance only). Unit tests: 2026.2.3 and 2026.10.4.

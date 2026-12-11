@@ -5,6 +5,9 @@ INFINITIX does not speak Matter or Zigbee itself; it drives Home Assistant's own
 * Matter    - the admin panel calls HA's ``matter/commission`` / ``matter/commission_on_network``
               websocket commands directly (they exist only when the Matter integration and its
               server are set up); this module only reports whether Matter is available.
+* LANBON    - the community integration for LANBON panels (L8, L10, ...).  Credentials (the panel token) are typed only
+              in Home Assistant's own config flow; this module reports the state of its config entries and any re-authentication
+              Home Assistant is waiting for, and its devices appear in the same list as the other protocols.
 * Zigbee    - ZHA: the ``zha.permit`` service opens the network for joining (HA's own service).
 * Zigbee2MQTT - publishes ``{"time": N}`` to ``<base>/bridge/request/permit_join`` through HA's
               ``mqtt.publish`` service (Zigbee2MQTT's documented request topic; unverified on a
@@ -22,7 +25,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
-PROTOCOL_DOMAINS = ("matter", "zha", "mqtt")
+PROTOCOL_DOMAINS = ("matter", "zha", "mqtt", "lanbon")
 _BASE_TOPIC = re.compile(r"^[A-Za-z0-9_\-/]{1,64}$")
 DURATION_MAX = 254
 
@@ -36,6 +39,37 @@ class PairingError(Exception):
 
 def _loaded(hass: HomeAssistant, domain: str) -> bool:
     return any(e.state.value == "loaded" for e in hass.config_entries.async_entries(domain))
+
+
+LANBON_PROBLEM_STATES = ("setup_error", "setup_retry", "failed_unload", "migration_error")
+
+
+def lanbon_status(hass: HomeAssistant) -> dict[str, Any]:
+    """State of the LANBON config entries (no host, token or any other secret is returned)."""
+    flows = hass.config_entries.flow.async_progress_by_handler("lanbon")
+    reauth = {f.get("context", {}).get("entry_id") for f in flows if f.get("context", {}).get("source") == "reauth"}
+    ent_reg = er.async_get(hass)
+    entries: list[dict[str, Any]] = []
+    for entry in hass.config_entries.async_entries("lanbon"):
+        mine = [e for e in er.async_entries_for_config_entry(ent_reg, entry.entry_id) if not e.disabled]
+        gone = 0
+        for e in mine:
+            st = hass.states.get(e.entity_id)
+            if st is None or st.state == "unavailable":
+                gone += 1
+        state = entry.state.value
+        entries.append(
+            {
+                "entry_id": entry.entry_id,
+                "title": entry.title,
+                "state": state,
+                "reauth": entry.entry_id in reauth,
+                "problem": entry.entry_id in reauth or state in LANBON_PROBLEM_STATES or (state == "loaded" and bool(mine) and gone == len(mine)),
+                "entities": len(mine),
+                "unavailable": gone,
+            }
+        )
+    return {"entries": entries, "problem": any(x["problem"] for x in entries)}
 
 
 def async_status(hass: HomeAssistant) -> dict[str, Any]:
@@ -72,6 +106,7 @@ def async_status(hass: HomeAssistant) -> dict[str, Any]:
         "matter": _loaded(hass, "matter"),
         "zha": hass.services.has_service("zha", "permit"),
         "mqtt": hass.services.has_service("mqtt", "publish"),
+        "lanbon": lanbon_status(hass),
         "devices": devices,
     }
 
