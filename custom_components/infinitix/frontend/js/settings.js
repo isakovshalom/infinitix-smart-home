@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.29.0";
+const FRONTEND_VERSION = "0.29.1";
 
 export async function openSettings(app) {
   app._stTab = ""; app._view = { name: "settings" };
@@ -205,7 +205,7 @@ export async function settingsAct(app, act, el) {
       if (app._tech?.admin) return techLoginModal(app, () => { app._stTab = "tech"; app.render(); });  // the technician password is asked here
       return app.toast(t("admin_only"), true);
     }
-    case "s-ha-dash": {  // a regular Home Assistant dashboard that shows INFINITIX, so it appears in the "default dashboard" list (0.29.0); uses HA's own admin commands
+    case "s-ha-dash": {  // a regular Home Assistant dashboard that shows INFINITIX, so it appears in the "default dashboard" list (0.29.1); uses HA's own admin commands
       try {
         const list = await app.callWS({ type: "lovelace/dashboards/list" });
         if (!list.some((d) => d.url_path === "infinitix-pro")) await app.callWS({ type: "lovelace/dashboards/create", url_path: "infinitix-pro", mode: "storage", title: "INFINITIX PRO", icon: "mdi:home-automation", show_in_sidebar: false, require_admin: false });

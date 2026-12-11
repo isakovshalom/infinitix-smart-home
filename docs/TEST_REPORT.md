@@ -24,6 +24,12 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.29.1 — white strip, menu
+
+**Verified (live HA, desktop browser at phone width):** the page behind the panel (html/body) is painted in the panel's background and restored when leaving; the "technician entry" item is gone from the menu (technician access stays in Settings → technician settings).
+
+**Not verified:** the white strip on a real phone / HA companion app (depends on its safe-area handling; the fix paints html, body and theme-color, not the app's native status bar).
+
 ## 0.29.0 — technician dashboard, seven-stage wizard, property structure, picture icons
 
 **Verified (pytest 157, node 61; live HA 2026.11.1 at phone width):**

@@ -116,6 +116,7 @@ export class InfinitixPanel extends HTMLElement {
     this._camTimer = setInterval(() => this._refreshCameras(), 10000);
   }
   disconnectedCallback() {
+    this._unpaintBehind();
     clearInterval(this._clock); clearInterval(this._camTimer);
     window.removeEventListener("resize", this._onResize); document.removeEventListener("keydown", this._onDocKey); document.removeEventListener("visibilitychange", this._onVis); clearTimeout(this._rz);
     try { this._unsubRegistry?.(); } catch { /* ignore */ }
@@ -161,6 +162,22 @@ export class InfinitixPanel extends HTMLElement {
   _tpl() { return (!this._wiz && myTemplate(this)) || templateOf(this.effectiveCfg() || this._cfg); }
   /** The configuration as this user sees it (order, hidden rooms, names, personal rooms). */
   _vcfg() { return this._wiz || !this._prefs ? this._cfg : personalize(this._cfg, this._prefs, this._pedit); }
+  /** The phone's status-bar / notch strip and any gap under the panel show the page behind it (white in Home Assistant's light theme):
+   *  paint it in the panel's own background while the panel is open, and put it back when the panel is left (0.29.1). */
+  _paintBehind() {
+    const bg = getComputedStyle(this).getPropertyValue("--ix-bg").trim();
+    if (!bg || !this.isConnected) return;
+    this._behind ||= { html: document.documentElement.style.backgroundColor, body: document.body.style.backgroundColor, meta: document.querySelector('meta[name="theme-color"]')?.content };
+    document.documentElement.style.backgroundColor = bg; document.body.style.backgroundColor = bg;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+  }
+  _unpaintBehind() {
+    if (!this._behind) return;
+    document.documentElement.style.backgroundColor = this._behind.html; document.body.style.backgroundColor = this._behind.body;
+    if (this._behind.meta) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", this._behind.meta);
+    this._behind = null;
+  }
+
   applyTheme() {
     const c = this.effectiveCfg();
     if (!c) return;
@@ -171,6 +188,7 @@ export class InfinitixPanel extends HTMLElement {
     const tpl = this._tpl();
     if (tpl === "night" || tpl === "edge") dark = true;                       // the night template is a dark look by definition
     this.classList.toggle("dark", dark);
+    requestAnimationFrame(() => this._paintBehind());
     this.classList.toggle("tpl-night", tpl === "night");
     this.classList.toggle("tpl-hotel", tpl === "hotel");
     this.classList.toggle("tpl-signature", tpl === "signature");
