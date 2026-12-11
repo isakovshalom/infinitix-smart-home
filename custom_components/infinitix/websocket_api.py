@@ -44,7 +44,7 @@ from .discovery import (
     propose_config,
 )
 from .portability import apply_import, export_config, plan_import, validate_export
-from . import alarms, lists, media, music, pairing, secretary, technician, user_notify
+from . import alarms, lists, media, music, pairing, propmap, secretary, technician, user_notify
 from .auditlog import CATEGORIES as AUDIT_CATEGORIES
 from .validation import MAX_ALIASES, ConfigError, validate_aliases, validate_config, validate_scenarios, validate_user_notify
 
@@ -235,6 +235,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_scenarios_add,
         ws_scenarios_run,
         ws_floors,
+        ws_propmap_set,
         ws_secretary_list,
         ws_secretary_save,
         ws_secretary_delete,
@@ -328,6 +329,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["permissions"] = _manager(hass).data.get("permissions", permissions.valid(None))  # edited only via infinitix/permissions/*
     clean["user_prefs"] = _manager(hass).data.get("user_prefs", {})
     clean["images"] = _manager(hass).data.get("images", {})  # edited only via infinitix/image/* and the upload view
+    clean["property_map"] = _manager(hass).data.get("property_map", {})  # edited only via infinitix/propmap/set
     clean["template"] = _manager(hass).data.get("template", "classic")  # edited only via infinitix/template/set
     clean["voice_assistant"] = _manager(hass).data.get("voice_assistant", voice_assistant.default_voice())  # edited only via infinitix/voice/*
     clean["shopping_aliases"] = _manager(hass).data.get("shopping_aliases", [])  # edited only via infinitix/shopping/learn|forget
@@ -1860,6 +1862,24 @@ async def ws_secretary_member_delete(hass, connection, msg) -> None:
     await sec.async_save()
     _note(hass, connection, "config", "secretary/member_delete")
     connection.send_result(msg["id"], {"deleted": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/propmap/set", vol.Required("floor"): str, vol.Required("map"): dict})
+@_require_tech
+@websocket_api.async_response
+async def ws_propmap_set(hass, connection, msg) -> None:
+    """Save where the devices of one floor sit on the map (administrator with the technician login)."""
+    if not propmap.FLOOR_RE.match(msg["floor"]):
+        connection.send_error(msg["id"], "invalid_floor", "invalid floor id")
+        return
+    manager = _manager(hass)
+    maps = manager.data.setdefault("property_map", {})
+    if msg["floor"] not in maps and len(maps) >= propmap.MAX_FLOORS:
+        connection.send_error(msg["id"], "too_many", "too many floors")
+        return
+    maps[msg["floor"]] = propmap.valid_floor(msg["map"])
+    await manager.async_save()
+    connection.send_result(msg["id"], {"map": maps[msg["floor"]]})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/floors"})

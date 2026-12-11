@@ -3,6 +3,20 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.31.0
+
+### Added
+- Property map: a new page (More menu → "Property map") with the INFINITIX PRO layout. Header with a greeting to the signed-in
+  user, clock, Hebrew and Gregorian date and weather; six quick tiles on the right (lights, blinds, cameras, air conditioning,
+  scenarios, alarm) that open the matching page; a recent-activity list; the map in the middle with a zone filter, zoom and floor
+  tabs; a panel for the selected room.
+- Two ways to show a floor: an automatic drawing made from its rooms, or your own plan picture (tab "Home plan"). The picture
+  can be replaced at any time with the picture editor.
+- An administrator with the technician login can place devices on the map by dragging them from a tray (lights, blinds,
+  cameras, air conditioning, locks), move them, remove them, and turn a camera's direction. Everyone signed in sees the map;
+  a tap opens a small panel to switch a light, open or close a blind, or open a camera view.
+- New command `infinitix/propmap/set` (administrator + technician unlock). Plan pictures use the key `map:<floor>`.
+
 ## 0.30.1
 
 ### Added

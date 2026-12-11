@@ -16,6 +16,7 @@ import { iconPicker } from "./icongrid.js";
 import { startWizard, renderWizard, wizardAct, wizardField, wizardWorkChanged } from "./wizard.js";
 import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.js";
 import { renderPairingPage, pairingAct } from "./pairing.js";
+import { renderPropMap, propmapAct, bindPropMap } from "./propmap.js";
 import { renderMediaPage, mediaAct } from "./media.js";
 import { renderAlarmPage, alarmAct } from "./alarm.js";
 import { renderPricesPage, pricesAct } from "./prices.js";
@@ -80,7 +81,7 @@ export class InfinitixPanel extends HTMLElement {
     this._app.addEventListener("change", (e) => this._onChange(e));
     this._app.addEventListener("input", (e) => this._onInput(e));
     this._overlay.addEventListener("click", (e) => this._onOverlay(e));
-    bindEditor(this); bindPrefs(this); bindDrag(this); this._prefs = null; this._pedit = false;
+    bindEditor(this); bindPrefs(this); bindPropMap(this); bindDrag(this); this._prefs = null; this._pedit = false;
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); }
       else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
@@ -363,6 +364,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "cameras" && this._isAdmin) content = renderCamerasPage(this);
     else if (v === "scenarios") content = renderScenariosPage(this);
     else if (v === "pairing" && this._isAdmin) content = renderPairingPage(this);
+    else if (v === "propmap") content = renderPropMap(this);
     else if (v === "media" && this._isAdmin) content = renderMediaPage(this);
     else if (v === "alarm" && this._isAdmin) content = renderAlarmPage(this);
     else if (v === "rooms") content = roomsPageHTML(this, cfg);
@@ -393,7 +395,7 @@ export class InfinitixPanel extends HTMLElement {
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(r.icon || "mdi:door", "generic")}</span><span>${esc(roomName(r, t))}</span></button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon("mdi:home-variant-outline", "generic")}</span><span>${esc(t("home"))}</span></button>`;
     const deskTabs = mode === "desktop" && !rail && !stage;
-    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
+    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "propmap" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
@@ -581,6 +583,8 @@ export class InfinitixPanel extends HTMLElement {
     if (act === "ss-q") return undefined;  // typing is handled by _onInput; the box keeps its focus
     if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
     if (act === "cc-open") return this._go({ name: "cameracenter" });
+    if (act === "pmap") return propmapAct(this, el);
+    if (act === "pmv-open") return this._go({ name: "propmap" });
     if (act === "en-open") return this._go({ name: "energy" });
     if (act === "cc-refresh") return refreshCameras(this);
     if (act === "sp-set") { this._space = el.value; return this.render(); }
