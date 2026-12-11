@@ -17,6 +17,7 @@ import { UNASSIGNED, roomName, entitiesOfRoom, visibleEntities, isIncluded } fro
 import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from "./picker.js";
 import { homeHTML, roomHTML } from "./dashboard.js";
 import { icon } from "./cards.js";
+import { eyeBtn } from "./techlogin.js";
 
 const TOTAL = 10;
 const ROOMS_STEP = 1, REVIEW_STEP = 5;
@@ -176,8 +177,8 @@ function stepHome(app, wz) {
     <div class="field"><span class="label">${esc(t("screen_type"))}</span><div class="choice-grid">
       ${choice("w-screen", "mobile", h.screen, t("screen_mobile"))}${choice("w-screen", "tablet", h.screen, t("screen_tablet"))}${choice("w-screen", "desktop", h.screen, t("screen_desktop"))}</div></div>
     <div class="field"><span class="label">${esc(t("tl_wiz_title"))}</span><p class="muted small">${esc(t("tl_wiz_note"))}</p>
-      <input class="input" type="password" autocomplete="new-password" minlength="6" maxlength="128" data-field="wz.tpw" placeholder="${esc(t("tl_wiz_pw"))}" value="${esc(wz.tpw || "")}" style="margin-block-end:8px">
-      <input class="input" type="password" autocomplete="new-password" maxlength="128" data-field="wz.tpw2" placeholder="${esc(t("tl_wiz_pw2"))}" value="${esc(wz.tpw2 || "")}">
+      <div class="pw-wrap" style="margin-block-end:8px"><input class="input" type="password" autocomplete="new-password" minlength="6" maxlength="128" data-field="wz.tpw" placeholder="${esc(t("tl_wiz_pw"))}" value="${esc(wz.tpw || "")}">${eyeBtn(t("tl_show"))}</div>
+      <div class="pw-wrap"><input class="input" type="password" autocomplete="new-password" maxlength="128" data-field="wz.tpw2" placeholder="${esc(t("tl_wiz_pw2"))}" value="${esc(wz.tpw2 || "")}">${eyeBtn(t("tl_show"))}</div>
       ${wz.tpw && wz.tpw.length < 6 ? `<p class="note">${esc(t("tl_short", { n: 6 }))}</p>` : wz.tpw2 && wz.tpw !== wz.tpw2 ? `<p class="note">${esc(t("tl_mismatch"))}</p>` : ""}</div></div>`;
 }
 

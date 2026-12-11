@@ -933,4 +933,8 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .ic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: var(--ix-sp-2); max-height: 220px; overflow-y: auto; padding: var(--ix-sp-1); }
 .ic-b { min-height: 48px; border-radius: var(--ix-radius-md); border: 1px solid var(--ix-border); background: transparent; color: var(--ix-text); display: grid; place-items: center; cursor: pointer; font-size: 22px; }
 .ic-b[aria-pressed="true"] { border-color: var(--ix-accent, #00caec); background: color-mix(in srgb, var(--ix-accent, #00caec) 22%, transparent); outline: 2px solid var(--ix-accent, #00caec); }
+
+.pw-wrap{position:relative;display:flex;align-items:center}.pw-wrap .input{flex:1;padding-inline-end:44px}
+.pw-eye{position:absolute;inset-inline-end:6px;border:0;background:transparent;font-size:18px;min-width:36px;min-height:36px;cursor:pointer;opacity:.7;color:inherit}
+.pw-eye[aria-pressed="true"]{opacity:1}.pw-eye:focus-visible{outline:2px solid var(--ix-accent);border-radius:8px}
 `;

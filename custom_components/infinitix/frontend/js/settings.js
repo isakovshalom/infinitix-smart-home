@@ -17,7 +17,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.28.1";
+const FRONTEND_VERSION = "0.28.2";
 
 export async function openSettings(app) {
   app._stTab = ""; app._view = { name: "settings" };
@@ -83,6 +83,7 @@ function renderTechSettings(app) {
       <label class="row"><input type="checkbox" class="chk" data-act="s-hidenav" ${c.tablet.hide_nav ? "checked" : ""}> ${esc(t("hide_nav"))}</label>
       <p class="muted small">${esc(t("sidebar_hint"))}</p>
       <button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button></div>
+    <div class="panel"><h2 style="margin-block-start:0">${esc(t("hd_title"))}</h2><p class="muted">${esc(t("hd_note"))}</p><button class="btn primary" data-act="s-ha-dash">${esc(t("hd_btn"))}</button></div>
     ${techPasswordPanel(app)}
     ${renderAuditPanel(app)}
 
@@ -196,6 +197,15 @@ export async function settingsAct(app, act, el) {
       if (tab !== "tech" || app._isAdmin) { app._stTab = tab; return app.render(); }
       if (app._tech?.admin) return techLoginModal(app, () => { app._stTab = "tech"; app.render(); });  // the technician password is asked here
       return app.toast(t("admin_only"), true);
+    }
+    case "s-ha-dash": {  // a regular Home Assistant dashboard that shows INFINITIX, so it appears in the "default dashboard" list (0.28.2); uses HA's own admin commands
+      try {
+        const list = await app.callWS({ type: "lovelace/dashboards/list" });
+        if (!list.some((d) => d.url_path === "infinitix-pro")) await app.callWS({ type: "lovelace/dashboards/create", url_path: "infinitix-pro", mode: "storage", title: "INFINITIX PRO", icon: "mdi:home-automation", show_in_sidebar: false, require_admin: false });
+        await app.callWS({ type: "lovelace/config/save", url_path: "infinitix-pro", config: { title: "INFINITIX PRO", views: [{ title: "INFINITIX", path: "home", panel: true, cards: [{ type: "iframe", url: "/infinitix", aspect_ratio: "100%" }] }] } });
+        app.toast(t("hd_done"));
+      } catch (err) { app.toast(err?.message || String(err), true); }
+      return;
     }
     case "s-lang": c.home.language = el.value; app._pickLang(null); app.setLang(el.value); app.persistSoon(); return app.render();
     case "s-screen": c.home.screen = el.value; return app.persistSoon();

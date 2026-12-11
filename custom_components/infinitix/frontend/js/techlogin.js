@@ -12,7 +12,22 @@ const errText = (app, err) => {
   return err?.message || String(err);
 };
 
-const field = (id, label, extra = "") => `<div class="field"><label class="label" for="${id}">${esc(label)}</label><input id="${id}" class="input" data-mf="${id}" type="password" autocomplete="off" ${extra}></div>`;
+/** Show / hide a password: one delegated listener (works inside the shadow DOM) flips the neighbouring input. */
+export const eyeBtn = (label) => `<button type="button" class="pw-eye" data-pw-eye aria-pressed="false" aria-label="${esc(label)}" title="${esc(label)}">👁</button>`;
+if (typeof document !== "undefined" && !globalThis.__ixPwEye) {
+  globalThis.__ixPwEye = true;
+  document.addEventListener("click", (e) => {
+    const b = e.composedPath().find((n) => n?.dataset && "pwEye" in n.dataset);
+    if (!b) return;
+    const inp = b.parentElement?.querySelector("input");
+    if (!inp) return;
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    b.setAttribute("aria-pressed", String(show));
+  }, true);
+}
+
+const field = (id, label, extra = "", t = (k) => k) => `<div class="field"><label class="label" for="${id}">${esc(label)}</label><div class="pw-wrap"><input id="${id}" class="input" data-mf="${id}" type="password" autocomplete="off" ${extra}>${eyeBtn(t("tl_show"))}</div></div>`;
 
 /** Ask for the password; resolves true when the technician is unlocked. */
 export function techLoginModal(app, after) {
@@ -20,7 +35,7 @@ export function techLoginModal(app, after) {
   app.render(); // the ☰ drawer was just closed by the click; redraw so it does not stay over the dialog
   app.openModal({
     title: t("tl_title"),
-    body: `<p class="muted small">${esc(t("tl_note"))}</p>${field("pw", t("tl_password"))}<p class="note" data-tl-err role="alert"></p>`,
+    body: `<p class="muted small">${esc(t("tl_note"))}</p>${field("pw", t("tl_password"), "", t)}<p class="note" data-tl-err role="alert"></p>`,
     actions: [{ id: "no", label: t("cancel") }, { id: "go", label: t("tl_enter"), cls: "primary" }],
     onAction: async (id, form) => {
       if (id !== "go") return true;
@@ -60,7 +75,7 @@ export function techSetModal(app) {
   const t = app.t, has = app._tech?.has_password;
   app.openModal({
     title: has ? t("tl_change") : t("tl_create"),
-    body: `${has ? field("cur", t("tl_current")) : ""}${field("pw", t("tl_new"), 'minlength="6"')}${field("pw2", t("tl_repeat"))}<p class="muted small">${esc(t("tl_rules"))}</p><p class="note" data-tl-err role="alert"></p>`,
+    body: `${has ? field("cur", t("tl_current"), "", t) : ""}${field("pw", t("tl_new"), 'minlength="6"', t)}${field("pw2", t("tl_repeat"), "", t)}<p class="muted small">${esc(t("tl_rules"))}</p><p class="note" data-tl-err role="alert"></p>`,
     actions: [{ id: "no", label: t("cancel") }, { id: "go", label: t("save"), cls: "primary" }],
     onAction: async (id, f) => {
       if (id !== "go") return true;
@@ -81,7 +96,7 @@ export function techRemoveModal(app) {
   const t = app.t;
   app.openModal({
     title: t("tl_remove"),
-    body: `<p class="muted small">${esc(t("tl_remove_note"))}</p>${field("cur", t("tl_current"))}<p class="note" data-tl-err role="alert"></p>`,
+    body: `<p class="muted small">${esc(t("tl_remove_note"))}</p>${field("cur", t("tl_current"), "", t)}<p class="note" data-tl-err role="alert"></p>`,
     actions: [{ id: "no", label: t("cancel") }, { id: "go", label: t("tl_remove"), cls: "danger" }],
     onAction: async (id, f) => {
       if (id !== "go") return true;

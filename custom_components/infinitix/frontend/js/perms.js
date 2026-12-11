@@ -5,6 +5,7 @@
 // goes straight from the form to Home Assistant.  The server enforces the permissions; Home Assistant refuses these commands to non-administrators.
 
 import { esc } from "./util.js";
+import { eyeBtn } from "./techlogin.js";
 
 const KEYS = ["scan", "finance", "voice", "design", "layout", "rooms", "scenes"];
 const LEVELS = ["guest", "member", "trusted"];
@@ -82,7 +83,7 @@ export async function permsAct(app, act, el) {
       title: t("um_add_t"),
       body: `<div class="field"><label class="label">${esc(t("um_name"))}</label><input class="input" data-mf="name" maxlength="40" autocomplete="off"></div>
         <div class="field"><label class="label">${esc(t("um_username"))}</label><input class="input" data-mf="username" maxlength="40" dir="ltr" autocomplete="off" autocapitalize="none"></div>
-        <div class="field"><label class="label">${esc(t("um_password"))}</label><input class="input" type="password" data-mf="password" dir="ltr" autocomplete="new-password"><p class="muted small">${esc(t("um_pw_note"))}</p></div>
+        <div class="field"><label class="label">${esc(t("um_password"))}</label><div class="pw-wrap"><input class="input" type="password" data-mf="password" dir="ltr" autocomplete="new-password">${eyeBtn(t("tl_show"))}</div><p class="muted small">${esc(t("um_pw_note"))}</p></div>
         <div class="field"><label class="label">${esc(t("um_level"))}</label><select class="input" data-mf="level">${[...LEVELS, "admin"].map((l) => `<option value="${l}" ${l === "member" ? "selected" : ""}>${esc(lvLabel(t, l))} – ${esc(t(`um_lv_${l}_d`))}</option>`).join("")}</select></div>`,
       actions: [{ id: "cancel", label: t("cancel") }, { id: "add", label: t("um_add"), cls: "primary" }],
       onAction: async (a, f) => { if (a === "cancel") return true; const ok = await addUser(app, f); if (ok) { await load(app, true); app.render(); } return ok; },

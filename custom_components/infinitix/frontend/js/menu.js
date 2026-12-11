@@ -30,9 +30,8 @@ export function menuGroups(app, withRooms = true) {
       item("toggle-edit", "✎", t("edit_mode"), `aria-pressed="${app._edit}"`) +
       item("s-manage", "☰", t("manage_entities")) + item("s-scenarios", "▶", t("sc_title")) + item("s-cameras", "📷", t("cam_add_btn")) +
       item("s-pairing", "⌁", t("pr_title")) + item("s-media", "♪", t("md_title")) + item("s-alarm", "🛡", t("al_title"))) : ""}
-    ${!admin ? group(t("dm_system"), item("open-settings", "⚙", t("settings"))) : ""}
+    ${!admin ? group(t("dm_system"), item("open-settings", "⚙", t("settings")) + (app._tech?.admin ? item("tl-login", "🔑", t("tl_title")) : "")) : ""}
     ${admin ? group(t("dm_system"), item("open-settings", "⚙", t("settings")) + item("s-wizard", "✦", t("reopen_wizard")) + item("s-handover", "⇩", t("ho_btn")) + (app._tech?.has_password ? item("tl-lock", "🔒", t("tl_leave")) : "") + item("tl-ha", "⏏", t("tl_ha"))) : ""}
-    ${app._tech?.admin && !admin ? group(t("dm_system"), item("tl-login", "🔑", t("tl_title"))) : ""}
     ${group(t("dm_lang"), `<div class="row" role="group" aria-label="${esc(t("dm_lang"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${LANGUAGES.map(([k, n]) => `<button class="chip" data-act="dm-lang" data-lang="${k}" aria-pressed="${app.lang === k}" lang="${k}">${esc(n)}</button>`).join("")}</div>`)}
     ${group(t("dm_device"), `<div class="row" role="group" aria-label="${esc(t("dm_device"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${[["", t("dm_dev_auto")], ["mobile", t("screen_mobile")], ["tablet", t("screen_tablet")], ["desktop", t("screen_desktop")]].map(([k, n]) => `<button class="chip" data-act="dm-device" data-device="${k}" aria-pressed="${(app._ownDevice() || "") === k}">${esc(n)}</button>`).join("")}</div><p class="muted small" style="padding-inline:8px">${esc(t("dm_device_now", { m: t(`screen_${app._curMode || "desktop"}`) }))}</p>`)}
 `;

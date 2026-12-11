@@ -24,6 +24,15 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.28.2 — default-dashboard option, show password, one "System" menu group
+
+**Verified (pytest 157, node 58; live HA 2026.11.1):**
+- Technician settings: button "יצירת לוח מחוונים INFINITIX PRO" creates a regular HA dashboard via HA's own `lovelace/dashboards/create` + `lovelace/config/save` (an iframe to /infinitix); it appears in HA's dashboard list and renders INFINITIX (screenshot checked, desktop browser at phone width).
+- Menu: the duplicated "System" group is merged (settings + technician entry) — verified for an unlocked administrator.
+- Show/hide password eye on technician login, set/change/remove, wizard and new-user password fields (code + syntax checked).
+
+**Not verified:** that HA's "default dashboard" picker on a phone lists the new dashboard and opens it at start (HA companion app); the eye button in a real browser click; the locked-technician menu variant; the dashboard shows a nested HA header (iframe) — cosmetic.
+
 ## 0.28.1 — scenarios page for every user, icon grid
 
 **Verified (pytest 157, node 58; live HA 2026.11.1 as a regular user):**
