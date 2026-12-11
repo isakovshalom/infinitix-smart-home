@@ -3,6 +3,12 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.31.1
+
+### Changed
+- Property map: the six quick tiles now use the INFINITIX PRO pictures (lighting, shutters, cameras, climate, scenes, alarm) with a glass card, a cyan glow when active, a dimmed look when idle and a grey look when every device is unavailable. Sizes follow the screen (84, 64, 52 px). If a picture is missing the tile shows its MDI icon.
+- The pictures ship inside the integration (`frontend/brand/dashboard/`, 288 px copies with their transparency kept), so they work offline and need no `www` folder.
+
 ## 0.31.0
 
 ### Added

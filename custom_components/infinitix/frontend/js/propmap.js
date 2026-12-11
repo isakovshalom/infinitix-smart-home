@@ -11,6 +11,7 @@ import { entryOf, canEdit, editBtn } from "./images.js";
 import { displayName, } from "./prefs.js";
 import { weatherHTML } from "./dashboard.js";
 
+const ASSET = (n) => new URL(`../brand/dashboard/${n}.png`, import.meta.url).href;
 const TYPES = ["light", "cover", "camera", "climate", "lock"];
 const PIN_ICON = { light: "mdi:lightbulb", cover: "mdi:blinds", camera: "mdi:cctv", climate: "mdi:air-conditioner", lock: "mdi:lock" };
 const VB = { w: 1000, h: 640 };
@@ -67,16 +68,20 @@ function tiles(app, cfg) {
   const of = (card) => all.filter((e) => e.pref.card === card && st(e));
   const L = of("light"), C = of("cover"), K = of("camera"), A = of("climate"), S = all.filter((e) => e.pref.card === "scene" && st(e)), AL = of("alarm");
   const lOn = L.filter((e) => st(e).state === "on").length, cOpen = C.filter((e) => ["open", "opening"].includes(st(e).state)).length, aOn = A.filter((e) => st(e).state !== "off" && st(e).state !== "unavailable").length;
+  const na = (xs) => xs.length > 0 && xs.every((e) => st(e).state === "unavailable");
   const kOk = K.filter((e) => st(e).state !== "unavailable").length;
   const alarm = AL[0] ? (translateState(t, st(AL[0]).state) ?? st(AL[0]).state) : "";
   return [
-    ["nav-systems", "mdi:lightbulb-outline", t("pmp_t_light"), L.length ? t("pmp_n_on", { n: lOn, total: L.length }) : "", lOn > 0],
-    ["nav-systems", "mdi:blinds", t("pmp_t_cover"), C.length ? t("pmp_n_open", { n: cOpen, total: C.length }) : "", cOpen > 0],
-    ["cc-open", "mdi:cctv", t("pmp_t_cam"), K.length ? t("pmp_n_ok", { n: kOk, total: K.length }) : "", kOk > 0],
-    ["nav-systems", "mdi:air-conditioner", t("pmp_t_ac"), A.length ? t("pmp_n_run", { n: aOn }) : "", aOn > 0],
-    ["nav-scenes", "mdi:layers-outline", t("pmp_t_scene"), S.length ? t("pmp_n_scenes", { n: S.length }) : "", false],
-    ["nav-security", "mdi:shield-lock-outline", t("pmp_t_alarm"), alarm, !!AL[0] && st(AL[0]).state === "disarmed"],
-  ].filter((x) => x[3] !== "").map(([act, ic, name, sub, ok]) => `<button class="pm-tile" data-act="${act}"><span class="pm-ti">${icon(ic, "generic")}</span><span class="pm-tt"><b>${esc(name)}</b><small class="${ok ? "ok" : ""}">${esc(sub)}</small></span><span class="pm-chev" aria-hidden="true">‹</span></button>`).join("");
+    ["nav-systems", "mdi:lightbulb-outline|lighting", t("pmp_t_light"), L.length ? t("pmp_n_on", { n: lOn, total: L.length }) : "", lOn > 0 ? true : na(L) ? "na" : false],
+    ["nav-systems", "mdi:blinds|shutters", t("pmp_t_cover"), C.length ? t("pmp_n_open", { n: cOpen, total: C.length }) : "", cOpen > 0 ? true : na(C) ? "na" : false],
+    ["cc-open", "mdi:cctv|camera", t("pmp_t_cam"), K.length ? t("pmp_n_ok", { n: kOk, total: K.length }) : "", kOk > 0 ? true : na(K) ? "na" : false],
+    ["nav-systems", "mdi:air-conditioner|climate", t("pmp_t_ac"), A.length ? t("pmp_n_run", { n: aOn }) : "", aOn > 0 ? true : na(A) ? "na" : false],
+    ["nav-scenes", "mdi:layers-outline|scenes", t("pmp_t_scene"), S.length ? t("pmp_n_scenes", { n: S.length }) : "", false],
+    ["nav-security", "mdi:shield-lock-outline|alarm", t("pmp_t_alarm"), alarm, !!AL[0] && st(AL[0]).state === "disarmed"],
+  ].filter((x) => x[3] !== "").map(([act, ic, name, sub, ok]) => {
+    const [mdi, asset] = ic.split("|");
+    return `<button class="pm-tile ${ok === "na" ? "na" : ok ? "on" : ""}" data-act="${act}"><span class="pm-ti"><img src="${ASSET(asset)}" alt="" decoding="async" draggable="false" data-fb="${esc(mdi)}">${icon(mdi, "generic", "pm-fb")}</span><span class="pm-tt"><b>${esc(name)}</b><small class="${ok === true ? "ok" : ""}">${esc(sub)}</small></span><span class="pm-chev" aria-hidden="true">‹</span></button>`;
+  }).join("");
 }
 
 function recent(app, cfg) {
@@ -226,6 +231,8 @@ export async function propmapAct(app, el) {
 export function bindPropMap(app) {
   if (app._pmBound) return;
   app._pmBound = true;
+  // a missing picture falls back to the MDI icon that is already in the tile
+  app._app.addEventListener("error", (ev) => { const i = ev.target; if (i?.tagName === "IMG" && i.dataset.fb) i.closest(".pm-ti")?.classList.add("nofile"); }, true);
   let drag = null;
   const root = () => app._app;
   const stage = () => root().querySelector("#pm-stage");

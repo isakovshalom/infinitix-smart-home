@@ -1048,8 +1048,14 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .pm-clock{font-size:1.9em;font-weight:600;letter-spacing:.02em;font-variant-numeric:tabular-nums}.pm-date{display:flex;flex-direction:column;font-size:.9em}
 .pm-grid{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:12px;align-items:start}
 .pm-side{display:flex;flex-direction:column;gap:12px}.pm-tiles{display:grid;grid-template-columns:1fr;gap:8px}
-.pm-tile{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid rgba(0,202,236,.25);background:#0f172b;color:#e8f6fb;font:inherit;cursor:pointer;text-align:start;min-height:var(--ix-touch,44px)}
-.pm-tile:hover{border-color:#00caec}.pm-ti{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(0,202,236,.14);color:#00caec;flex:none}
+.pm-tile{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:18px;border:1px solid rgba(56,140,255,.32);background:rgba(7,24,39,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 18px rgba(0,202,236,.10);color:#e8f6fb;font:inherit;cursor:pointer;text-align:start;min-height:var(--ix-touch,44px)}
+.pm-tile:hover{border-color:#00caec}.pm-ti{width:84px;height:84px;display:grid;place-items:center;flex:none;color:#00caec;position:relative}
+.pm-ti img{width:100%;height:100%;object-fit:contain;filter:saturate(.55) brightness(.78);transition:filter .2s}
+.pm-ti .pm-fb{display:none;font-size:42px}.pm-ti.nofile img{display:none}.pm-ti.nofile .pm-fb{display:block}
+.pm-tile.on{border-color:rgba(0,225,255,.75);box-shadow:0 0 0 1px rgba(0,225,255,.35),0 0 22px rgba(0,202,236,.38)}
+.pm-tile.na{opacity:.6}.pm-tile.na .pm-ti img{filter:grayscale(1) brightness(.6)}
+.pm-tile.on .pm-ti img{filter:drop-shadow(0 0 10px rgba(0,225,255,.7))}
+@media (max-width:1100px){.pm-ti{width:64px;height:64px}}@media (max-width:560px){.pm-ti{width:52px;height:52px}}
 .pm-tt{display:flex;flex-direction:column;flex:1;min-width:0}.pm-tt small{color:#9fb4c4}.pm-tt small.ok{color:#5be3a1}.pm-chev{opacity:.5}
 .pm-log{border-radius:14px;border:1px solid rgba(0,202,236,.25);background:#0f172b;color:#e8f6fb;padding:10px 12px}.pm-log h2{margin:0 0 6px;font-size:1em}
 .pm-log ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.pm-log li{display:flex;gap:8px;align-items:center;font-size:.85em}
