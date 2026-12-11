@@ -1,0 +1,40 @@
+// Technician dashboard (0.29.0): the landing of the technician settings.  Hero with the property name, numbers computed from the
+// real configuration, the setup wizard as the "active task", and the technician's tools grouped under a side menu.
+
+import { esc } from "./util.js";
+import { UNASSIGNED } from "./logic.js";
+import { STAGES, stagesDone } from "./wizard_stages.js";
+
+const TILES = [
+  ["s-wizard", "✦", "td_t_wizard", "td_t_wizard_d"], ["s-manage", "☰", "manage_entities", "td_t_manage_d"], ["s-cameras", "📷", "cam_add_btn", "td_t_cam_d"],
+  ["s-pairing", "⌁", "pr_title", "td_t_pair_d"], ["s-media", "♪", "md_title", "td_t_media_d"], ["s-alarm", "🛡", "al_title", "td_t_alarm_d"],
+  ["s-scenarios", "▶", "sc_title", "td_t_scn_d"], ["s-handover", "⇩", "ho_btn", "td_t_ho_d"],
+];
+
+const tile = (t, [act, ic, title, desc]) => `<button class="td-tile" data-act="${act}"><span aria-hidden="true">${ic}</span><b>${esc(t(title))}</b><small>${esc(t(desc))}</small></button>`;
+
+export function renderTechDashboard(app, panels) {
+  const { t } = app, c = app._cfg, tab = app._tdTab || "dash";
+  const done = stagesDone(c.wizard), total = STAGES.length;
+  const names = t("wst_names");
+  const ents = Object.values(c.entities || {});
+  const free = ents.filter((p) => !p.room || p.room === UNASSIGNED).length;
+  const pct = Math.round((done / total) * 100);
+  const navBtn = (key, label, act = "s-td") => `<button class="td-nav ${tab === key ? "on" : ""}" data-act="${act}" data-tab="${key}" ${tab === key ? 'aria-current="page"' : ""}>${esc(label)}</button>`;
+  const nav = `<nav class="td-side" aria-label="${esc(t("st_tech"))}">${navBtn("dash", t("td_title"))}<button class="td-nav" data-act="s-wizard">${esc(t("reopen_wizard"))}</button>
+    ${navBtn("assets", t("td_assets"))}${navBtn("tools", t("td_tools"))}${navBtn("settings", t("td_settings"))}
+    ${app._tech?.has_password ? `<button class="td-nav" data-act="tl-lock">${esc(t("tl_leave"))}</button>` : `<button class="td-nav" data-act="s-tab" data-tab="">${esc(t("back"))}</button>`}</nav>`;
+  let main;
+  if (tab === "dash") {
+    const next = done < total ? names[done] : "";
+    main = `<section class="td-hero"><h1>${esc(t("td_title"))}</h1><p>${esc(c.home.name || t("td_noname"))} · ${esc(t("td_sub"))}</p></section>
+      <div class="td-kpis"><div class="td-kpi"><b>${ents.length}</b><span>${esc(t("td_k_devices"))}</span></div><div class="td-kpi"><b>${free}</b><span>${esc(t("td_k_free"))}</span></div>
+        <div class="td-kpi"><b>${done}</b><span>${esc(t("td_k_done"))}</span></div><div class="td-kpi"><b>${total - done}</b><span>${esc(t("td_k_open"))}</span></div></div>
+      <div class="panel"><h2 style="margin-block-start:0">${esc(t("td_active"))}</h2>
+        <p>${esc(done >= total ? t("td_complete") : t("td_stage", { n: done + 1, total, name: next }))}</p>
+        <div class="td-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+        <button class="btn primary" data-act="s-wizard">${esc(done >= total ? t("reopen_wizard") : t("td_continue"))}</button></div>
+      <div class="panel"><h2 style="margin-block-start:0">${esc(t("td_tools"))}</h2><div class="td-tiles">${TILES.map((x) => tile(t, x)).join("")}</div></div>`;
+  } else main = panels[tab] || "";
+  return `<div class="page td"><div class="td-grid">${nav}<div class="td-main">${main}</div></div></div>`;
+}

@@ -12,6 +12,7 @@ import { cardHTML, icon } from "./cards.js";
 import { homeHTML, roomHTML, roomStateHTML, roomTempText, weatherHTML } from "./dashboard.js";
 import { UNASSIGNED, entitiesOfRoom, visibleRooms, roomName, GROUP_OF_CARD } from "./logic.js";
 import { CARD_TYPES_UI, ROOM_ICONS } from "./constants.js";
+import { iconPicker } from "./icongrid.js";
 import { startWizard, renderWizard, wizardAct, wizardField, wizardWorkChanged } from "./wizard.js";
 import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.js";
 import { renderPairingPage, pairingAct } from "./pairing.js";
@@ -573,7 +574,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("sh-")) return shoppingAct(this, act, el);
     if (act.startsWith("mn-")) return myNotifyAct(this, act, el);
     if (act.startsWith("pu-")) return pushAct(this, act, el);
-    if (this._wiz && (act.startsWith("w-") || act.startsWith("pk-"))) return wizardAct(this, act, el);
+    if (this._wiz && (act.startsWith("w-") || act.startsWith("pk-") || act.startsWith("pp-"))) return wizardAct(this, act, el);
     if (/^(s|i|m)-/.test(act) || (this._view.name === "manage" && act.startsWith("pk-"))) return settingsAct(this, act, el);
     return this._dashAct(act, el);
   }
@@ -755,7 +756,7 @@ export class InfinitixPanel extends HTMLElement {
       title: t("entity_settings"),
       body: `<div class="muted small" style="direction:ltr;text-align:start">${esc(eid)}</div>
         <div class="field"><label class="label">${esc(t("display_name"))}</label><input class="input" data-mf="name" value="${esc(pref.name || "")}" maxlength="120"></div>
-        <div class="field"><label class="label">${esc(t("icon"))}</label><input class="input" data-mf="icon" value="${esc(pref.icon || "")}" list="ix-icons" placeholder="mdi:…"><datalist id="ix-icons">${ROOM_ICONS.map((i) => `<option value="${i}">`).join("")}</datalist></div>
+        <div class="field"><label class="label">${esc(t("icon"))}</label>${iconPicker(pref.icon || "", { none: t("icon_default") })}</div>
         <div class="field"><label class="label">${esc(t("assign_to"))}</label><select data-mf="room">${rooms.map((r) => o(r.id, roomName(r, t), pref.room || UNASSIGNED)).join("")}</select></div>
         <div class="field"><label class="label">${esc(t("card_type"))}</label><select data-mf="card">${CARD_TYPES_UI.map((c) => o(c, c, pref.card)).join("")}</select></div>
         <div class="field"><label class="label">${esc(t("entity_size"))}</label><select data-mf="size">${o("s", t("size_s"), pref.size)}${o("m", t("size_m"), pref.size)}${o("l", t("size_l"), pref.size)}</select></div>`,

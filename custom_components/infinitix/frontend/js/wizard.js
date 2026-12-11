@@ -17,10 +17,13 @@ import { UNASSIGNED, roomName, entitiesOfRoom, visibleEntities, isIncluded } fro
 import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from "./picker.js";
 import { homeHTML, roomHTML } from "./dashboard.js";
 import { icon } from "./cards.js";
+import { iconPicker } from "./icongrid.js";
 import { eyeBtn } from "./techlogin.js";
+import { STAGES, TOTAL_STEPS, DRAFT_VERSION, stageOfStep } from "./wizard_stages.js";
+import { newProp, renderProperty, propertyField, propertyAct } from "./wizard_property.js";
 
-const TOTAL = 10;
-const ROOMS_STEP = 1, REVIEW_STEP = 5;
+const TOTAL = TOTAL_STEPS;
+const ROOMS_STEP = 2, REVIEW_STEP = 4, ASSIGN_STEP = 8; // internal steps, see wizard_stages.js
 
 // ------------------------------------------------------------------ draft helpers
 export function ensureUnassigned(w) {
@@ -55,11 +58,12 @@ export function mergeProposal(w, proposal, onlyIds) {
 // ------------------------------------------------------------------ lifecycle
 export function startWizard(app, { fresh = false } = {}) {
   const cfg = app._cfg;
-  let work, step = 0;
+  let work, step = 0, prop = null;
   const saved = cfg.wizard?.draft;
   if (!cfg.wizard.completed && saved && saved.work) {
     work = saved.work;
-    step = Math.min(cfg.wizard.step || 0, TOTAL - 1);
+    step = saved.v === DRAFT_VERSION ? Math.min(cfg.wizard.step || 0, TOTAL - 1) : 0; // older drafts used 10 steps
+    prop = saved.prop;
   } else if (cfg.wizard.completed) {
     work = clone(cfg); // re-opening keeps every customization
   } else {
@@ -69,7 +73,7 @@ export function startWizard(app, { fresh = false } = {}) {
   }
   delete work.wizard;
   work.wizard = { completed: false, step: 0, draft: {} };
-  app._wiz = { step, work, scan: null, scanning: false, scanError: null, missing: [], saving: false, previewRoom: null, favq: "" };
+  app._wiz = { step, work, prop: prop || newProp(), scan: null, scanning: false, scanError: null, missing: [], saving: false, previewRoom: null, favq: "" };
   app._view = { name: "wizard" };
   initPicker(app);
   resetCameras(app); resetPairing(app); resetMedia(app); resetScenarios(app); resetAlarm(app); resetMusic(app);
@@ -83,7 +87,7 @@ function saveProgress(app, immediate = false) {
     const wz = app._wiz;
     if (!wz || app._hass.__demoNoWS) return;
     const { wizard, ...rest } = wz.work;
-    app.callWS({ type: "infinitix/save_wizard", step: wz.step, draft: { work: rest } }).catch(() => {});
+    app.callWS({ type: "infinitix/save_wizard", step: wz.step, draft: { work: rest, prop: { ...wz.prop, busy: false, msg: "", err: "" }, v: DRAFT_VERSION } }).catch(() => {});
   };
   immediate ? go() : (progressTimer = setTimeout(go, 700));
 }
@@ -116,8 +120,8 @@ function goStep(app, n) {
   const wz = app._wiz;
   wz.step = Math.max(0, Math.min(TOTAL - 1, n));
   ensureUnassigned(wz.work);
-  if (wz.step === REVIEW_STEP && !wz.scanning) runScan(app); // pick up devices added in steps 3-4
-  else if (wz.step >= 1 && !wz.scan && !wz.scanning) runScan(app);
+  if (wz.step === REVIEW_STEP && !wz.scanning) runScan(app); // pick up devices added in the earlier steps
+  else if (wz.step >= ROOMS_STEP && !wz.scan && !wz.scanning) runScan(app);
   else app.render();
   saveProgress(app, true);
   app._app.querySelector(".content")?.scrollTo?.(0, 0);
@@ -152,13 +156,15 @@ const choice = (act, val, cur, title, desc = "", extra = "") =>
   `<button class="choice" data-act="${act}" data-val="${esc(val)}" aria-pressed="${val === cur}" ${extra}><b>${esc(title)}</b>${desc ? `<span class="muted small">${esc(desc)}</span>` : ""}</button>`;
 
 export function renderWizard(app) {
-  const wz = app._wiz, { t } = app, steps = t("wiz_steps");
-  const body = [stepHome, stepRooms, stepPairing, stepMedia, stepScenarios, stepReview, stepCameras, stepAlarm, stepCustomize, stepPreview][wz.step](app, wz);
-  const last = wz.step === TOTAL - 1;
-  const nextDisabled = wz.saving || ((wz.step === ROOMS_STEP || wz.step === REVIEW_STEP) && (wz.scanning || !!wz.scanError || !wz.scan));
+  const wz = app._wiz, { t } = app, names = t("wst_names"), descs = t("wst_descs");
+  const body = [stepProperty, stepHome, stepRooms, stepPairing, stepIdentify, stepMedia, stepCameras, stepAlarm, stepAssign, stepScenarios, stepCustomize, stepPreview][wz.step](app, wz);
+  const last = wz.step === TOTAL - 1, stage = stageOfStep(wz.step);
+  const nextDisabled = wz.saving || ((wz.step === ROOMS_STEP || wz.step === REVIEW_STEP || wz.step === ASSIGN_STEP) && (wz.scanning || !!wz.scanError || !wz.scan));
+  const stages = STAGES.map((s, i) => `<button class="wst ${i < stage ? "done" : i === stage ? "now" : ""}" data-act="w-stage" data-val="${i}" ${i === stage ? 'aria-current="step"' : ""} ${i > stage ? "disabled" : ""}>
+      <span class="wst-n" aria-hidden="true">${i < stage ? "✓" : i + 1}</span><span class="wst-t"><b>${esc(names[i])}</b><small>${esc(descs[i])}</small></span></button>`).join("");
   return `<div class="page wiz">
-    <div class="row spread"><h1>${esc(t("wiz_title"))}</h1><span class="muted small">${esc(t("wiz_step", { n: wz.step + 1, total: TOTAL }))} · ${esc(steps[wz.step])}</span></div>
-    <div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="${TOTAL}" aria-valuenow="${wz.step + 1}">${steps.map((_, i) => `<i class="${i < wz.step ? "done" : i === wz.step ? "now" : ""}"></i>`).join("")}</div>
+    <div class="row spread"><h1>${esc(t("wiz_title"))}</h1><span class="muted small">${esc(t("wst_of", { n: stage + 1, total: STAGES.length }))} · ${esc(names[stage])}</span></div>
+    <div class="wst-list" role="group" aria-label="${esc(t("wst_title"))}">${stages}</div>
     ${body}
     <div class="wiz-foot">
       <button class="btn" data-act="w-back" ${wz.step === 0 ? "disabled" : ""}>${esc(t("back"))}</button>
@@ -167,6 +173,8 @@ export function renderWizard(app) {
              : `<button class="btn primary" data-act="w-next" ${nextDisabled ? "disabled" : ""}>${esc(t("next"))}</button>`}
     </div></div>`;
 }
+
+const stepProperty = (app, wz) => renderProperty(app, wz);
 
 function stepHome(app, wz) {
   const { t } = app, h = wz.work.home;
@@ -187,9 +195,8 @@ const stepMedia = (app) => renderMedia(app) + renderMusicSetup(app);
 const stepAlarm = (app) => renderAlarm(app);
 const stepScenarios = (app) => renderScenariosBody(app) + renderPush(app);
 
-function stepReview(app, wz) {
-  return `${stepScan(app, wz)}${unassignedBlock(app, wz)}${stepDevices(app)}`;
-}
+const stepIdentify = (app, wz) => `${stepScan(app, wz)}${unassignedBlock(app, wz)}`;
+const stepAssign = (app) => stepDevices(app);
 
 function stepCameras(app) {
   return renderCameras(app);
@@ -228,7 +235,7 @@ function stepRooms(app, wz) {
         `<input class="input" style="width:100%" data-field="w.rname" value="${esc(r.name || "")}" aria-label="${esc(t("display_name"))}" maxlength="60">`}
         <div class="tags"><span class="badge">${entitiesOfRoom(w, r.id).length}</span>${r.area_id ? `<span class="badge">Area</span>` : ""}</div></div>
       <div class="acts">
-        <select data-act="w-room-icon" aria-label="${esc(t("icon"))}">${[...new Set([r.icon, ...ROOM_ICONS].filter(Boolean))].map((ic) => `<option value="${esc(ic)}" ${ic === r.icon ? "selected" : ""}>${esc(ic)}</option>`).join("")}</select>
+        ${iconPicker(r.icon, { act: "w-room-icon" })}
         <button class="iconbtn" data-act="w-room-up" aria-label="${esc(t("move_up"))}" ${i === 0 ? "disabled" : ""}>↑</button>
         <button class="iconbtn" data-act="w-room-down" aria-label="${esc(t("move_down"))}" ${i === rooms.length - 1 ? "disabled" : ""}>↓</button>
         ${r.id !== UNASSIGNED ? `<button class="iconbtn" data-act="w-room-del" aria-label="${esc(t("remove"))}">✕</button>` : ""}</div></div>`).join("")}</div>
@@ -296,6 +303,7 @@ function stepPreview(app, wz) {
 // ------------------------------------------------------------------ events
 export function wizardField(app, field, el) {
   const wz = app._wiz, w = wz.work;
+  if (field.startsWith("pp.")) { propertyField(app, field, el); return saveProgress(app); }
   if (field.startsWith("pk.")) return setField(app, field, el);
   if (field.startsWith("c.")) return cameraField(app, field, el);
   if (field === "wz.tpw" || field === "wz.tpw2") { // kept in memory only: never in the saved draft, never in the config
@@ -321,7 +329,9 @@ export function wizardAct(app, act, el) {
   const sorted = () => [...w.rooms].sort((a, b) => a.order - b.order);
   const rerender = () => { app.render(); saveProgress(app); };
   if (pickerAct(app, act, el)) { saveProgress(app); return; }
+  if (act.startsWith("pp-")) { propertyAct(app, act, el).then((ok) => { if (ok) rerender(); }); app.render(); return; }
   switch (act) {
+    case "w-stage": return goStep(app, STAGES[Number(val)][0]);
     case "w-back": return goStep(app, wz.step - 1);
     case "w-next": return goStep(app, wz.step + 1);
     case "w-finish": return finish(app);
@@ -333,7 +343,7 @@ export function wizardAct(app, act, el) {
     case "w-layout": w.theme.layout = val; return rerender();
     case "w-add-new": mergeProposal(w, wz.scan.proposal, new Set(wz.scan.new_entities)); app._newSet = new Set(); app.toast(app.t("ok")); return rerender();
     case "w-room-vis": { const r = w.rooms.find((x) => x.id === roomId); if (r) r.visible = el.checked; return rerender(); }
-    case "w-room-icon": { const r = w.rooms.find((x) => x.id === roomId); if (r) r.icon = el.value; return rerender(); }
+    case "w-room-icon": { const r = w.rooms.find((x) => x.id === roomId); if (r) r.icon = val || r.icon; return rerender(); }
     case "w-room-up": case "w-room-down": { const l = sorted(); moveItem(l, l.findIndex((x) => x.id === roomId), act === "w-room-up" ? -1 : 1); renumber(l); return rerender(); }
     case "w-room-del":
       w.rooms = w.rooms.filter((x) => x.id !== roomId);

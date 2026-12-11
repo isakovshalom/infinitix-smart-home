@@ -392,6 +392,7 @@ def validate_config(raw: Any) -> dict[str, Any]:
         "name": _text(home.get("name")) or "",
         "language": _choice(home.get("language"), _LANGS, "he"),
         "screen": _choice(home.get("screen"), _SCREENS, "tablet"),
+        "property_type": _choice(home.get("property_type"), ("private", "business"), "private"),
     }
     out["mode"] = _choice(raw.get("mode"), _MODES, "auto")
 

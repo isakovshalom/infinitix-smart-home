@@ -24,6 +24,16 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.29.0 — technician dashboard, seven-stage wizard, property structure, picture icons
+
+**Verified (pytest 157, node 61; live HA 2026.11.1 at phone width):**
+- Technician settings open on a dashboard: hero with the property name, four numbers from the real config (devices, devices without a space, stages done/open), the wizard as the active task with progress, tool tiles; side menu: dashboard, wizard, properties & systems, technical tools, technician settings, exit. Existing panels were only regrouped (settings / tools / assets).
+- Wizard shows a 7-stage "work process" stepper (name + description); the old 10 steps became 12 internal steps under the 7 stages; drafts from older versions restart at step 1 with their data kept.
+- "Property structure" step: new/existing, name, private/business, 4 templates, floors → spaces → zones (add, duplicate, remove). Saving created floors and areas in Home Assistant's own registries, reused existing ones, and added them as rooms; the second save did not duplicate; a name already used on another floor becomes "Name (Floor)".
+- Icons: every icon choice is a picture grid (personal spaces, wizard rooms, entity edit); no raw "mdi:" names remain in those screens.
+
+**Not verified:** "edit existing property" beyond adding; business-specific templates (same four templates for both types); the technician dashboard on a real tablet; "hardware library" and "my tasks" from the prototype were not built (no data behind them); the zone = area named "Space · Zone" (HA has no sub-areas).
+
 ## 0.28.2 — default-dashboard option, show password, one "System" menu group
 
 **Verified (pytest 157, node 58; live HA 2026.11.1):**

@@ -11,13 +11,14 @@ import { downloadHandover } from "./handover.js";
 import { renderShopNotify } from "./shopping.js";
 import { renderListsPanel } from "./lists.js";
 import { renderPermsPanel } from "./perms.js";
+import { renderTechDashboard } from "./techdash.js";
 import { renderVoiceSettings } from "./voicesettings.js";
 import { renderPush } from "./push.js";
 import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from "./picker.js";
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.28.2";
+const FRONTEND_VERSION = "0.29.0";
 
 export async function openSettings(app) {
   app._stTab = ""; app._view = { name: "settings" };
@@ -64,13 +65,12 @@ function renderUserSettings(app) {
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("dz_title"))}</h2><p class="muted">${esc(t("dz_note"))}</p><button class="btn" data-act="tpl-open">${esc(t("dz_title"))}</button></div></div>`;
 }
 
-function renderTechSettings(app) {
+function techPanels(app) {
   const { t } = app, c = app._cfg;
   const s = app._suggest;
   const opts = (items, cur) => items.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
-  return `<div class="page">
-    <div class="row spread"><h1>${esc(t("st_tech"))}</h1><button class="btn" data-act="s-tab" data-tab="">${esc(t("back"))}</button></div>
-    <div class="panel"><h2 style="margin-block-start:0">${esc(t("dz_title"))}</h2><p class="muted">${esc(t("dz_note"))}</p><button class="btn primary" data-act="tpl-open">${esc(t("dz_title"))}</button></div>
+  return {
+    settings: `    <div class="panel"><h2 style="margin-block-start:0">${esc(t("dz_title"))}</h2><p class="muted">${esc(t("dz_note"))}</p><button class="btn primary" data-act="tpl-open">${esc(t("dz_title"))}</button></div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("s_general"))}</h2>
       <div class="field"><label class="label" for="s-name">${esc(t("home_name"))}</label><input id="s-name" class="input" data-field="s.home.name" value="${esc(c.home.name)}" maxlength="60"></div>
       <div class="field"><label class="label">${esc(t("language"))}</label><select data-act="s-lang">${opts(LANGUAGES, c.home.language)}</select></div>
@@ -85,14 +85,22 @@ function renderTechSettings(app) {
       <button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button></div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("hd_title"))}</h2><p class="muted">${esc(t("hd_note"))}</p><button class="btn primary" data-act="s-ha-dash">${esc(t("hd_btn"))}</button></div>
     ${techPasswordPanel(app)}
-    ${renderAuditPanel(app)}
+    <p class="muted small">${esc(t("version"))}: ${FRONTEND_VERSION}</p>
+    <p class="muted small">${esc(t("about_ha"))}</p>`,
+    tools: `    ${renderAuditPanel(app)}
 
     ${renderPush(app)}
     ${renderListsPanel(app)}
     ${renderPermsPanel(app)}
     ${renderVoiceSettings(app)}
     ${renderShopNotify(app)}
-    <div class="panel"><h2 style="margin-block-start:0">${esc(t("manage_entities"))}</h2>
+    <div class="panel"><h2 style="margin-block-start:0">${esc(t("export"))} / ${esc(t("import"))}</h2>
+      <div class="row"><button class="btn" data-act="s-export" data-structure="0">${esc(t("export_design"))}</button>
+        <button class="btn" data-act="s-export" data-structure="1">${esc(t("export_all"))}</button>
+        <button class="btn" data-act="s-import-pick">${esc(t("import"))}</button>
+        <input type="file" accept="application/json,.json" data-act="s-import-file" hidden></div></div>
+    ${app._import ? renderImport(app) : ""}`,
+    assets: `    <div class="panel"><h2 style="margin-block-start:0">${esc(t("manage_entities"))}</h2>
       <div class="row"><button class="btn primary" data-act="s-manage">${esc(t("manage_entities"))}</button>
         <button class="btn" data-act="s-manage">${esc(t("sys_manage"))}</button>
         <button class="btn" data-act="s-wizard">${esc(t("reopen_wizard"))}</button>
@@ -108,15 +116,12 @@ function renderTechSettings(app) {
         <button class="btn" data-act="s-add-new">${esc(t("add_new"))}</button><button class="btn" data-act="s-dismiss-new">${esc(t("dismiss"))}</button></div>` : ""}
       ${s?.missing?.length ? `<div class="row" style="margin-block-start:8px"><span class="badge warn">${esc(t("missing_entities", { n: s.missing.length }))}</span>
         <button class="btn" data-act="s-remove-missing">${esc(t("remove"))}</button></div>` : ""}</div>
+`,
+  };
+}
 
-    <div class="panel"><h2 style="margin-block-start:0">${esc(t("export"))} / ${esc(t("import"))}</h2>
-      <div class="row"><button class="btn" data-act="s-export" data-structure="0">${esc(t("export_design"))}</button>
-        <button class="btn" data-act="s-export" data-structure="1">${esc(t("export_all"))}</button>
-        <button class="btn" data-act="s-import-pick">${esc(t("import"))}</button>
-        <input type="file" accept="application/json,.json" data-act="s-import-file" hidden></div></div>
-    ${app._import ? renderImport(app) : ""}
-    <p class="muted small">${esc(t("version"))}: ${FRONTEND_VERSION}</p>
-    <p class="muted small">${esc(t("about_ha"))}</p></div>`;
+function renderTechSettings(app) {
+  return renderTechDashboard(app, techPanels(app));
 }
 
 // ------------------------------------------------------------------ manage entities
@@ -192,13 +197,15 @@ export async function settingsAct(app, act, el) {
   const c = app._cfg, { t } = app;
   if (app._view.name === "manage" && pickerAct(app, act, el)) return;
   switch (act) {
+    case "s-td": app._tdTab = el.dataset.tab || "dash"; return app.render();
     case "s-tab": {
+      app._tdTab = "dash";
       const tab = el.dataset.tab || "";
       if (tab !== "tech" || app._isAdmin) { app._stTab = tab; return app.render(); }
       if (app._tech?.admin) return techLoginModal(app, () => { app._stTab = "tech"; app.render(); });  // the technician password is asked here
       return app.toast(t("admin_only"), true);
     }
-    case "s-ha-dash": {  // a regular Home Assistant dashboard that shows INFINITIX, so it appears in the "default dashboard" list (0.28.2); uses HA's own admin commands
+    case "s-ha-dash": {  // a regular Home Assistant dashboard that shows INFINITIX, so it appears in the "default dashboard" list (0.29.0); uses HA's own admin commands
       try {
         const list = await app.callWS({ type: "lovelace/dashboards/list" });
         if (!list.some((d) => d.url_path === "infinitix-pro")) await app.callWS({ type: "lovelace/dashboards/create", url_path: "infinitix-pro", mode: "storage", title: "INFINITIX PRO", icon: "mdi:home-automation", show_in_sidebar: false, require_admin: false });
