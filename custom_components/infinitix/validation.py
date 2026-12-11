@@ -148,6 +148,8 @@ def _scenario_last_run(raw: Any) -> dict[str, Any] | None:
         "ok": bool(raw.get("ok")),
         "ran": bool(raw.get("ran")),
         "note": str(raw.get("note") or "")[:300],
+        **({"reason": str(raw["reason"])[:40]} if isinstance(raw.get("reason"), str) else {}),
+        **({"occurrence": raw["occurrence"][:40]} if isinstance(raw.get("occurrence"), str) else {}),
     }
 
 

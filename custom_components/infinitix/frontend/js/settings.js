@@ -18,7 +18,8 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.29.1";
+const FRONTEND_VERSION = "0.29.2"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
   app._stTab = ""; app._view = { name: "settings" };
@@ -51,7 +52,7 @@ export function renderSettings(app) {
   return `<div class="page"><h1>${esc(t("settings"))}</h1><div class="st-cards">
     ${card("user", "👤", t("st_user"), t("st_user_d"))}
     ${card("tech", "🔧", t("st_tech"), t(off ? "st_tech_off" : "st_tech_d"), locked ? `<span class="badge warn">🔒 ${esc(t("st_tech_locked"))}</span>` : app._isAdmin && app._tech?.has_password ? `<span class="badge ok">🔓 ${esc(t("st_tech_open"))}</span>` : "", off)}
-    </div><p class="muted small">${esc(t("version"))}: ${FRONTEND_VERSION}</p></div>`;
+    </div><p class="muted small">${esc(t("version"))}: ${ver(app)}</p></div>`;
 }
 
 function renderUserSettings(app) {
@@ -85,7 +86,7 @@ function techPanels(app) {
       <button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button></div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("hd_title"))}</h2><p class="muted">${esc(t("hd_note"))}</p><button class="btn primary" data-act="s-ha-dash">${esc(t("hd_btn"))}</button></div>
     ${techPasswordPanel(app)}
-    <p class="muted small">${esc(t("version"))}: ${FRONTEND_VERSION}</p>
+    <p class="muted small">${esc(t("version"))}: ${ver(app)}</p>
     <p class="muted small">${esc(t("about_ha"))}</p>`,
     tools: `    ${renderAuditPanel(app)}
 
@@ -205,7 +206,7 @@ export async function settingsAct(app, act, el) {
       if (app._tech?.admin) return techLoginModal(app, () => { app._stTab = "tech"; app.render(); });  // the technician password is asked here
       return app.toast(t("admin_only"), true);
     }
-    case "s-ha-dash": {  // a regular Home Assistant dashboard that shows INFINITIX, so it appears in the "default dashboard" list (0.29.1); uses HA's own admin commands
+    case "s-ha-dash": {  // a regular Home Assistant dashboard that shows INFINITIX, so it appears in the "default dashboard" list (0.29.2); uses HA's own admin commands
       try {
         const list = await app.callWS({ type: "lovelace/dashboards/list" });
         if (!list.some((d) => d.url_path === "infinitix-pro")) await app.callWS({ type: "lovelace/dashboards/create", url_path: "infinitix-pro", mode: "storage", title: "INFINITIX PRO", icon: "mdi:home-automation", show_in_sidebar: false, require_admin: false });

@@ -1,4 +1,4 @@
-import asyncio, json, sys, time, aiohttp
+import asyncio, json, os, sys, time, aiohttp
 sys.path.insert(0, "/home/claude/ha-live2")
 from tok import token
 B = "ws://localhost:8124/api/websocket"
@@ -27,4 +27,4 @@ async def main(user, pw):
             r = await call(ws, i, msg)
             print(f"{name}: success={r['success']} {json.dumps(r.get('result') or r.get('error'))[:300]} ({time.time()-t0:.1f}s)")
 
-asyncio.run(main(*(sys.argv[1:3] or ["admin", "adminpass1"])))
+asyncio.run(main(*(sys.argv[1:3] or [os.environ.get("INFINITIX_E2E_USER", "admin"), os.environ.get("INFINITIX_E2E_PASSWORD", "")])))

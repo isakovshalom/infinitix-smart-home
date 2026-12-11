@@ -163,7 +163,7 @@ export function renderScenariosBody(app) {
   html += s.list.length ? `<h2>${esc(t("sc_my"))}</h2>` : (s.loaded ? `<p class="muted">${esc(t("sc_empty"))}</p>` : "");
   html += `<div class="elist">${s.list.map((x) => {
     const nxt = fmt(x.next_run), last = x.last_run;
-    const lastRes = last ? (last.ran ? (last.ok ? t("ok") : t("failed")) : (t(`sc_note_${last.note}`) !== `sc_note_${last.note}` ? t(`sc_note_${last.note}`) : last.note)) : "";
+    const lastRes = last ? (last.ran ? (last.ok ? t("ok") : t("failed")) : (t(`sc_note_${last.note}`) !== `sc_note_${last.note}` ? t(`sc_note_${last.note}`) : last.note)) + (last.reason === "catch-up" ? ` (${t("sc_catchup_tag")})` : "") : "";
     return `<div class="erow ${x.enabled ? "" : "off"}" data-sid="${esc(x.id)}"><label class="row"><input type="checkbox" class="chk" data-act="sc-toggle" ${x.enabled ? "checked" : ""} ${x.editable === false ? "disabled" : ""} aria-label="${esc(t("sc_enabled"))}"></label>
       <div class="meta"><div class="nm">${x.icon ? `<span aria-hidden="true">${esc(x.icon)}</span> ` : ""}${esc(x.name)}${x.dashboard ? ` <span class="muted small">· ${esc(t("sc_home_title"))}</span>` : ""}</div>
       <div class="id">${esc(summary(app, x))}</div>

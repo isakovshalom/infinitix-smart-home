@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
+source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
+
+## 0.29.2
+
+### Fixed
+- The version number shown in Settings could stay old: the browser code had its own copy that no check covered.
+  It now follows the backend version (panel config); the repository test also compares the fallback copy in
+  `frontend/js/settings.js` with `VERSION`. The release steps list all four places.
+- Catch-up after a restart: a failing scenario no longer stops the remaining catch-ups; a catch-up that was refused
+  (day, Shabbat or condition) is written to the audit log as `scenario_catchup_skipped` instead of as a catch-up,
+  and the log line counts only scenarios that really ran. Two new tests (16 in the file).
+
+## 0.29.1 + catch-up (previously "Unreleased")
+
+### Added
+- Scenario catch-up after a restart. When Home Assistant starts, a scheduled scenario (time, sunrise/sunset,
+  candle lighting) whose time passed less than 15 minutes ago and has no run recorded since then runs once, late,
+  with the usual day / Shabbat / condition checks. Missed runs are applied oldest first (each device ends in the
+  latest state); two runs due in the same minute that set one device differently are both left out
+  (`catchup_conflict`). A passed havdalah cannot be known and is not caught up. Not run on an integration reload.
+  Each catch-up is in the scenario's last run ("caught up after a restart") and in the audit log
+  (`scenario_catchup`, `scenario_catchup_conflict`). Labels in Hebrew, English and Russian.
+  Replaces the 0.4 recovery lost in `6b76e57`, rewritten on the current code (no schema change).
+- `tests/test_scenario_catchup.py` (14 tests).
+
+### Fixed
+- Test suite: `tests/test_v4.py` and `tests/test_brands_alarms.py` could not be imported (they test code that was
+  replaced or lost in later uploads), which stopped the whole pytest run. Moved to `tests/legacy/` with an explanation;
+  they are reported as not run.
+- Test suite: `test_alarm_flows` and `test_music_assistant_flow_relay_and_admin_only` failed with `flow_failed` because
+  `pyrisco` and `music-assistant-client` were not installed. Added to `requirements_test.txt`.
+
+### Added
+- `LICENSE` (Apache License 2.0) and `NOTICE` (trademark and attribution).
+- `AGENTS.md` (working rules), `VERSION`, `CHANGELOG.md`, `SECURITY.md`, `LICENSES.md`, `THIRD_PARTY_NOTICES.md` (root), `Makefile`.
+- `docs/dependency-inventory.json`, `docs/UPDATE_POLICY_HE.md`, `docs/RELEASE_CHECKLIST_HE.md`,
+  `docs/TECHNICIAN_GUIDE_HE.md` (draft), `docs/RECOVERY_HE.md` (draft); INFINITIX PRO layers in `docs/ARCHITECTURE.md`.
+- `tests/test_repo_hygiene.py`: version consistency, JSON validity, translation key parity, secret patterns.
+- `.github/workflows/validate.yml`: pytest, node tests and a ruff syntax check on every push and pull request.
+
+### Changed
+- `.github/workflows/release.yml` runs only when started by hand (Actions → Release → Run workflow) and refuses to
+  publish when `VERSION` and `manifest.json` disagree.
+- `tools/live_e2e/tok.py` reads the sandbox password from `INFINITIX_E2E_PASSWORD` instead of the source code.
+
+## 0.29.1 and earlier
+
+See `docs/TEST_REPORT.md` and the Git history.

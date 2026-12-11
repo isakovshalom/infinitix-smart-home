@@ -2,3 +2,18 @@ __pycache__/
 .pytest_cache/
 *.pyc
 dist/
+.venv/
+release/
+.ruff_cache/
+
+# Never commit customer data, backups, keys or credentials (this repository is public)
+secrets.yaml
+.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.tar
+.storage/
+customers/
+tools/live_e2e/token.json

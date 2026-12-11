@@ -25,4 +25,5 @@ The Home Assistant frontend and the Material Design Icons it provides are used b
 
 ## INFINITIX itself
 
-INFINITIX's own name, logo and code are not covered by the notices above. A license for the INFINITIX code has not been set yet.
+INFINITIX's own code is licensed under the Apache License 2.0 (`LICENSE` and `NOTICE` in the repository root).
+The INFINITIX name and logo are trademarks of INFINITIX and are not covered by that license or by the notices above.

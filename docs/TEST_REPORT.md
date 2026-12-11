@@ -24,6 +24,15 @@ the dashboard under Settings. The old "mode" and "welcome" steps were removed (m
   render sends the user to HA's own screen. Network discovery depends on HA's own SSDP/zeroconf finding the device.
 - "New devices" detection in the pairing page compares HA's device registry before/after (polled every 4 s).
 
+## 0.29.2 — scenario catch-up after a restart, repository base, fixes
+
+**Verified (pytest 185, node 66, ruff syntax check; real Home Assistant 2026.2.3 harness):**
+- Catch-up: a scenario missed by less than 15 minutes runs once at Home Assistant start; older ones and runs already recorded are not repeated; integration reload does not catch up; same-minute conflicts run neither and say why; day, Shabbat and condition rules apply (Shabbat sensor missing = no run). Review fixes: one failing catch-up does not stop the others; refused catch-ups are audited as skips (tests added).
+- Repository hygiene test: one version in VERSION, manifest, const.py and settings.js; JSON valid; he/en translations equal; no secrets in tracked files.
+- Settings shows the backend version (panel config) with the file constant only as a demo fallback.
+
+**Not verified:** Home Assistant 2026.11 with catch-up on a real restart; a device (Zigbee/Z-Wave) not yet connected when HA starts is recorded as failed and not retried; a Shabbat that ended during the missed minutes is judged by the sensor at start (it may run a scenario that Shabbat would have blocked, within the 15 minutes); `tests/legacy/` is not run; real phones.
+
 ## 0.29.1 — white strip, menu
 
 **Verified (live HA, desktop browser at phone width):** the page behind the panel (html/body) is painted in the panel's background and restored when leaving; the "technician entry" item is gone from the menu (technician access stays in Settings → technician settings).

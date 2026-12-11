@@ -125,10 +125,11 @@ def _async_start_scenarios(hass: HomeAssistant, entry: ConfigEntry, manager: Con
     entry.async_on_unload(runner.async_stop)
 
     if hass.state is CoreState.running:
-        runner.async_reload()
+        runner.async_reload()  # integration reload / first install: nothing was missed, no catch-up
     else:
         async def _started(_event: Event) -> None:
             runner.async_reload()
+            await runner.async_recover()  # Home Assistant just started: run scenarios missed during the restart
 
         entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started))
 

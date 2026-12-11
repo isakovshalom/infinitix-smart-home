@@ -1,6 +1,7 @@
-import requests, json, sys
+import requests, json, sys, os
 B="http://localhost:8124"; CID=B+"/"
-def token(user="admin", pw="adminpass1"):
+# Local throw-away sandbox only. Set INFINITIX_E2E_USER / INFINITIX_E2E_PASSWORD; never put a password in this file.
+def token(user=os.environ.get("INFINITIX_E2E_USER", "admin"), pw=os.environ.get("INFINITIX_E2E_PASSWORD", "")):
     f=requests.post(B+"/auth/login_flow",json={"client_id":CID,"handler":["homeassistant",None],"redirect_uri":CID}).json()
     r=requests.post(B+f"/auth/login_flow/{f['flow_id']}",json={"username":user,"password":pw,"client_id":CID}).json()
     return requests.post(B+"/auth/token",data={"client_id":CID,"grant_type":"authorization_code","code":r["result"]}).json()

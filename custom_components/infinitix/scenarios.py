@@ -17,6 +17,14 @@ no halachic times itself:
 
 Safety rules: a scenario whose time source or condition sensor is unavailable does
 NOT run (it never acts on a stale or guessed time); every run is recorded.
+
+Catch-up after a restart: when Home Assistant starts (not on a reload of the integration),
+a scheduled scenario whose time passed less than ``CATCHUP_WINDOW`` ago and that has no
+run recorded since then runs once, late, with the same day / Shabbat / condition checks.
+Missed runs are applied oldest first, so each device ends in the state of the latest one;
+two runs due in the same minute that set one device differently are both left out.
+A havdalah time that already passed cannot be known (HA's sensor has moved on), so it is
+not caught up.  Every catch-up and every refusal is written to the run record and the audit log.
 Whether a given device or action is appropriate on Shabbat is the user's decision.
 """
 
@@ -36,9 +44,10 @@ from homeassistant.helpers.event import (
     async_track_sunset,
     async_track_time_change,
 )
-from homeassistant.helpers.sun import get_astral_event_next
+from homeassistant.helpers.sun import get_astral_event_date, get_astral_event_next
 from homeassistant.util import dt as dt_util
 
+from .const import DOMAIN
 from .scenario_ops import service_call
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,6 +59,8 @@ JEWISH_SENSOR_KEY = {
 }
 ISSUR_KEY = ("binary_sensor", "issur_melacha_in_effect")
 UNKNOWN_STATES = ("unavailable", "unknown", None, "")
+CATCHUP_WINDOW = timedelta(minutes=15)  # missed by more than this: too late to act, the household may have moved on
+SCHEDULED_TRIGGERS = ("time", "sun", "jewish")
 
 
 # ---------------------------------------------------------------- pure helpers
@@ -92,6 +103,32 @@ def state_crossed(trigger: dict[str, Any], old: str | None, new: str | None) -> 
     return state_holds(trigger, new) and not state_holds(trigger, old)
 
 
+def plan_catchup(due: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """Order missed runs and find the ones that cannot be applied safely.
+
+    ``due``: [{"id", "when": datetime, "actions": [...]}].  Returns (ids to run, oldest
+    first; ids left out).  Two runs due in the same minute that set one device to
+    different things are both left out: which one should win is not known.
+    """
+    by_minute: dict[datetime, list[dict[str, Any]]] = {}
+    for item in due:
+        by_minute.setdefault(item["when"].replace(second=0, microsecond=0), []).append(item)
+    conflicts: set[str] = set()
+    for items in by_minute.values():
+        wanted: dict[str, set[tuple[Any, ...]]] = {}
+        owners: dict[str, set[str]] = {}
+        for item in items:
+            for action in item["actions"]:
+                eid = action["entity_id"]
+                wanted.setdefault(eid, set()).add((action.get("op"), action.get("value")))
+                owners.setdefault(eid, set()).add(item["id"])
+        for eid, ops in wanted.items():
+            if len(ops) > 1:
+                conflicts |= owners[eid]
+    order = sorted((i for i in due if i["id"] not in conflicts), key=lambda i: (i["when"], i["id"]))
+    return [i["id"] for i in order], sorted(conflicts)
+
+
 def describe_trigger(trigger: dict[str, Any]) -> str:
     """Short machine-readable summary used in logs."""
     t = trigger["type"]
@@ -112,6 +149,7 @@ class ScenarioRunner:
         self.hass = hass
         self._manager = manager
         self._unsubs: dict[str, list[Callable[[], None]]] = {}
+        self._recovered = False
 
     # -- lifecycle
     @callback
@@ -251,30 +289,124 @@ class ScenarioRunner:
         target += offset
         return target.isoformat() if target > now else None
 
+    # -- catch-up after a restart
+    def previous_occurrence(self, scenario: dict[str, Any], now: datetime | None = None) -> datetime | None:
+        """Latest past time the trigger fired (UTC), or None when it cannot be known."""
+        now = now or dt_util.utcnow()
+        trigger = scenario["trigger"]
+        if trigger["type"] == "time":
+            hour, minute = (int(x) for x in trigger["at"].split(":"))
+            local = dt_util.as_local(now)
+            prev = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if prev > local:
+                prev -= timedelta(days=1)
+            return dt_util.as_utc(prev)
+        offset = timedelta(minutes=trigger.get("offset_min", 0))
+        if trigger["type"] == "sun":
+            if not (self.hass.config.latitude or self.hass.config.longitude):
+                return None
+            today = dt_util.as_local(now).date()
+            for day in (today, today - timedelta(days=1)):
+                event = get_astral_event_date(self.hass, trigger["event"], day)
+                if event is not None and event + offset <= now:
+                    return dt_util.as_utc(event + offset)
+            return None
+        if trigger["type"] == "jewish":
+            entity_id = self.jewish_entity(*JEWISH_SENSOR_KEY[trigger["event"]])
+            base = entity_id and self._sensor_time(entity_id)
+            if not base:
+                return None
+            target = base + offset
+            # HA's "upcoming" sensor keeps showing this Shabbat/holiday until havdalah;
+            # a time in the past is therefore the occurrence that was just missed.
+            return dt_util.as_utc(target) if target <= now else None
+        return None  # manual / state triggers have no schedule
+
+    async def async_recover(self, now: datetime | None = None) -> dict[str, Any]:
+        """Once, after Home Assistant starts: run scheduled scenarios missed during the restart."""
+        if self._recovered:
+            return {"caught_up": [], "conflicts": []}
+        self._recovered = True
+        now = now or dt_util.utcnow()
+        due: list[dict[str, Any]] = []
+        for scenario in self._manager.data.get("scenarios", []):
+            if not scenario.get("enabled") or scenario["trigger"]["type"] not in SCHEDULED_TRIGGERS:
+                continue
+            prev = self.previous_occurrence(scenario, now)
+            if prev is None or now - prev > CATCHUP_WINDOW:
+                continue
+            last = dt_util.parse_datetime((scenario.get("last_run") or {}).get("at") or "")
+            if last is not None and last >= prev:
+                continue  # it ran (or was deliberately skipped) before the restart
+            due.append({"id": scenario["id"], "when": prev, "actions": scenario["actions"], "name": scenario["name"]})
+        order, conflicts = plan_catchup(due)
+        by_id = {item["id"]: item for item in due}
+        ran: list[str] = []
+        for sid in order:
+            item = by_id[sid]
+            extra = {"reason": "catch-up", "occurrence": item["when"].isoformat()}
+            try:
+                entry = await self.async_run(sid, reason="catch-up", when=item["when"], extra=extra)
+            except Exception as err:  # noqa: BLE001 - one broken scenario must not stop the others
+                _LOGGER.exception("INFINITIX catch-up of scenario %s failed", sid)
+                self._audit("scenario_catchup", item, False, f"error: {err}"[:200])
+                continue
+            if entry.get("ran"):
+                ran.append(sid)
+                self._audit("scenario_catchup", item, entry.get("ok", False), entry.get("note", ""))
+            else:  # day / Shabbat / condition said no: written to the run record, and to the audit log as a skip
+                self._audit("scenario_catchup_skipped", item, True, entry.get("note", ""))
+        for sid in conflicts:
+            item = by_id[sid]
+            scenario = next(s for s in self._manager.data["scenarios"] if s["id"] == sid)
+            extra = {"reason": "catch-up", "occurrence": item["when"].isoformat()}
+            await self._record(scenario, False, "catchup_conflict", executed=False, extra=extra)
+            self._audit("scenario_catchup_conflict", item, False, "catchup_conflict")
+        if ran or conflicts:
+            _LOGGER.warning("INFINITIX caught up %d scenario(s) missed during the restart; left out %d (conflict)", len(ran), len(conflicts))
+        return {"caught_up": ran, "conflicts": conflicts}
+
+    def _audit(self, action: str, item: dict[str, Any], ok: bool, note: str) -> None:
+        audit = self.hass.data.get(DOMAIN, {}).get("audit")
+        if audit is None:
+            return
+        when = dt_util.as_local(item["when"]).strftime("%H:%M")
+        audit.record("config", action, user_name="INFINITIX", detail=f"{item['name']} ({when}): {note}", ok=ok)
+
     # -- execution
-    async def async_run(self, sid: str, reason: str = "manual", force: bool = False) -> dict[str, Any]:
+    async def async_run(
+        self,
+        sid: str,
+        reason: str = "manual",
+        force: bool = False,
+        *,
+        when: datetime | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Run a scenario now.  ``when``: the occurrence it belongs to (catch-up runs late, the
+        weekday check uses that time); ``extra``: fields added to the run record."""
         scenario = next((s for s in self._manager.data.get("scenarios", []) if s["id"] == sid), None)
         if scenario is None:
             return {"ok": False, "note": "not_found"}
 
         note = ""
         if not force:
-            if not day_allowed(scenario["days"], dt_util.now().weekday()):
-                return await self._record(scenario, True, "skipped_day", executed=False)
+            if not day_allowed(scenario["days"], dt_util.as_local(when or dt_util.utcnow()).weekday()):
+                return await self._record(scenario, True, "skipped_day", executed=False, extra=extra)
             issur = self.jewish_entity(*ISSUR_KEY)
             state = self.hass.states.get(issur).state if issur and self.hass.states.get(issur) else None
             allowed, note = shabbat_allowed(scenario["shabbat"], state)
             if not allowed:
-                return await self._record(scenario, note.startswith("not_") or note == "shabbat", note, executed=False)
+                return await self._record(scenario, note.startswith("not_") or note == "shabbat", note, executed=False, extra=extra)
 
         cond = scenario.get("condition")
         if cond and not force:
             st = self.hass.states.get(cond["entity_id"])
             if not state_holds(cond, st.state if st else None):
-                return await self._record(scenario, True, "skipped_condition", executed=False)
+                return await self._record(scenario, True, "skipped_condition", executed=False, extra=extra)
 
         if scenario.get("behavior") == "notify":
-            return await self._raise_alert(scenario)
+            return await self._raise_alert(scenario, extra)
 
         errors: list[str] = []
         for action in scenario["actions"]:
@@ -284,9 +416,9 @@ class ScenarioRunner:
             except Exception as err:  # noqa: BLE001
                 errors.append(f"{action['entity_id']}: {err}")
         _LOGGER.info("INFINITIX scenario %s ran (%s): %d action(s), %d error(s)", sid, reason, len(scenario["actions"]), len(errors))
-        return await self._record(scenario, not errors, "; ".join(errors)[:300] or "ok", executed=True)
+        return await self._record(scenario, not errors, "; ".join(errors)[:300] or "ok", executed=True, extra=extra)
 
-    async def _raise_alert(self, scenario: dict[str, Any]) -> dict[str, Any]:
+    async def _raise_alert(self, scenario: dict[str, Any], extra: dict[str, Any] | None = None) -> dict[str, Any]:
         """Alert-only scenario: show it on the dashboard and in HA's notifications; control nothing."""
         message = scenario.get("message") or scenario["name"]
         scenario["alert"] = {"at": dt_util.utcnow().isoformat(), "message": message}
@@ -300,7 +432,7 @@ class ScenarioRunner:
         except Exception as err:  # noqa: BLE001 - the dashboard alert still stands
             note = f"alert (notification failed: {err})"[:300]
         _LOGGER.info("INFINITIX alert raised by scenario %s", scenario["id"])
-        return await self._record(scenario, True, note, executed=True)
+        return await self._record(scenario, True, note, executed=True, extra=extra)
 
     async def async_dismiss(self, sid: str) -> bool:
         scenario = next((s for s in self._manager.data.get("scenarios", []) if s["id"] == sid), None)
@@ -316,8 +448,10 @@ class ScenarioRunner:
             pass
         return True
 
-    async def _record(self, scenario: dict[str, Any], ok: bool, note: str, *, executed: bool) -> dict[str, Any]:
-        entry = {"at": dt_util.utcnow().isoformat(), "ok": ok, "note": note, "ran": executed}
+    async def _record(
+        self, scenario: dict[str, Any], ok: bool, note: str, *, executed: bool, extra: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        entry = {"at": dt_util.utcnow().isoformat(), "ok": ok, "note": note, "ran": executed, **(extra or {})}
         scenario["last_run"] = entry
         await self._manager.async_save()
         return entry
