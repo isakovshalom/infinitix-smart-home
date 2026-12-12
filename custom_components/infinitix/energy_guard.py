@@ -16,15 +16,17 @@ from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
+
+from .user_notify import async_send, recipients
 
 _LOGGER = logging.getLogger(__name__)
 PRESENCE_CLASSES = ("motion", "occupancy", "presence")
 
 
 def default_settings() -> dict[str, Any]:
-    return {"enabled": False, "after_min": 120, "grace_sec": 120, "keep_min": 60, "exclude": []}
+    return {"enabled": False, "after_min": 120, "grace_sec": 120, "keep_min": 60, "push": True, "exclude": []}
 
 
 def _int(v: Any, lo: int, hi: int, default: int) -> int:
@@ -43,6 +45,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "after_min": _int(raw.get("after_min"), 10, 1440, d["after_min"]),
         "grace_sec": _int(raw.get("grace_sec"), 30, 600, d["grace_sec"]),
         "keep_min": _int(raw.get("keep_min"), 10, 720, d["keep_min"]),
+        "push": raw.get("push", True) is not False,
         "exclude": exclude,
     }
 
@@ -98,6 +101,8 @@ class EnergyGuard:
         self.pending: dict[str, float] = {}  # eid -> deadline (epoch seconds)
         self.snooze: dict[str, float] = {}
         self._subs: set[Callable[[dict[str, Any]], None]] = set()
+        self._unsub_action: CALLBACK_TYPE | None = None
+        self._pushed: dict[str, list[str]] = {}  # eid -> notify services that got the question
 
     @property
     def settings(self) -> dict[str, Any]:
@@ -106,12 +111,16 @@ class EnergyGuard:
     @callback
     def async_start(self) -> None:
         self._unsub = async_track_time_interval(self.hass, self._tick, timedelta(seconds=20))
+        self._unsub_action = self.hass.bus.async_listen("mobile_app_notification_action", self._on_action)
 
     @callback
     def async_stop(self) -> None:
         if self._unsub:
             self._unsub()
             self._unsub = None
+        if self._unsub_action:
+            self._unsub_action()
+            self._unsub_action = None
 
     @callback
     def subscribe(self, cb: Callable[[dict[str, Any]], None]) -> CALLBACK_TYPE:
@@ -177,13 +186,17 @@ class EnergyGuard:
         changed = False
         for eid in res["clear"]:
             changed |= self.pending.pop(eid, None) is not None
+            await self._clear_push(eid)
         for eid in res["warn"]:
             self.pending[eid] = now + settings["grace_sec"]
             changed = True
+            if settings["push"]:
+                await self._push(eid, settings)
         for eid in res["off"]:
             self.pending.pop(eid, None)
             changed = True
             await self._turn_off(eid, "auto")
+            await self._clear_push(eid)
         self.snooze = {k: v for k, v in self.snooze.items() if v > now}
         if changed:
             self._broadcast()
@@ -206,5 +219,40 @@ class EnergyGuard:
             await self._turn_off(eid, "user", user)
         else:
             self.snooze[eid] = time.time() + self.settings["keep_min"] * 60
+        await self._clear_push(eid)
         self._broadcast()
         return True
+
+    # ---- phone push (companion app notification with two action buttons; not verified on a real phone)
+    async def _push(self, eid: str, settings: dict[str, Any]) -> None:
+        services = recipients(self.hass, self._manager.data, "energy")
+        if not services:
+            return
+        item = next((i for i in self.snapshot()["pending"] if i["eid"] == eid), None)
+        name = item["name"] if item else eid
+        room = f" ({item['room']})" if item and item["room"] else ""
+        payload = {
+            "title": "INFINITIX",
+            "message": f"{name}{room}: light on for a long time, turning it off in {settings['grace_sec']} s",
+            "data": {
+                "tag": f"ix_guard_{eid}",
+                "actions": [
+                    {"action": f"IX_GUARD_OFF|{eid}", "title": "Turn off"},
+                    {"action": f"IX_GUARD_KEEP|{eid}", "title": "Keep on"},
+                ],
+            },
+        }
+        result = await async_send(self.hass, services, payload)
+        self._pushed[eid] = [s for s, r in result.items() if r == "ok"]
+
+    async def _clear_push(self, eid: str) -> None:
+        services = self._pushed.pop(eid, [])
+        if services:
+            await async_send(self.hass, services, {"message": "clear_notification", "data": {"tag": f"ix_guard_{eid}"}})
+
+    async def _on_action(self, event: Event) -> None:
+        action = str(event.data.get("action") or "")
+        if not action.startswith(("IX_GUARD_OFF|", "IX_GUARD_KEEP|")):
+            return
+        kind, _, eid = action.partition("|")
+        await self.async_respond(eid, "off" if kind == "IX_GUARD_OFF" else "keep", None)

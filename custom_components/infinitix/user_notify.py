@@ -9,7 +9,7 @@ Home Assistant's companion app registers each phone under the person who signed 
 * nothing is sent to a phone whose owner has not switched that notification on.
 
 Categories: alarm, camera, smoke, leak, door (see security_push.py) and ``shopping``
-(changes other people make to a shopping list).  Stored as ``user_notify`` in the INFINITIX
+(changes other people make to a shopping list) and ``energy`` (a light left on, see energy_guard.py).  Stored as ``user_notify`` in the INFINITIX
 config: ``{user_id: {"categories": {...}}}``.  Not verified on real phones.
 """
 
@@ -23,8 +23,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-CATEGORIES = ("alarm", "camera", "smoke", "leak", "door", "shopping")
-DEFAULT_CATEGORIES = {"alarm": False, "camera": False, "smoke": False, "leak": False, "door": False, "shopping": False}
+CATEGORIES = ("alarm", "camera", "smoke", "leak", "door", "shopping", "energy")
+DEFAULT_CATEGORIES = {"alarm": False, "camera": False, "smoke": False, "leak": False, "door": False, "shopping": False, "energy": False}
 
 
 def phones_of(hass: HomeAssistant, user_id: str) -> list[dict[str, str]]:

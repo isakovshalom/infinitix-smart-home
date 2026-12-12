@@ -1,3 +1,7 @@
+## 0.34.0 — Phone push for forgotten lights
+**Verified:** pytest 197 (new: the push carries the tag and two actions, a button answer turns the light off or postpones it, a foreign action is ignored, the message is cleared afterwards); live HA 2026.11.1 loads without errors from INFINITIX, the push switch shows on the energy page, the new category shows in My notifications and saves.
+**Not verified:** any real phone: delivery, the two buttons in the Home Assistant app and the `mobile_app_notification_action` event, clearing the message, iOS versus Android differences. No phone was available.
+
 ## 0.33.0 — Energy guard
 **Verified:** pytest 196 (new: the decision rules — time only, sensor room, snooze, exclude, grace, clearing — and settings clamping), node 67; live HA 2026.11.1 with the minimum warn time lowered to one minute for the test only: a light left on made the pop-up appear with a countdown, and without an answer it was turned off automatically after the grace time and the pop-up closed; the settings block appears on the energy page and saves.
 **Not verified:** the "turn off now" and "keep on" buttons (only the rules behind them are tested), a real motion sensor (cancelling the pop-up when somebody returns), several screens at once, a phone push (this version shows the pop-up on screens only), behaviour after a Home Assistant restart while a pop-up is pending (it starts again from zero), real hardware lights. The shipped minimum warn time is 10 minutes.

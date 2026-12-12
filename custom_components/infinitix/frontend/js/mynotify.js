@@ -6,7 +6,7 @@
 import { L, defaultEid } from "./lists.js";
 import { esc } from "./util.js";
 
-const CATS = ["alarm", "camera", "smoke", "leak", "door", "shopping"];
+const CATS = ["alarm", "camera", "smoke", "leak", "door", "shopping", "energy"];
 const fresh = () => ({ data: null, loading: false, error: null, result: {}, busy: null });
 const st = (app) => (app._mn ||= fresh());
 

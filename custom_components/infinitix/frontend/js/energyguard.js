@@ -48,6 +48,7 @@ export function guardSettingsHTML(app) {
   const num = (id, label, v, min, max) => `<div class="field"><label class="label" for="${id}">${esc(label)}</label><input id="${id}" class="input" type="number" inputmode="numeric" min="${min}" max="${max}" value="${v}"></div>`;
   return `<div class="page eg-set"><h2>${esc(t("eg_set_title"))}</h2><p class="muted small">${esc(t("eg_set_note"))}</p>
     <label class="row lk-sw" style="min-height:48px"><input id="eg-on" type="checkbox" class="chk" ${s.enabled ? "checked" : ""}> <span>${esc(t("eg_enable"))}</span></label>
+    <label class="row lk-sw" style="min-height:48px"><input id="eg-push" type="checkbox" class="chk" ${s.push !== false ? "checked" : ""}> <span>${esc(t("eg_push"))}</span></label><p class="muted small">${esc(t("eg_push_note"))}</p>
     ${num("eg-after", t("eg_after"), s.after_min, 10, 1440)}${num("eg-grace", t("eg_grace"), s.grace_sec, 30, 600)}${num("eg-keep", t("eg_keepmin"), s.keep_min, 10, 720)}
     ${lights.length ? `<h3>${esc(t("eg_exclude"))}</h3><div class="eg-ex">${lights.map((e) => `<label class="row" style="min-height:40px"><input type="checkbox" class="chk eg-exc" value="${esc(e.eid)}" ${s.exclude.includes(e.eid) ? "checked" : ""}> <span>${esc(e.pref.name || app._hass.states[e.eid]?.attributes?.friendly_name || e.eid)}</span></label>`).join("")}</div>` : ""}
     <div class="row"><button class="btn primary" data-act="eg-save">${esc(t("eg_save"))}</button></div></div>`;
@@ -56,7 +57,7 @@ export function guardSettingsHTML(app) {
 export async function guardAct(app, act) {
   if (act !== "eg-save") return;
   const r = app.shadowRoot, n = (id) => Number(r.getElementById(id)?.value);
-  const settings = { enabled: !!r.getElementById("eg-on")?.checked, after_min: n("eg-after"), grace_sec: n("eg-grace"), keep_min: n("eg-keep"), exclude: [...r.querySelectorAll(".eg-exc:checked")].map((c) => c.value) };
+  const settings = { enabled: !!r.getElementById("eg-on")?.checked, push: !!r.getElementById("eg-push")?.checked, after_min: n("eg-after"), grace_sec: n("eg-grace"), keep_min: n("eg-keep"), exclude: [...r.querySelectorAll(".eg-exc:checked")].map((c) => c.value) };
   try { const res = await app.callWS({ type: "infinitix/energy_guard/set", settings }); app._guardSet = res.settings; app.toast(app.t("eg_saved")); app.render(); }
   catch (e) { app.toast(e?.message || app.t("eg_err"), true); }
 }

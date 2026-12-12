@@ -3,6 +3,12 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.34.0
+
+### Added
+- Phone push for the energy guard. When a light is waiting to be turned off, people who switched on the new notification "Forgotten light" (My notifications) get a message in the Home Assistant app with two buttons, "Turn off" and "Keep on". The same answers as the pop-up apply, and the message is cleared from the phone when the light is handled anywhere else. A switch on the energy page turns the push on or off.
+- New personal notification category `energy` (off for everybody until they choose it; rules, schedule and cooldown of "My notifications" apply).
+
 ## 0.33.0
 
 ### Added
