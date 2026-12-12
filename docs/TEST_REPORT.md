@@ -1,3 +1,17 @@
+## 0.38.1 — History health: Recorder capability check and technician screen
+
+**Verified (real HA 2026.11.1, Playwright):**
+- Recorder ON: status "Recorder פעיל והיסטוריה זמינה", 40 days / first and last record shown (from the statistics fixture I imported into my TEST instance only), the entity list classifies correctly: an energy sensor with total_increasing/kWh = OK; a power sensor excluded in configuration.yaml = "probably excluded from the Recorder"; a temperature sensor picked as power = unsuitable (device_class, state_class, unit); a light shows its state changes from History. "Check again" works; the energy pages show the status banner.
+- Recorder OFF (config without it): status "Recorder אינו פעיל", the Hebrew how-to-enable screen replaces the overview and the habits tab, nothing invented, the forgotten-lights tab and real-time actions still work, no crash or blank screen.
+- Habits are not shown before 10 days of history: the tab shows "למידת הרגלים: 0 מתוך 10 ימים" with a progress bar (unit-tested at 6/9.99/10 days). Calls used: recorder/info, recorder/list_statistic_ids, recorder/statistics_during_period, history/history_during_period, energy/get_prefs. Nothing reads the database file; no copy of history is stored.
+- JS 79 / Python 202 tests pass.
+**Not verified / limits:**
+- Exclusion cannot be read from Home Assistant; "excluded" is an inference (an entity without history while others have some).
+- A light's state-change count can lag by a few seconds after a change, because the Recorder commits in batches.
+- State history is limited by purge_keep_days (default 10 days, exactly the habit minimum): the technician should raise it. Long-term statistics of energy sensors are kept far longer.
+- Habit learning itself still runs on the existing local light-session capture (durations only), NOT yet on the Recorder; moving it to Recorder history is stage 5. The guard's learned threshold therefore still uses its own sessions (≥10 sessions) and is not yet gated by the 10-day rule.
+- Real phones, real customer homes, large homes (hundreds of entities) not tested. There is no "test mode" in the product code; the fixture exists only in my test instance.
+
 ## 0.38.0 — Energy management, stage 1 of 6: Overview
 
 Plan agreed with the owner: 1 Overview and sensors, 2 Tariff, 3 Forgotten lights, 4 Event log, 5 Habits and automations (real Home Assistant automations, only after a summary and explicit approval), 6 Energy Score. Home modes (Shabbat / guest / vacation) will live in Home Assistant entities only (stage 3).

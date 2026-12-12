@@ -3,6 +3,7 @@
 // a figure that cannot be computed shows "—" and the page says which data is missing.
 
 import { esc } from "./util.js";
+import { guideHTML, healthOf } from "./energyhealth.js";
 import { energyData, fmtWatts } from "./centers.js";
 import { CATEGORIES, rangeOf, sumSeries, sumBetween, pctChange, forecastMonth, peakHour, topConsumers, byCategory, cumulativeByDay, hourlyOfDay, barsSVG, linesSVG, guessCategory, DAY } from "./energycalc.js";
 
@@ -80,6 +81,8 @@ export function overviewHTML(app, s) {
   const rangeBar = `<div class="pm-seg em-ranges" role="group" aria-label="${esc(t("eo_range"))}">${RANGES.map((k) => `<button data-act="em-range" data-r="${k}" aria-pressed="${o.range === k}">${esc(t("eo_r_" + k))}</button>`).join("")}</div>
     ${o.range === "custom" ? `<div class="row"><label>${esc(t("eo_from"))} <input type="date" class="input" id="eo-from" value="${esc(o.from)}"></label><label>${esc(t("eo_to"))} <input type="date" class="input" id="eo-to" value="${esc(o.to)}"></label><button class="btn" data-act="em-range-apply">${esc(t("eo_apply"))}</button></div>` : ""}`;
   if (o.editing) return picker(app, s);
+  const hh = healthOf(s);
+  if (hh?.status === "inactive") return guideHTML(app);   // no Recorder: no charts, comparisons or forecasts, and nothing invented
   if (o.err) return `${rangeBar}<div class="empty">${esc(o.err)}</div>`;
   if (!o.data) return `${rangeBar}<div class="em-cards em-skel" aria-busy="true">${Array.from({ length: 6 }, () => `<div class="em-card"><small>&nbsp;</small><b>&nbsp;</b></div>`).join("")}</div>`;
   const d = o.data;

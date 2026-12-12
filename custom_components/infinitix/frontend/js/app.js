@@ -17,7 +17,7 @@ import { startWizard, renderWizard, wizardAct, wizardField, wizardWorkChanged } 
 import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.js";
 import { renderPairingPage, pairingAct } from "./pairing.js";
 import { startGuard, guardAct } from "./energyguard.js";
-import { energyMgmtHTML, energyMgmtAct, energyMgmtOpen } from "./energymgmt.js";
+import { energyMgmtHTML, energyMgmtAct, energyMgmtOpen, historyHealthHTML } from "./energymgmt.js";
 import { renderPropMap, propmapAct, bindPropMap, propmapEditOn, refreshPropMap } from "./propmap.js";
 import { renderMediaPage, mediaAct } from "./media.js";
 import { renderAlarmPage, alarmAct } from "./alarm.js";
@@ -400,6 +400,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "cameracenter") content = cameraCenterHTML(this);
     else if (v === "energy") content = energyCenterHTML(this);
     else if (v === "energymgmt" && this._isAdmin) content = energyMgmtHTML(this);
+    else if (v === "histhealth" && this._isAdmin) content = historyHealthHTML(this);
     else if (v === "search") content = renderSearch(this);
     else if (v === "prices") content = renderPricesPage(this);
     else if (v === "shopping" && this._shop) content = renderShoppingPage(this);
@@ -418,7 +419,7 @@ export class InfinitixPanel extends HTMLElement {
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(r.icon || "mdi:door", "generic")}</span><span>${esc(roomName(r, t))}</span></button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon("mdi:home-variant-outline", "generic")}</span><span>${esc(t("home"))}</span></button>`;
     const deskTabs = mode === "desktop" && !rail && !stage;
-    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "energymgmt" || v === "propmap" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
+    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "energymgmt" || v === "histhealth" || v === "propmap" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
@@ -614,6 +615,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act === "ss-q") return undefined;  // typing is handled by _onInput; the box keeps its focus
     if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
     if (act === "cc-open") return this._go({ name: "cameracenter" });
+    if (act === "s-histhealth") { energyMgmtOpen(this); return this._go({ name: "histhealth" }); }
     if (act === "s-energymgmt") { energyMgmtOpen(this); return this._go({ name: "energymgmt" }); }
     if (act.startsWith("em-")) return energyMgmtAct(this, act, el);
     if (act === "eg-save") return guardAct(this, act);

@@ -7,6 +7,7 @@
 import { esc } from "./util.js";
 import { visibleEntities } from "./logic.js";
 import { energyData, fmtWatts } from "./centers.js";
+import { runHealth, healthHTML, healthOf, statusBanner, guideHTML, habitProgress } from "./energyhealth.js";
 import { overviewHTML, overviewAct, sourcesFromDOM, ovState } from "./energyover.js";
 
 const TABS = ["overview", "guard", "habits", "tariff"];
@@ -16,7 +17,7 @@ const st = (app) => (app._em ||= { tab: savedTab(), data: null, stats: undefined
 export function energyMgmtOpen(app) {
   const s = st(app);
   s.data = null; s.stats = undefined; s.err = ""; s.ov = undefined;
-  app.callWS({ type: "infinitix/energy/get" }).then((d) => { s.data = d; app.render(); }).catch((e) => { s.err = e?.code === "technician_locked" ? app.t("em_locked") : (e?.message || "error"); app.render(); });
+  app.callWS({ type: "infinitix/energy/get" }).then((d) => { s.data = d; s.health = null; app.render(); runHealth(app, s); }).catch((e) => { s.err = e?.code === "technician_locked" ? app.t("em_locked") : (e?.message || "error"); app.render(); });
 }
 
 const money = (app, v) => (v == null ? "—" : `${v.toFixed(v < 10 ? 2 : 1)} ${esc(st(app).data?.tariff?.currency || "₪")}`);
@@ -77,6 +78,17 @@ function guardTab(app) {
 }
 
 function habits(app) {
+  const { t } = app, s0 = st(app), h = healthOf(s0), d = s0.data;
+  if (!h || s0.healthBusy) return `<p class="muted">${esc(t("em_loading"))}</p>`;
+  if (h.status === "inactive") return `${guideHTML(app)}<p class="muted small">${esc(t("eh_habits_off"))}</p>`;
+  const pr = habitProgress(h.stateDays);
+  if (!pr.ready) return `<div class="em-empty" role="status"><h2>${esc(t("eh_learning", { n: pr.days, of: pr.of }))}</h2>
+    <div class="td-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${pr.of}" aria-valuenow="${pr.days}"><i style="width:${Math.round((pr.days / pr.of) * 100)}%"></i></div>
+    <p>${esc(t("eh_learning_d", { n: pr.of - pr.days }))}</p></div>`;
+  return habitsBody(app, d);
+}
+
+function habitsBody(app, d0) {
   const { t } = app, d = st(app).data, name = (eid) => app._hass.states[eid]?.attributes?.friendly_name || eid;
   const rows = d.learn.map((l) => `<tr><td>${esc(name(l.eid))}</td><td>${l.n}</td><td>${l.median} ${esc(t("em_min"))}</td><td>${l.p90} ${esc(t("em_min"))}</td><td>${l.threshold != null ? `<b>${l.threshold} ${esc(t("em_min"))}</b>` : `<span class="muted">${esc(t("em_need", { n: d.min_sessions }))}</span>`}</td><td><button class="btn" data-act="em-forget" data-e="${esc(l.eid)}">${esc(t("em_forget"))}</button></td></tr>`).join("");
   return `<p class="muted small">${esc(t("em_habits_note", { n: d.min_sessions }))}</p>
@@ -100,11 +112,17 @@ export function energyMgmtHTML(app) {
   const body = s.tab === "overview" ? overviewHTML(app, s) : { guard: guardTab, habits, tariff }[s.tab](app);
   return `<div class="page em-page"><h1>${esc(t("em_title"))}</h1>
     <div class="pm-seg em-tabs" role="tablist">${TABS.map((k) => `<button role="tab" data-act="em-tab" data-tab="${k}" aria-selected="${k === s.tab}" aria-pressed="${k === s.tab}">${esc(t("em_tab_" + k))}</button>`).join("")}</div>
-    ${body}</div>`;
+    ${s.tab === "overview" || s.tab === "habits" ? statusBannerOrNothing(app, s) : ""}${body}</div>`;
 }
+
+const statusBannerOrNothing = (app, s) => (s.tab === "habits" && healthOf(s) && healthOf(s).status !== "ok" ? "" : statusBanner(app, s));
+
+export const historyHealthHTML = (app) => healthHTML(app, st(app));
 
 export async function energyMgmtAct(app, act, el) {
   const s = st(app), r = app.shadowRoot, n = (id) => Number(r.getElementById(id)?.value);
+  if (act === "em-health-open") return app._go({ name: "histhealth" });
+  if (act === "em-health-run") return runHealth(app, s);
   if (act === "em-tab") { s.tab = el.dataset.tab; try { localStorage.setItem("ix_em_tab", s.tab); } catch { /* private mode */ } return app.render(); }
   if (act === "em-src-save") {
     try {

@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.38.1
+- New technician screen "History health" (also a tile on the technician dashboard): Recorder state, days of history, first/last record, entities without history, unavailable entities, sensors unsuitable for long-term statistics (device_class / state_class / unit), "Check again".
+- Energy pages check the Recorder on load. When it is off: a Hebrew how-to-enable screen, charts/comparisons/forecasts/habits switched off, real-time actions unaffected. Habits are only shown after 10 days of history, with a progress bar before that.
+
 ## 0.38.0
 - Energy management overview rebuilt (stage 1 of 6): date range (today, yesterday, 7 days, 30 days, month, custom), KPIs (now, used, cost, month cost, end-of-month forecast, change vs previous period and vs last month, active power sensors), charts (today vs yesterday by hour with peak hour, last 7 days, selected range, month vs last month, top 5 consumers, split by category), skeleton loading, empty state with a link to Home Assistant's Energy settings, manual choice of energy/power sensors and consumer categories (stored on the server), last tab remembered.
 

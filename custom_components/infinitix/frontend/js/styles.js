@@ -1139,4 +1139,7 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .em-legend{display:flex;gap:14px;margin:4px 0 0;font-size:.85rem}.em-legend i{display:inline-block;inline-size:14px;block-size:3px;margin-inline-end:4px;vertical-align:middle;background:#00caec}.em-legend i.prev{background:#8892a6}
 .em-top{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.em-top li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.em-top li i{grid-column:1/-1;block-size:6px;border-radius:3px;background:#00caec}
 .em-empty{padding:18px;border-radius:16px;border:1px dashed var(--ix-border,#99a);background:var(--ix-surface,#fff)}
+
+.em-health{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.em-health.good{border-color:#2ecc71}.em-health.bad{border-color:#ff6b6b}.em-health.warn{border-color:#f5c542}
+.eh-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.eh-date{font-size:1rem}
 `;
