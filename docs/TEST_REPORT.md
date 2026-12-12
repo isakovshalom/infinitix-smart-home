@@ -1,3 +1,8 @@
+## 0.37.1 — Duplicate button removed
+
+**Verified:** code inspection: the "Manage systems and assign components" button in Settings opened exactly the same screen (`openManage`) as "Manage entities"; systems management is the card at the top of that screen. Button removed; JS syntax check passes.
+**Not verified:** visual check on a real device.
+
 ## 0.37.0 — Manage entities redesign (3 stages)
 
 **Verified (real HA 2026.11.1, desktop 1100px and phone-width 400px emulation, Playwright):** search always on top; filters behind a "Filters" button; active filter shown as a removable chip (removal works); Active / Inactive / (New) / All tabs with counts; expandable row (name edit autosaved to the server); floating bulk bar appears when selecting (sticky on desktop, fixed at the bottom on phone width); no page errors from the integration. JS tests: 69 pass.

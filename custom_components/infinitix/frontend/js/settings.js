@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRow
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.37.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.37.1"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -103,7 +103,6 @@ function techPanels(app) {
     ${app._import ? renderImport(app) : ""}`,
     assets: `    <div class="panel"><h2 style="margin-block-start:0">${esc(t("manage_entities"))}</h2>
       <div class="row"><button class="btn primary" data-act="s-manage">${esc(t("manage_entities"))}</button>
-        <button class="btn" data-act="s-manage">${esc(t("sys_manage"))}</button>
         <button class="btn" data-act="s-wizard">${esc(t("reopen_wizard"))}</button>
         <button class="btn" data-act="s-cameras">${esc(t("cam_add_btn"))}</button>
         <button class="btn" data-act="s-pairing">${esc(t("pr_title"))}</button>
