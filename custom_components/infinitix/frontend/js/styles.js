@@ -1097,4 +1097,11 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 :host(.tpl-pro) .app { background: radial-gradient(120% 90% at 50% 0%, #0b2a3c, #020a14 75%); }
 :host(.tpl-pro) .ix-card { background: rgba(7, 24, 39, .82); backdrop-filter: blur(10px); }
 :host(.tpl-pro) .ix-card.is-on { border-color: rgba(0, 225, 255, .6); box-shadow: 0 0 0 1px rgba(0, 225, 255, .3), 0 0 24px rgba(0, 202, 236, .35); }
+
+/* energy guard pop-up (0.33.0) */
+.eg-pop{position:fixed;inset:0;z-index:9500;display:grid;place-items:center;background:rgba(2,6,24,.55);padding:16px}
+.eg-box{width:min(440px,100%);background:var(--ix-surface,#fff);color:var(--ix-text,#020618);border:2px solid #00caec;border-radius:20px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px}
+.eg-box ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.eg-t{display:flex;flex-direction:column;gap:2px}.eg-t small{color:var(--ix-muted,#667)}
+.eg-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.eg-b .btn{min-height:var(--ix-touch,44px);flex:1}
+.eg-ex{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px}
 `;

@@ -16,6 +16,7 @@ import { iconPicker } from "./icongrid.js";
 import { startWizard, renderWizard, wizardAct, wizardField, wizardWorkChanged } from "./wizard.js";
 import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.js";
 import { renderPairingPage, pairingAct } from "./pairing.js";
+import { startGuard, guardSettingsHTML, guardAct } from "./energyguard.js";
 import { renderPropMap, propmapAct, bindPropMap, propmapEditOn } from "./propmap.js";
 import { renderMediaPage, mediaAct } from "./media.js";
 import { renderAlarmPage, alarmAct } from "./alarm.js";
@@ -265,7 +266,7 @@ export class InfinitixPanel extends HTMLElement {
       this._loading = false;
       if (!this._cfg.wizard.completed && this._isAdmin) { startWizard(this); }
       else { this.render(); showSplash(this); }
-      if (!this._hass.__demo) { subscribeShopping(this); subscribeImages(this); }
+      if (!this._hass.__demo) { subscribeShopping(this); subscribeImages(this); startGuard(this); }
       if (this._isAdmin && !this._hass.__demo) {
         this._hass.connection.subscribeMessage(() => this._onRegistry(), { type: "infinitix/subscribe_registry" })
           .then((u) => { this._unsubRegistry = u; }).catch(() => {});
@@ -378,7 +379,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "systems") content = systemsPageHTML(this, cfg);
     else if (v === "system") content = systemPageHTML(this, cfg);
     else if (v === "cameracenter") content = cameraCenterHTML(this);
-    else if (v === "energy") content = energyCenterHTML(this);
+    else if (v === "energy") content = energyCenterHTML(this) + guardSettingsHTML(this);
     else if (v === "search") content = renderSearch(this);
     else if (v === "prices") content = renderPricesPage(this);
     else if (v === "shopping" && this._shop) content = renderShoppingPage(this);
@@ -585,6 +586,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act === "ss-q") return undefined;  // typing is handled by _onInput; the box keeps its focus
     if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
     if (act === "cc-open") return this._go({ name: "cameracenter" });
+    if (act === "eg-save") return guardAct(this, act);
     if (act === "pmap") return propmapAct(this, el);
     if (act === "pmv-edit") { propmapEditOn(this); return this._go({ name: "propmap" }); }
     if (act === "pmv-open") return this._go({ name: "propmap" });

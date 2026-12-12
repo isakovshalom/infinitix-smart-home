@@ -24,6 +24,7 @@ from .const import (
     STATIC_URL,
 )
 from .scenarios import JEWISH_DOMAIN, ScenarioRunner
+from .energy_guard import EnergyGuard
 from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
@@ -91,16 +92,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     watcher = ShoppingWatcher(hass, manager)
     domain_data["shopping"] = watcher
     entry.async_on_unload(watcher.async_stop)
+    guard = EnergyGuard(hass, manager)
+    domain_data["energy_guard"] = guard
+    entry.async_on_unload(guard.async_stop)
     notifier = SecurityNotifier(hass, manager)
     domain_data["push"] = notifier
     entry.async_on_unload(notifier.async_stop)
     if hass.state is CoreState.running:
         watcher.async_start()
         notifier.async_start()
+        guard.async_start()
     else:
         async def _shop_started(_event: Event) -> None:
             watcher.async_start()
             notifier.async_start()
+            guard.async_start()
 
         entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _shop_started))
     return True
@@ -161,6 +167,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("runner", None)
     hass.data[DOMAIN].pop("shopping", None)
     hass.data[DOMAIN].pop("push", None)
+    hass.data[DOMAIN].pop("energy_guard", None)
     hass.data[DOMAIN].pop("manager", None)
     hass.data[DOMAIN].pop("audit", None)
     hass.data[DOMAIN].pop("secretary", None)

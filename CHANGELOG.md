@@ -3,6 +3,14 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.33.0
+
+### Added
+- Energy guard for forgotten lights. A light that has been on longer than a set time in an empty room makes a pop-up appear on every open INFINITIX screen ("turn off now" / "keep on"), with a countdown. If nobody answers, the light is turned off automatically. "Keep on" postpones the question (60 minutes by default).
+- A room with a motion, occupancy or presence sensor counts as empty when the sensor saw nobody for that long; a room without a sensor is judged by how long the light has been on. Somebody coming back cancels the pop-up.
+- Settings on the energy page (administrators): on/off, warn after, grace time, length of "keep on", and lights that must never be turned off. **Off by default.**
+- New commands `infinitix/energy_guard/subscribe`, `respond` (any signed-in user), `get` and `set` (administrator + technician unlock). Only lights are ever switched off; automatic and manual switch-offs are written to the audit log.
+
 ## 0.32.0
 
 ### Added

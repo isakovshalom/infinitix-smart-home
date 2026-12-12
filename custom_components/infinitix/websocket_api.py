@@ -44,7 +44,7 @@ from .discovery import (
     propose_config,
 )
 from .portability import apply_import, export_config, plan_import, validate_export
-from . import alarms, lists, media, music, pairing, propmap, secretary, technician, user_notify
+from . import alarms, lists, media, music, energy_guard, pairing, propmap, secretary, technician, user_notify
 from .auditlog import CATEGORIES as AUDIT_CATEGORIES
 from .validation import MAX_ALIASES, ConfigError, validate_aliases, validate_config, validate_scenarios, validate_user_notify
 
@@ -72,7 +72,7 @@ def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = 
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "energy_guard/get",
 })
 
 
@@ -236,6 +236,10 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_scenarios_run,
         ws_floors,
         ws_propmap_set,
+        ws_guard_subscribe,
+        ws_guard_respond,
+        ws_guard_get,
+        ws_guard_set,
         ws_secretary_list,
         ws_secretary_save,
         ws_secretary_delete,
@@ -261,7 +265,7 @@ def ws_get_config(hass, connection, msg) -> None:
     if (log := _audit(hass)) is not None:
         log.record_session(connection.user)
     if not mgr:  # members and a locked technician never see other people's music choices or phone service names
-        data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases")}
+        data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases", "energy_guard")}
     data = {k: v for k, v in data.items() if k != "technician"}  # the hash never leaves the server
     data["images"] = images.public(data.get("images", {}))
     data.pop("user_prefs", None)  # personal; each user reads only their own through infinitix/prefs/get
@@ -329,6 +333,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["permissions"] = _manager(hass).data.get("permissions", permissions.valid(None))  # edited only via infinitix/permissions/*
     clean["user_prefs"] = _manager(hass).data.get("user_prefs", {})
     clean["images"] = _manager(hass).data.get("images", {})  # edited only via infinitix/image/* and the upload view
+    clean["energy_guard"] = _manager(hass).data.get("energy_guard") or energy_guard.valid(None)  # edited only via infinitix/energy_guard/set
     clean["property_map"] = _manager(hass).data.get("property_map", {})  # edited only via infinitix/propmap/set
     clean["template"] = _manager(hass).data.get("template", "classic")  # edited only via infinitix/template/set
     clean["voice_assistant"] = _manager(hass).data.get("voice_assistant", voice_assistant.default_voice())  # edited only via infinitix/voice/*
@@ -1880,6 +1885,49 @@ async def ws_propmap_set(hass, connection, msg) -> None:
     maps[msg["floor"]] = propmap.valid_floor(msg["map"])
     await manager.async_save()
     connection.send_result(msg["id"], {"map": maps[msg["floor"]]})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/energy_guard/subscribe"})
+@callback
+def ws_guard_subscribe(hass, connection, msg) -> None:
+    """Live list of lights waiting to be switched off (every signed-in user sees the pop-up)."""
+    guard = hass.data[DOMAIN].get("energy_guard")
+    if guard is None:
+        connection.send_error(msg["id"], "not_ready", "energy guard is not running")
+        return
+
+    @callback
+    def _forward(event: dict[str, Any]) -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], event))
+
+    connection.subscriptions[msg["id"]] = guard.subscribe(_forward)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/energy_guard/respond", vol.Required("eid"): str, vol.Required("action"): vol.In(["off", "keep"])})
+@websocket_api.async_response
+async def ws_guard_respond(hass, connection, msg) -> None:
+    """Answer the pop-up: turn the light off now, or keep it on for a while."""
+    guard = hass.data[DOMAIN].get("energy_guard")
+    ok = bool(guard) and await guard.async_respond(msg["eid"], msg["action"], connection.user)
+    connection.send_result(msg["id"], {"ok": ok})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/energy_guard/get"})
+@_require_tech
+@callback
+def ws_guard_get(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], {"settings": energy_guard.valid(_manager(hass).data.get("energy_guard"))})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/energy_guard/set", vol.Required("settings"): dict})
+@_require_tech
+@websocket_api.async_response
+async def ws_guard_set(hass, connection, msg) -> None:
+    manager = _manager(hass)
+    manager.data["energy_guard"] = energy_guard.valid(msg["settings"])
+    await manager.async_save()
+    connection.send_result(msg["id"], {"settings": manager.data["energy_guard"]})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/floors"})
