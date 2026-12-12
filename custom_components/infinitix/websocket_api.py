@@ -1950,6 +1950,7 @@ def ws_energy_get(hass, connection, msg) -> None:
         "tariff": energy_guard.valid_tariff(data.get("energy_tariff")),
         "learn": learn,
         "min_sessions": energy_guard.MIN_SESSIONS,
+        "status": (hass.data[DOMAIN].get("energy_guard").status() if hass.data[DOMAIN].get("energy_guard") else None),
     })
 
 

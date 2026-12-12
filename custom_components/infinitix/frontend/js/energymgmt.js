@@ -65,7 +65,9 @@ function guardTab(app) {
   const lights = visibleEntities(app._vcfg()).filter((e) => e.pref.card === "light");
   const num = (id, label, v, min, max) => `<div class="field"><label class="label" for="${id}">${esc(label)}</label><input id="${id}" class="input" type="number" inputmode="numeric" min="${min}" max="${max}" value="${v}"></div>`;
   const sw = (id, label, on, note = "") => `<label class="row lk-sw" style="min-height:48px"><input id="${id}" type="checkbox" class="chk" ${on ? "checked" : ""}> <span>${esc(label)}</span></label>${note ? `<p class="muted small">${esc(note)}</p>` : ""}`;
-  return `<p class="muted small">${esc(t("eg_set_note"))}</p>
+  const g = st(app).data.status, nm = (eid) => app._hass.states[eid]?.attributes?.friendly_name || eid;
+  const status = g ? `<div class="note" role="status"><b>${esc(t("em_status"))}</b>: ${esc(t(s.enabled ? "em_st_on" : "em_st_off"))} · ${esc(t("em_st_watched", { n: g.watched }))} · ${esc(t("em_st_lit", { n: g.on }))}${g.longest ? ` · ${esc(t("em_st_longest", { name: nm(g.longest.eid), m: g.longest.minutes }))}` : ""} · ${esc(t("em_st_sensors", { n: g.sensor_rooms }))}${g.pending ? ` · ${esc(t("em_st_pending", { n: g.pending }))}` : ""}</div>` : "";
+  return `${status}<p class="muted small">${esc(t("eg_set_note"))}</p>
     ${sw("eg-on", t("eg_enable"), s.enabled)}${sw("eg-push", t("eg_push"), s.push !== false, t("eg_push_note"))}${sw("eg-learn", t("em_learn_on"), s.learn !== false, t("em_learn_note"))}
     ${num("eg-after", t("eg_after"), s.after_min, 10, 1440)}${num("eg-grace", t("eg_grace"), s.grace_sec, 30, 600)}${num("eg-keep", t("eg_keepmin"), s.keep_min, 10, 720)}
     ${lights.length ? `<h3>${esc(t("eg_exclude"))}</h3><div class="eg-ex">${lights.map((e) => `<label class="row" style="min-height:40px"><input type="checkbox" class="chk eg-exc" value="${esc(e.eid)}" ${s.exclude.includes(e.eid) ? "checked" : ""}> <span>${esc(e.pref.name || app._hass.states[e.eid]?.attributes?.friendly_name || e.eid)}</span></label>`).join("")}</div>` : ""}

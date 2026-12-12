@@ -13,6 +13,13 @@ const TILES = [
 
 const tile = (t, [act, ic, title, desc]) => `<button class="td-tile" data-act="${act}"><span aria-hidden="true">${ic}</span><b>${esc(t(title))}</b><small>${esc(t(desc))}</small></button>`;
 
+/** Screen blocking recorded on this device (see app._watchLongTasks): helps to pin down "the screen froze for a moment". */
+function perfNote(app) {
+  const p = app._perf; if (!p || !p.n) return "";
+  const last = p.log.slice(-5).map((e) => `${e.at.slice(11, 19)} ${e.ms} ms (${e.view})`).join(" · ");
+  return `<div class="note"><b>${esc(app.t("td_perf"))}</b> – ${esc(app.t("td_perf_d", { n: p.n, ms: p.worst }))}<br><small>${esc(last)}</small></div>`;
+}
+
 export function renderTechDashboard(app, panels) {
   const { t } = app, c = app._cfg, tab = app._tdTab || "dash";
   const done = stagesDone(c.wizard), total = STAGES.length;
@@ -33,7 +40,7 @@ export function renderTechDashboard(app, panels) {
   if (tab === "dash") {
     const next = done < total ? names[done] : "";
     main = `<section class="td-hero"><h1>${esc(t("td_title"))}</h1><p>${esc(c.home.name || t("td_noname"))} · ${esc(t("td_sub"))}</p></section>
-      ${lbBad}<div class="td-kpis"><div class="td-kpi"><b>${ents.length}</b><span>${esc(t("td_k_devices"))}</span></div><div class="td-kpi"><b>${free}</b><span>${esc(t("td_k_free"))}</span></div>
+      ${lbBad}${perfNote(app)}<div class="td-kpis"><div class="td-kpi"><b>${ents.length}</b><span>${esc(t("td_k_devices"))}</span></div><div class="td-kpi"><b>${free}</b><span>${esc(t("td_k_free"))}</span></div>
         <div class="td-kpi"><b>${done}</b><span>${esc(t("td_k_done"))}</span></div><div class="td-kpi"><b>${total - done}</b><span>${esc(t("td_k_open"))}</span></div></div>
       <div class="panel"><h2 style="margin-block-start:0">${esc(t("td_active"))}</h2>
         <p>${esc(done >= total ? t("td_complete") : t("td_stage", { n: done + 1, total, name: next }))}</p>

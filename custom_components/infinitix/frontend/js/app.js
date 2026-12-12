@@ -18,7 +18,7 @@ import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.j
 import { renderPairingPage, pairingAct } from "./pairing.js";
 import { startGuard, guardAct } from "./energyguard.js";
 import { energyMgmtHTML, energyMgmtAct, energyMgmtOpen } from "./energymgmt.js";
-import { renderPropMap, propmapAct, bindPropMap, propmapEditOn } from "./propmap.js";
+import { renderPropMap, propmapAct, bindPropMap, propmapEditOn, refreshPropMap } from "./propmap.js";
 import { renderMediaPage, mediaAct } from "./media.js";
 import { renderAlarmPage, alarmAct } from "./alarm.js";
 import { renderPricesPage, pricesAct } from "./prices.js";
@@ -115,9 +115,26 @@ export class InfinitixPanel extends HTMLElement {
     document.addEventListener("visibilitychange", this._onVis);
     this._onDocKey = (e) => { if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); } }; // focus may have left the window after a re-render
     document.addEventListener("keydown", this._onDocKey);
+    this._watchLongTasks();
     this._clock = setInterval(() => this._tick(), 20000);
     this._camTimer = setInterval(() => this._refreshCameras(), 10000);
   }
+  /** Keep a short record of stretches where the screen was blocked (> 200 ms) so a freeze can be pinned to a page and a time. */
+  _watchLongTasks() {
+    if (this._ltObs || typeof PerformanceObserver === "undefined") return;
+    this._perf = { n: 0, worst: 0, log: [] };
+    try {
+      this._ltObs = new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) {
+          if (e.duration < 200) continue;
+          const p = this._perf; p.n++; p.worst = Math.max(p.worst, Math.round(e.duration));
+          p.log.push({ at: new Date().toISOString(), ms: Math.round(e.duration), view: this._view?.name || "" }); p.log.splice(0, p.log.length - 30);
+        }
+      });
+      this._ltObs.observe({ type: "longtask", buffered: true });
+    } catch { this._ltObs = null; }
+  }
+
   disconnectedCallback() {
     this._unpaintBehind();
     clearInterval(this._clock); clearInterval(this._camTimer);
@@ -192,7 +209,8 @@ export class InfinitixPanel extends HTMLElement {
     if (tpl === "night" || tpl === "edge" || tpl === "obsidian" || tpl === "pro") dark = true;
     if (tpl === "soft" || tpl === "glass") dark = false;                      // these two are light looks by definition                       // the night template is a dark look by definition
     this.classList.toggle("dark", dark);
-    requestAnimationFrame(() => this._paintBehind());
+    const paintKey = `${dark}|${tpl}|${c.theme?.accent ?? ""}`;
+    if (paintKey !== this._paintKey) { this._paintKey = paintKey; requestAnimationFrame(() => this._paintBehind()); }   // only when the look changed
     this.classList.toggle("tpl-night", tpl === "night");
     this.classList.toggle("tpl-hotel", tpl === "hotel");
     this.classList.toggle("tpl-signature", tpl === "signature");
@@ -475,7 +493,14 @@ export class InfinitixPanel extends HTMLElement {
   }
 
   // ------------------------------------------------------------ live updates
+  /** Home Assistant sets `hass` on every state change of the whole house; a busy house sends dozens a second.  Refresh at most
+   *  about eight times a second, always with the newest states, so the screen never works through a queue of updates. */
   _onHass() {
+    if (this._hassQ) return;
+    this._hassQ = setTimeout(() => { this._hassQ = 0; this._onHassNow(); }, 120);
+  }
+
+  _onHassNow() {
     if (!this._cfg || this._loading) return;
     this.applyTheme();
     const active = this.shadowRoot.activeElement;
@@ -490,6 +515,7 @@ export class InfinitixPanel extends HTMLElement {
     refreshStatus(this, this._viewCfg() || this._cfg);
     if (this._view.name === "energy") refreshEnergy(this);
     refreshShopWidget(this);
+    refreshPropMap(this);
     if (this._view.name !== "shopping") unwatch(this, "page");
     if (this._sheet === "on" && onKey(this).split(",").some((e) => e && !(this._sheetKey || "").split(",").includes(e)) && !(active && this._app.querySelector(".sheet")?.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) && !this._drag) this.render();
     this._app.querySelectorAll("[data-room-temp]").forEach((n) => { n.textContent = roomTempText(this, this._viewCfg() || this._cfg, n.dataset.roomTemp); });

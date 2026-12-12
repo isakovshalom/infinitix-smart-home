@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.35.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.36.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -129,17 +129,50 @@ function renderTechSettings(app) {
 // ------------------------------------------------------------------ manage entities
 export function openManage(app, roomFilter = "") {
   app._manage = { draft: clone(app._cfg) };
+  app._manage.saved = JSON.stringify(app._manage.draft);
+  clearInterval(app._amT);
+  app._amT = setInterval(() => autosave(app), 1500);   // every change is saved by itself; there is no Save button to forget
   initPicker(app, { room: roomFilter });
   app._newSet = new Set(app._suggest?.newIds || []);
   app._view = { name: "manage" };
   app.render();
 }
 
+/** Save the manage draft when it differs from what the server has.  Runs every 1.5 s while the page is open, and once more when
+ *  leaving it, so every edit is kept without pressing anything.  Returns true when nothing is left unsaved. */
+export async function autosave(app, leaving = false) {
+  const m = app._manage;
+  if (!m) { clearInterval(app._amT); return true; }
+  const stay = app._view.name === "manage";
+  if (!stay && !leaving) { clearInterval(app._amT); }
+  const mark = (state, msg = "") => {
+    const n = app._app?.querySelector("[data-autosave]");
+    if (n) { n.dataset.state = state; n.textContent = state === "saving" ? app.t("am_saving") : state === "saved" ? app.t("am_saved") : `${app.t("am_error")}${msg ? `: ${msg}` : ""}`; }
+  };
+  if (m.busy) return false;
+  const sig = JSON.stringify(m.draft);
+  if (sig === m.saved) return true;
+  if (m.retryAt && Date.now() < m.retryAt && !leaving) return false;
+  m.busy = true; mark("saving");
+  try {
+    const draft = ensureUnassigned(clone(m.draft));
+    draft.seen_entities = app._inv.entities.map((e) => e.entity_id);
+    const r = await app.callWS({ type: "infinitix/save_config", config: draft });
+    app._cfg = r.config; m.saved = sig; m.retryAt = 0;
+    mark("saved");
+    return true;
+  } catch (err) {
+    m.retryAt = Date.now() + 10000;
+    mark("error", err?.message || "");
+    return false;
+  } finally { m.busy = false; }
+}
+
 export function renderManage(app) {
   const { t } = app;
   app._postRender = () => renderPickerList(app);
-  return `<div class="page"><div class="row spread"><h1>${esc(t("manage_entities"))}</h1>
-    <div class="row"><button class="btn" data-act="m-cancel">${esc(t("cancel"))}</button><button class="btn primary" data-act="m-save">${esc(t("save"))}</button></div></div>
+  return `<div class="page"><div class="row spread am-bar"><h1>${esc(t("manage_entities"))}</h1>
+    <div class="row"><span class="am-status muted" data-autosave data-state="saved" role="status" aria-live="polite">${esc(t("am_saved"))}</span><button class="btn primary" data-act="m-save">${esc(t("am_done"))}</button></div></div>
     ${systemsManagerHTML(app)}<div class="panel">${renderPicker(app)}</div></div>`;
 }
 
@@ -280,17 +313,11 @@ export async function settingsAct(app, act, el) {
       } catch (err) { app.toast(`${t("failed")}: ${err?.message || err}`, true); }
       return;
     }
-    case "m-cancel": app._manage = null; return openSettings(app);
+    case "m-cancel":
     case "m-save": {
-      try {
-        const draft = ensureUnassigned(app._manage.draft);
-        draft.seen_entities = app._inv.entities.map((e) => e.entity_id);
-        const r = await app.callWS({ type: "infinitix/save_config", config: draft });
-        app._cfg = r.config;
-        app._manage = null;
-        app.toast(t("ok"));
-        return openSettings(app);
-      } catch (err) { app.toast(`${t("save_failed")}: ${err?.message || err}`, true); }
+      // "Done": save anything still pending, then go back.  A failed save keeps the page open so nothing is lost.
+      if (await autosave(app, true)) { clearInterval(app._amT); app._manage = null; return openSettings(app); }
+      app.toast(t("am_error"), true);
       return;
     }
     default:

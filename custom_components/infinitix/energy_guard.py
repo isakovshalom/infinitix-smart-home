@@ -23,6 +23,14 @@ from .user_notify import async_send, recipients
 
 _LOGGER = logging.getLogger(__name__)
 PRESENCE_CLASSES = ("motion", "occupancy", "presence")
+LIGHT_DOMAINS = ("light", "switch")
+
+
+def is_light(eid: str, pref: dict[str, Any] | None) -> bool:
+    """A light for the guard and the habits: any light entity, and a switch the owner set up with a light card (LANBON panels,
+    relays and similar expose their lights as switches)."""
+    dom = eid.split(".", 1)[0]
+    return dom == "light" or (dom == "switch" and (pref or {}).get("card") == "light")
 
 
 def default_settings() -> dict[str, Any]:
@@ -39,7 +47,7 @@ def valid(raw: Any) -> dict[str, Any]:
     raw = raw if isinstance(raw, dict) else {}
     d = default_settings()
     ex = raw.get("exclude")
-    exclude = sorted({e for e in ex if isinstance(e, str) and e.startswith("light.") and len(e) < 120})[:200] if isinstance(ex, list) else []
+    exclude = sorted({e for e in ex if isinstance(e, str) and e.startswith(("light.", "switch.")) and len(e) < 120})[:200] if isinstance(ex, list) else []
     return {
         "enabled": raw.get("enabled") is True,
         "after_min": _int(raw.get("after_min"), 10, 1440, d["after_min"]),
@@ -102,7 +110,7 @@ MIN_SESSIONS, KEEP_SESSIONS, MAX_LIGHTS = 10, 60, 200
 
 @callback
 def _light_only(data: dict[str, Any]) -> bool:
-    return str(data.get("entity_id", "")).startswith("light.")
+    return str(data.get("entity_id", "")).startswith(LIGHT_DOMAINS)
 
 
 def percentile(values: list[float], p: float) -> float:
@@ -136,7 +144,7 @@ def record_session(store: dict[str, list[list[float]]], eid: str, hour: int, min
 def valid_learn(raw: Any) -> dict[str, list[list[float]]]:
     out: dict[str, list[list[float]]] = {}
     for eid, rows in (raw.items() if isinstance(raw, dict) else []):
-        if len(out) >= MAX_LIGHTS or not isinstance(eid, str) or not eid.startswith("light.") or not isinstance(rows, list):
+        if len(out) >= MAX_LIGHTS or not isinstance(eid, str) or not eid.startswith(("light.", "switch.")) or not isinstance(rows, list):
             continue
         clean = [[int(r[0]) % 24, round(float(r[1]), 1)] for r in rows if isinstance(r, (list, tuple)) and len(r) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in r) and 1 <= r[1] <= 1440]
         if clean:
@@ -155,7 +163,7 @@ def valid_tariff(raw: Any) -> dict[str, Any]:
     cur = raw.get("currency")
     cur = cur.strip()[:4] if isinstance(cur, str) and cur.strip() else "₪"
     w = raw.get("watts")
-    watts = {e: int(v) for e, v in list(w.items())[:300] if isinstance(w, dict) and isinstance(e, str) and e.startswith("light.") and isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 5000} if isinstance(w, dict) else {}
+    watts = {e: int(v) for e, v in list(w.items())[:300] if isinstance(w, dict) and isinstance(e, str) and e.startswith(("light.", "switch.")) and isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 5000} if isinstance(w, dict) else {}
     return {"price": price, "currency": cur, "watts": watts}
 
 
@@ -238,7 +246,7 @@ class EnergyGuard:
             eid = st.entity_id
             dom = eid.split(".", 1)[0]
             pref = prefs.get(eid) or {}
-            if dom == "light" and not pref.get("hidden"):
+            if is_light(eid, pref) and not pref.get("hidden"):
                 lights[eid] = {"on_since": st.last_changed.timestamp() if st.state == "on" else None, "room": pref.get("room") or ""}
             elif dom == "binary_sensor" and st.attributes.get("device_class") in PRESENCE_CLASSES and pref.get("room") and not pref.get("hidden"):
                 room = pref["room"]
@@ -247,6 +255,21 @@ class EnergyGuard:
                 presence[room] = max(presence.get(room, 0.0), ts)
         return lights, sensor_rooms, presence
 
+    def status(self) -> dict[str, Any]:
+        """What the guard sees right now, for the settings page: how many lights it watches, how many are on and the longest one."""
+        now = time.time()
+        lights, sensor_rooms, _presence = self._inputs(now)
+        on = {e: i["on_since"] for e, i in lights.items() if i["on_since"] is not None}
+        longest = max(on.items(), key=lambda kv: now - kv[1], default=None)
+        return {
+            "watched": len(lights),
+            "on": len(on),
+            "longest": {"eid": longest[0], "minutes": int((now - longest[1]) / 60)} if longest else None,
+            "sensor_rooms": len(sensor_rooms),
+            "pending": len(self.pending),
+            "learned": len([1 for r in (self._manager.data.get("energy_learn") or {}).values() if learned_minutes(r) is not None]),
+        }
+
     @callback
     def _on_state(self, event: Event) -> None:
         """Learn from every finished session of a light: how long it stayed on."""
@@ -254,6 +277,8 @@ class EnergyGuard:
         if not old or not new or old.state != "on" or new.state != "off":
             return
         eid = new.entity_id
+        if not is_light(eid, (self._manager.data.get("entities") or {}).get(eid)):
+            return
         if eid in self._no_learn:
             self._no_learn.discard(eid)
             return
@@ -306,7 +331,7 @@ class EnergyGuard:
 
     async def _turn_off(self, eid: str, how: str, user: Any = None) -> None:
         try:
-            await self.hass.services.async_call("light", "turn_off", {"entity_id": eid}, blocking=False)
+            await self.hass.services.async_call(eid.split(".", 1)[0], "turn_off", {"entity_id": eid}, blocking=False)
         except Exception:  # noqa: BLE001 - a failing light must not stop the guard
             _LOGGER.warning("energy guard could not turn off %s", eid, exc_info=True)
             return

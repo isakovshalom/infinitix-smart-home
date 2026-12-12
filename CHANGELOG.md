@@ -3,6 +3,21 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.36.0
+
+### Fixed
+- Energy guard and habit learning did not work for lights that Home Assistant exposes as switches (LANBON panels, relays). A switch that has a light card in INFINITIX is now treated as a light: it is watched, switched off with its own domain service, learned from, and can be excluded or given watts.
+
+### Added
+- Guard status line on the "Forgotten lights" tab: whether it is on, how many lights it watches, how many are on, the one on the longest, how many rooms have a presence sensor and how many are waiting for an answer. Makes it visible why nothing happened.
+- Manage entities saves by itself: every change is saved about a second and a half later, the bar at the top stays visible while scrolling and shows "Saving… / Saved automatically", a failed save is retried, and "Done" saves what is left and returns. The Save and Cancel buttons are gone.
+
+### Changed (screen freezes)
+- Updates from Home Assistant are refreshed at most about eight times a second (they came on every state change of the house).
+- The page background and browser colour are repainted only when the look changed, not on every update.
+- The property map updates its tiles, activity list and pins in place instead of waiting for a redraw.
+- The device now records screen stalls longer than 200 ms (page, time, length); the technician dashboard shows them. This is for finding the cause of the occasional freeze; the cause itself has not been reproduced.
+
 ## 0.35.0
 
 ### Added

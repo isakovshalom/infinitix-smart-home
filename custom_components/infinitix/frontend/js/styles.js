@@ -1110,4 +1110,8 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .em-card{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:14px;border:1px solid var(--ix-border,#dde);background:var(--ix-surface,#fff)}.em-card b{font-size:1.4em}.em-card small,.em-card span{color:var(--ix-muted,#667)}
 .em-tbl{overflow:auto}.em-tbl table{border-collapse:collapse;width:100%;font-size:.9em}.em-tbl th,.em-tbl td{padding:8px 10px;text-align:start;border-block-end:1px solid var(--ix-border,#dde)}
 .em-w{display:flex;flex-direction:column}
+
+/* manage entities: sticky bar with the autosave state (0.36.0) */
+.am-bar{position:sticky;top:0;z-index:20;background:var(--ix-bg);padding-block:8px;margin-block-end:4px}
+.am-status[data-state=saving]{opacity:.7}.am-status[data-state=error]{color:#d33}
 `;

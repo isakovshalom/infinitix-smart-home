@@ -308,3 +308,22 @@ export function bindPropMap(app) {
   });
   root().addEventListener("click", (ev) => { if (!ev.target.closest(".pm-pin,.pm-pop") && state(app).pop) { state(app).pop = null; if (app._view.name === "propmap") app.render(); } });
 }
+
+/** Live update without redrawing the page: tiles, activity list, and which pins are on.  Called from the hass refresh. */
+export function refreshPropMap(app) {
+  const v = app._view?.name;
+  if (v !== "propmap" && !(v === "home" && app._tpl() === "pro")) return;
+  const root = app._app.querySelector(".pm");
+  if (!root) return;
+  const cfg = app._vcfg(), s = state(app);
+  const tilesEl = root.querySelector(".pm-tiles"), logEl = root.querySelector(".pm-log ol");
+  const t = tiles(app, cfg), l = recent(app, cfg) || `<li class="muted">${esc(app.t("pmp_none"))}</li>`;
+  if (tilesEl && tilesEl.dataset.h !== t) { tilesEl.innerHTML = t; tilesEl.dataset.h = t; }
+  if (logEl && logEl.dataset.h !== l) { logEl.innerHTML = l; logEl.dataset.h = l; }
+  for (const pin of root.querySelectorAll("[data-pin]")) {
+    const st = app._hass.states[pin.dataset.pin], card = ["light", "cover", "camera", "climate", "lock", "switch", "outlet", "fan"].find((c) => pin.classList.contains(c));
+    if (!st || !card) continue;
+    pin.classList.toggle("on", isOn(st, card)); pin.classList.toggle("na", st.state === "unavailable");
+  }
+  if (s.pop && !root.querySelector(".pm-pop")) s.pop = null;
+}
