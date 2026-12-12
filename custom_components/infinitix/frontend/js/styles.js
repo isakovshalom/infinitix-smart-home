@@ -1114,4 +1114,6 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 /* manage entities: sticky bar with the autosave state (0.36.0) */
 .am-bar{position:sticky;top:0;z-index:20;background:var(--ix-bg);padding-block:8px;margin-block-end:4px}
 .am-status[data-state=saving]{opacity:.7}.am-status[data-state=error]{color:#d33}
+
+.am-seg{margin-block:8px;flex-wrap:wrap}.am-seg small{opacity:.7;margin-inline-start:4px}
 `;

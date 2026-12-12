@@ -8,7 +8,7 @@ import { systemOptionsHTML, systemsAct } from "./systems.js";
 import { UNASSIGNED, filterInventory, isIncluded, newPref, roomForArea, roomName, uniqueValues } from "./logic.js";
 
 export function initPicker(app, keep = {}) {
-  app._pk = { q: "", room: "", domain: "", device: "", integration: "", onlyIncluded: false, showHidden: false, onlyNew: false, sel: new Set(), limit: 60, ...keep };
+  app._pk = { q: "", room: "", domain: "", device: "", integration: "", view: "all", onlyIncluded: false, showHidden: false, onlyNew: false, sel: new Set(), limit: 60, ...keep };
 }
 
 const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`;
@@ -25,8 +25,8 @@ export function renderPicker(app) {
       <select data-field="pk.device" aria-label="${esc(t("filter_device"))}">${opt("", `${t("filter_device")}: ${t("all")}`, f.device)}${devices.map(([id, n]) => opt(id, n, f.device)).join("")}</select>
       <select data-field="pk.integration" aria-label="${esc(t("filter_integration"))}">${opt("", `${t("filter_integration")}: ${t("all")}`, f.integration)}${uniqueValues(inv, "integration").map((d) => opt(d, d, f.integration)).join("")}</select>
     </div>
+    <div id="pk-seg" class="pm-seg am-seg" role="group" aria-label="${esc(t("am_view"))}"></div>
     <div class="filters">
-      <label class="row"><input type="checkbox" class="chk" data-field="pk.onlyIncluded" ${f.onlyIncluded ? "checked" : ""}> ${esc(t("only_included"))}</label>
       <label class="row"><input type="checkbox" class="chk" data-field="pk.showHidden" ${f.showHidden ? "checked" : ""}> ${esc(t("show_hidden"))}</label>
       ${app._newSet?.size ? `<label class="row"><input type="checkbox" class="chk" data-field="pk.onlyNew" ${f.onlyNew ? "checked" : ""}> ${esc(t("only_new"))}</label>` : ""}
     </div>
@@ -78,7 +78,20 @@ export function renderPickerList(app) {
   root.innerHTML = (shown.map((e) => rowHTML(app, w, e)).join("") || `<div class="empty">${esc(app.t("none_in_room"))}</div>`) +
     (items.length > shown.length ? `<button class="btn" data-act="pk-more">+ ${items.length - shown.length}</button>` : "");
   root._items = items;
+  renderSeg(app, w);
   renderBulk(app);
+}
+
+/** Active / inactive / all.  An entity is active when it is included and usable; everything else (not marked, switched off, or
+ *  disabled in Home Assistant) is inactive and sits in its own list, so the main list shows only what the house really uses. */
+function renderSeg(app, w) {
+  const el = app._app.querySelector("#pk-seg");
+  if (!el) return;
+  const { t } = app, f = app._pk;
+  const rel = app._inv.entities.filter((e) => f.showHidden || !e.default_hidden || isIncluded(w, e.entity_id));
+  const act = rel.filter((e) => isIncluded(w, e.entity_id) && !e.disabled).length;
+  const seg = [["active", t("am_active"), act], ["inactive", t("am_inactive"), rel.length - act], ["all", t("all"), rel.length]];
+  el.innerHTML = seg.map(([k, label, n]) => `<button data-act="pk-view" data-v="${k}" aria-pressed="${f.view === k}">${esc(label)} <small>${n}</small></button>`).join("");
 }
 
 function renderBulk(app) {
@@ -138,8 +151,13 @@ export function pickerAct(app, act, el) {
       app._pk.limit += 60;
       renderPickerList(app);
       return true;
+    case "pk-view":
+      app._pk.view = el.dataset.v; app._pk.limit = 60; app._pk.sel.clear();
+      renderPickerList(app);
+      return true;
     case "pk-include":
       include(app, eid, !isIncluded(w, eid));
+      app.toast(app.t(isIncluded(w, eid) ? "am_moved_active" : "am_moved_inactive"));
       app.workChanged();
       renderPickerList(app);
       return true;

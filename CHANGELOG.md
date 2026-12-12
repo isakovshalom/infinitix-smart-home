@@ -3,6 +3,11 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.36.1
+
+### Added
+- Manage entities: an "Active / Inactive / All" switch above the list, with counts. Active is an entity that is marked and usable; everything else (not marked, switched off, or disabled in Home Assistant) is inactive and has its own list. The page opens on Active (or on All while nothing is marked yet). Marking an entity moves it to Active at once, switching it off moves it to Inactive, with a short message. Replaces the "only included" tick box.
+
 ## 0.36.0
 
 ### Fixed

@@ -59,6 +59,8 @@ export function filterInventory(inv, cfg, f, newSet = new Set()) {
   return inv.entities.filter((e) => {
     if (!f.showHidden && e.default_hidden && !isIncluded(cfg, e.entity_id)) return false;
     if (f.onlyIncluded && !isIncluded(cfg, e.entity_id)) return false;
+    if (f.view === "active" && (!isIncluded(cfg, e.entity_id) || e.disabled)) return false;
+    if (f.view === "inactive" && isIncluded(cfg, e.entity_id) && !e.disabled) return false;
     if (f.onlyNew && !newSet.has(e.entity_id)) return false;
     if (f.room) {
       const room = cfg.entities[e.entity_id]?.room ?? roomForArea(cfg, e.area_id);

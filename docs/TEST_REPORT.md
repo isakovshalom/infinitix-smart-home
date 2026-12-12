@@ -1,3 +1,7 @@
+## 0.36.1 — Active / inactive entities in Manage
+**Verified:** node 68 (new: the three views split the inventory without overlap, disabled and switched-off entities count as inactive); live HA 2026.11.1: counts 12 / 5 / 17, the Inactive list shows 5, marking one moved it to Active (13 / 4), no page errors.
+**Not verified:** on a phone, with hundreds of entities, and the wizard (it keeps the full list). "Inactive" here means not marked or disabled; an entity that is marked but currently unavailable in Home Assistant stays in Active, with its existing unavailable badge.
+
 ## 0.36.0 — Switch lights for the guard, autosave in Manage, fewer refreshes
 **Verified:** pytest 201 (new: a switch with a light card counts as a light, domains of exclude / watts / learned data), node 67; live HA 2026.11.1: the guard status is returned, an edit in Manage entities reached the server by itself within about 2.6 s and the bar showed "Saved automatically", "Done" returned to settings, the property map tile turned on after a light was switched on with the throttled refresh, no page errors.
 **Not verified:** guard and learning with real LANBON switches (the test instance has one light and no switch with a light card; the rule is tested, not the live path), the cause of the occasional freeze (not reproduced; the changes reduce work per update and add a record of stalls), autosave with a slow or dropped connection, autosave on a phone, a very large home (hundreds of entities).
