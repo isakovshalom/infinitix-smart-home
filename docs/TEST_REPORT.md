@@ -1,3 +1,9 @@
+## 0.37.0 — Manage entities redesign (3 stages)
+
+**Verified (real HA 2026.11.1, desktop 1100px and phone-width 400px emulation, Playwright):** search always on top; filters behind a "Filters" button; active filter shown as a removable chip (removal works); Active / Inactive / (New) / All tabs with counts; expandable row (name edit autosaved to the server); floating bulk bar appears when selecting (sticky on desktop, fixed at the bottom on phone width); no page errors from the integration. JS tests: 69 pass.
+**Not verified:** real phones/tablets (touch, keyboard, long lists), the New tab with real newly added devices, bulk card type on many real entities, "unavailable" entities with real offline devices (logic covered by unit test only), screen readers.
+**Interpretation:** marked entities that are `unavailable` in HA are listed as Inactive (reverts to Active when they answer again; the marking itself is not removed).
+
 ## 0.36.1 — Active / inactive entities in Manage
 **Verified:** node 68 (new: the three views split the inventory without overlap, disabled and switched-off entities count as inactive); live HA 2026.11.1: counts 12 / 5 / 17, the Inactive list shows 5, marking one moved it to Active (13 / 4), no page errors.
 **Not verified:** on a phone, with hundreds of entities, and the wizard (it keeps the full list). "Inactive" here means not marked or disabled; an entity that is marked but currently unavailable in Home Assistant stays in Active, with its existing unavailable badge.

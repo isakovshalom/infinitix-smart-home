@@ -54,13 +54,19 @@ export function roomName(room, t) {
 export const isIncluded = (cfg, eid) => !!cfg.entities[eid] && !cfg.entities[eid].hidden;
 
 /** Filtering for the entity picker. `f` = {q, room, domain, device, integration, onlyIncluded, showHidden, onlyNew}. */
+/** Active = marked, usable, and answering in Home Assistant.  Not marked, disabled, or currently unavailable = inactive. */
+export function isActive(cfg, e, unavailable) {
+  return isIncluded(cfg, e.entity_id) && !e.disabled && !(unavailable && unavailable.has(e.entity_id));
+}
+
 export function filterInventory(inv, cfg, f, newSet = new Set()) {
   const q = (f.q || "").trim().toLowerCase();
   return inv.entities.filter((e) => {
     if (!f.showHidden && e.default_hidden && !isIncluded(cfg, e.entity_id)) return false;
     if (f.onlyIncluded && !isIncluded(cfg, e.entity_id)) return false;
-    if (f.view === "active" && (!isIncluded(cfg, e.entity_id) || e.disabled)) return false;
-    if (f.view === "inactive" && isIncluded(cfg, e.entity_id) && !e.disabled) return false;
+    if (f.view === "active" && !isActive(cfg, e, f.unavailable)) return false;
+    if (f.view === "inactive" && isActive(cfg, e, f.unavailable)) return false;
+    if (f.view === "new" && !newSet.has(e.entity_id)) return false;
     if (f.onlyNew && !newSet.has(e.entity_id)) return false;
     if (f.room) {
       const room = cfg.entities[e.entity_id]?.room ?? roomForArea(cfg, e.area_id);

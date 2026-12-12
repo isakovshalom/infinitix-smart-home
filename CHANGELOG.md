@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.37.0
+- Manage entities redesigned: search on top, filters behind a button with removable chips, New tab, expandable rows (name/room/icon/favorite), floating bulk bar with bulk card type and "select everything shown"; unavailable marked entities appear as Inactive. All three stages shipped in one version.
+
 ## 0.36.1
 
 ### Added

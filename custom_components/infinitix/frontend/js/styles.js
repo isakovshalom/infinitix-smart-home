@@ -1116,4 +1116,14 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .am-status[data-state=saving]{opacity:.7}.am-status[data-state=error]{color:#d33}
 
 .am-seg{margin-block:8px;flex-wrap:wrap}.am-seg small{opacity:.7;margin-inline-start:4px}
+
+/* manage entities redesign (0.37.0) */
+.pk-top{display:flex;gap:8px;align-items:center;margin-block-end:6px}.pk-top .input{flex:1}
+.pk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-block-end:6px}.pk-chips:empty{display:none}
+.chip{border:1px solid var(--ix-border,#ccd);background:var(--ix-surface,#fff);color:inherit;border-radius:999px;padding:4px 12px;font:inherit;font-size:.85em;cursor:pointer;min-height:32px}
+.pk-detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-block-start:10px;padding-block-start:10px;border-block-start:1px dashed var(--ix-border,#ccd)}
+.erow.open{outline:2px solid #00caec;outline-offset:-2px}
+.pk-bulkbar:empty{display:none}.pk-bulkbar{position:sticky;bottom:0;z-index:15;background:var(--ix-surface,#fff);border:1px solid var(--ix-border,#ccd);border-radius:14px;padding:8px 10px;margin-block-start:10px;box-shadow:0 -6px 20px rgba(0,0,0,.12)}
+.pk-bulkbar .row{flex-wrap:wrap;gap:6px;margin:0!important}
+@media (max-width:700px){.pk-bulkbar{position:fixed;inset-inline:8px;bottom:8px;max-height:45vh;overflow:auto}}
 `;

@@ -14,11 +14,11 @@ import { renderPermsPanel } from "./perms.js";
 import { renderTechDashboard } from "./techdash.js";
 import { renderVoiceSettings } from "./voicesettings.js";
 import { renderPush } from "./push.js";
-import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from "./picker.js";
+import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRowField } from "./picker.js";
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.36.1"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.37.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -225,6 +225,7 @@ async function startImport(app, file) {
 // ------------------------------------------------------------------ events
 export function settingsField(app, field, el) {
   if (field.startsWith("pk.")) return setField(app, field, el);
+  if (field.startsWith("pkr.")) return setRowField(app, field, el);
   if (field === "s.home.name") app._cfg.home.name = el.value;
   else if (field === "s.theme.accent") { app._cfg.theme.accent = el.value; app.applyTheme(); }
   app.persistSoon();

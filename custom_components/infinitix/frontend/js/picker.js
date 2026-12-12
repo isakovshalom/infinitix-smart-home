@@ -5,7 +5,7 @@
 import { esc } from "./util.js";
 import { CARD_TYPES_UI } from "./constants.js";
 import { systemOptionsHTML, systemsAct } from "./systems.js";
-import { UNASSIGNED, filterInventory, isIncluded, newPref, roomForArea, roomName, uniqueValues } from "./logic.js";
+import { UNASSIGNED, filterInventory, isActive, isIncluded, newPref, roomForArea, roomName, uniqueValues } from "./logic.js";
 
 export function initPicker(app, keep = {}) {
   app._pk = { q: "", room: "", domain: "", device: "", integration: "", view: "all", onlyIncluded: false, showHidden: false, onlyNew: false, sel: new Set(), limit: 60, ...keep };
@@ -18,20 +18,22 @@ export function renderPicker(app) {
   const w = app.workCfg(), inv = app._inv, f = app._pk;
   const rooms = [...w.rooms].sort((a, b) => a.order - b.order);
   const devices = [...new Map(inv.entities.filter((e) => e.device_id).map((e) => [e.device_id, e.device_name || e.device_id])).entries()];
-  return `<div class="filters">
-      <input class="input" type="search" data-field="pk.q" placeholder="${esc(t("search"))}" value="${esc(f.q)}" aria-label="${esc(t("search"))}">
+  const nf = ["room", "domain", "device", "integration"].filter((k) => f[k]).length;
+  if (f._open === undefined) f._open = nf > 0;
+  return `<div class="pk-top"><input class="input" type="search" data-field="pk.q" placeholder="${esc(t("search"))}" value="${esc(f.q)}" aria-label="${esc(t("search"))}">
+      <button class="btn" data-act="pk-filt" aria-expanded="${f._open}">${esc(t("am_filters"))}${nf ? ` <span class="badge">${nf}</span>` : ""}</button></div>
+    <div id="pk-chips" class="pk-chips"></div>
+    <div id="pk-filters" class="filters" ${f._open ? "" : "hidden"}>
       <select data-field="pk.room" aria-label="${esc(t("filter_room"))}">${opt("", `${t("filter_room")}: ${t("all")}`, f.room)}${rooms.map((r) => opt(r.id, roomName(r, t), f.room)).join("")}</select>
       <select data-field="pk.domain" aria-label="${esc(t("filter_type"))}">${opt("", `${t("filter_type")}: ${t("all")}`, f.domain)}${uniqueValues(inv, "domain").map((d) => opt(d, d, f.domain)).join("")}</select>
       <select data-field="pk.device" aria-label="${esc(t("filter_device"))}">${opt("", `${t("filter_device")}: ${t("all")}`, f.device)}${devices.map(([id, n]) => opt(id, n, f.device)).join("")}</select>
       <select data-field="pk.integration" aria-label="${esc(t("filter_integration"))}">${opt("", `${t("filter_integration")}: ${t("all")}`, f.integration)}${uniqueValues(inv, "integration").map((d) => opt(d, d, f.integration)).join("")}</select>
+      <label class="row"><input type="checkbox" class="chk" data-field="pk.showHidden" ${f.showHidden ? "checked" : ""}> ${esc(t("show_hidden"))}</label>
     </div>
     <div id="pk-seg" class="pm-seg am-seg" role="group" aria-label="${esc(t("am_view"))}"></div>
-    <div class="filters">
-      <label class="row"><input type="checkbox" class="chk" data-field="pk.showHidden" ${f.showHidden ? "checked" : ""}> ${esc(t("show_hidden"))}</label>
-      ${app._newSet?.size ? `<label class="row"><input type="checkbox" class="chk" data-field="pk.onlyNew" ${f.onlyNew ? "checked" : ""}> ${esc(t("only_new"))}</label>` : ""}
-    </div>
-    <div id="pk-bulk"></div>
-    <div id="pk-list" class="elist"></div>`;
+    <div class="row" style="margin-block:6px"><button class="btn" data-act="pk-selall">${esc(t("am_select_filtered"))}</button></div>
+    <div id="pk-list" class="elist"></div>
+    <div id="pk-bulk" class="pk-bulkbar"></div>`;
 }
 
 function roomLabel(app, w, e) {
@@ -61,24 +63,32 @@ function rowHTML(app, w, e) {
   const cardSel = inc && !e.disabled
     ? `<select data-act="pk-card" aria-label="${esc(t("card_type"))}">${CARD_TYPES_UI.map((c) => opt(c, c, pref.card)).join("")}</select>
       <select data-act="pk-system" aria-label="${esc(t("sys_one"))}">${systemOptionsHTML(app, w, pref.system || "")}</select>` : "";
-  return `<div class="erow ${inc ? "" : "off"}" data-eid="${esc(e.entity_id)}">
+  const open = inc && !e.disabled && app._pk.open?.has(e.entity_id);
+  const detail = open ? `<div class="pk-detail">
+      <label class="field"><span class="label">${esc(t("am_name"))}</span><input class="input" data-field="pkr.name" value="${esc(pref.name ?? "")}" placeholder="${esc(e.name)}"></label>
+      <label class="field"><span class="label">${esc(t("filter_room"))}</span><select data-act="pk-room">${w.rooms.map((r) => opt(r.id, roomName(r, t), pref.room)).join("")}</select></label>
+      <label class="field"><span class="label">${esc(t("am_icon"))}</span><input class="input" data-field="pkr.icon" value="${esc(pref.icon ?? "")}" placeholder="mdi:lightbulb"></label>
+      <label class="row"><input type="checkbox" class="chk" data-act="pk-fav" ${pref.favorite ? "checked" : ""}> ${esc(t("bulk_favorite"))}</label></div>` : "";
+  return `<div class="erow ${inc ? "" : "off"} ${open ? "open" : ""}" data-eid="${esc(e.entity_id)}">
     <input type="checkbox" class="chk" data-act="pk-sel" aria-label="select" ${app._pk.sel.has(e.entity_id) ? "checked" : ""}>
     <div class="meta"><div class="nm">${esc(pref?.name || e.name)}</div><div class="id">${esc(e.entity_id)}</div>
-      <div class="tags">${tags.join("")}</div>${note}</div>
+      <div class="tags">${tags.join("")}</div>${note}${detail}</div>
     <div class="acts">${cardSel}
-      <button class="switch-hit" data-act="pk-include" role="switch" aria-checked="${inc}" aria-label="${esc(t("included"))}" ${e.disabled ? "disabled" : ""}><span class="switch" ${inc ? 'aria-checked="true"' : ""}></span></button></div></div>`;
+      ${inc && !e.disabled ? `<button class="iconbtn" data-act="pk-open" aria-expanded="${!!open}" aria-label="${esc(t("am_details"))}">${open ? "▴" : "▾"}</button>` : ""}<button class="switch-hit" data-act="pk-include" role="switch" aria-checked="${inc}" aria-label="${esc(t("included"))}" ${e.disabled ? "disabled" : ""}><span class="switch" ${inc ? 'aria-checked="true"' : ""}></span></button></div></div>`;
 }
 
 export function renderPickerList(app) {
   const root = app._app.querySelector("#pk-list");
   if (!root) return;
   const w = app.workCfg();
+  app._pk.unavailable = new Set(app._inv.entities.filter((e) => { const s = app._hass.states[e.entity_id]; return !s || s.state === "unavailable"; }).map((e) => e.entity_id));
   const items = filterInventory(app._inv, w, app._pk, app._newSet || new Set());
   const shown = items.slice(0, app._pk.limit);
   root.innerHTML = (shown.map((e) => rowHTML(app, w, e)).join("") || `<div class="empty">${esc(app.t("none_in_room"))}</div>`) +
     (items.length > shown.length ? `<button class="btn" data-act="pk-more">+ ${items.length - shown.length}</button>` : "");
   root._items = items;
   renderSeg(app, w);
+  renderChips(app, w);
   renderBulk(app);
 }
 
@@ -89,24 +99,35 @@ function renderSeg(app, w) {
   if (!el) return;
   const { t } = app, f = app._pk;
   const rel = app._inv.entities.filter((e) => f.showHidden || !e.default_hidden || isIncluded(w, e.entity_id));
-  const act = rel.filter((e) => isIncluded(w, e.entity_id) && !e.disabled).length;
-  const seg = [["active", t("am_active"), act], ["inactive", t("am_inactive"), rel.length - act], ["all", t("all"), rel.length]];
+  const act = rel.filter((e) => isActive(w, e, f.unavailable)).length;
+  const nw = app._newSet?.size || 0;
+  const seg = [["active", t("am_active"), act], ["inactive", t("am_inactive"), rel.length - act], ...(nw ? [["new", t("am_new"), nw]] : []), ["all", t("all"), rel.length]];
   el.innerHTML = seg.map(([k, label, n]) => `<button data-act="pk-view" data-v="${k}" aria-pressed="${f.view === k}">${esc(label)} <small>${n}</small></button>`).join("");
+}
+
+/** The filters that are on, as chips that can be removed with one tap. */
+function renderChips(app, w) {
+  const el = app._app.querySelector("#pk-chips");
+  if (!el) return;
+  const f = app._pk, { t } = app;
+  const dev = (id) => app._inv.entities.find((e) => e.device_id === id)?.device_name || id;
+  const chips = [["room", f.room && roomName(w.rooms.find((r) => r.id === f.room) || { name: f.room }, t)], ["domain", f.domain], ["device", f.device && dev(f.device)], ["integration", f.integration]].filter(([, v]) => v);
+  el.innerHTML = chips.map(([k, v]) => `<button class="chip" data-act="pk-chip" data-k="${k}" aria-label="${esc(t("am_remove_filter"))}: ${esc(v)}">${esc(v)} ✕</button>`).join("");
 }
 
 function renderBulk(app) {
   const el = app._app.querySelector("#pk-bulk");
   if (!el) return;
   const { t } = app, w = app.workCfg(), n = app._pk.sel.size;
-  el.innerHTML = `<div class="row" style="margin-block-end:12px">
-    <button class="btn" data-act="pk-selall">${esc(t("select_all_visible"))}</button>
-    ${n ? `<span class="badge">${esc(t("selected_n", { n }))}</span>
+  el.innerHTML = n ? `<div class="row">
+    ${`<span class="badge">${esc(t("selected_n", { n }))}</span>
       <button class="btn" data-act="pk-bulk" data-op="include">${esc(t("bulk_include"))}</button>
       <button class="btn" data-act="pk-bulk" data-op="exclude">${esc(t("bulk_exclude"))}</button>
       <button class="btn" data-act="pk-bulk" data-op="favorite">${esc(t("bulk_favorite"))}</button>
+      <select data-act="pk-bulk-card" aria-label="${esc(t("card_type"))}"><option value="">${esc(t("card_type"))}</option>${CARD_TYPES_UI.map((c) => opt(c, c, "")).join("")}</select>
       <select data-act="pk-bulk-room" aria-label="${esc(t("bulk_assign"))}"><option value="">${esc(t("bulk_assign"))}</option>${w.rooms.map((r) => opt(r.id, roomName(r, t), "")).join("")}</select>
       <select data-act="pk-bulk-system" aria-label="${esc(t("sys_bulk"))}">${systemOptionsHTML(app, w, "", { bulk: true })}</select>
-      <button class="btn" data-act="pk-clear">${esc(t("clear_visible"))}</button>` : ""}</div>`;
+      <button class="btn" data-act="pk-clear">${esc(t("clear_visible"))}</button>`}</div>` : "";
 }
 
 export function include(app, eid, on) {
@@ -151,13 +172,46 @@ export function pickerAct(app, act, el) {
       app._pk.limit += 60;
       renderPickerList(app);
       return true;
+    case "pk-filt":
+      app._pk._open = !app._pk._open;
+      app._app.querySelector("#pk-filters").hidden = !app._pk._open;
+      el.setAttribute("aria-expanded", String(app._pk._open));
+      return true;
+    case "pk-chip":
+      app._pk[el.dataset.k] = ""; app._pk.limit = 60;
+      app.render();
+      return true;
+    case "pk-open": {
+      const o = (app._pk.open ||= new Set());
+      o.has(eid) ? o.delete(eid) : o.add(eid);
+      renderPickerList(app);
+      return true;
+    }
+    case "pk-room":
+      if (w.entities[eid]) w.entities[eid].room = el.value;
+      app.workChanged();
+      renderPickerList(app);
+      return true;
+    case "pk-fav":
+      if (w.entities[eid]) w.entities[eid].favorite = el.checked;
+      app.workChanged();
+      return true;
+    case "pk-bulk-card":
+      if (!el.value) return true;
+      for (const id of app._pk.sel) {
+        include(app, id, true);
+        if (w.entities[id]) w.entities[id].card = el.value;
+      }
+      app.workChanged();
+      renderPickerList(app);
+      return true;
     case "pk-view":
       app._pk.view = el.dataset.v; app._pk.limit = 60; app._pk.sel.clear();
       renderPickerList(app);
       return true;
     case "pk-include":
       include(app, eid, !isIncluded(w, eid));
-      app.toast(app.t(isIncluded(w, eid) ? "am_moved_active" : "am_moved_inactive"));
+      app.toast(app.t(!isIncluded(w, eid) ? "am_moved_inactive" : app._pk.unavailable?.has(eid) ? "am_moved_unavail" : "am_moved_active"));
       app.workChanged();
       renderPickerList(app);
       return true;
@@ -199,4 +253,12 @@ export function pickerAct(app, act, el) {
     default:
       return false;
   }
+}
+
+/** Typing in the expanded row (name, icon): written into the working copy as you type. */
+export function setRowField(app, field, el) {
+  const eid = el.closest("[data-eid]")?.dataset.eid, pref = app.workCfg().entities[eid];
+  if (!pref) return;
+  pref[field.slice(4)] = el.value.trim() === "" ? null : el.value;
+  app.workChanged();
 }
