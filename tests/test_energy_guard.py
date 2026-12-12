@@ -106,7 +106,7 @@ def test_learned_threshold_overrides_the_general_one():
 
 def test_tariff_and_learn_cleaning():
     t = eg.valid_tariff({"price": "x", "currency": "", "watts": {"light.a": 9, "fan.b": 5, "light.c": 99999}})
-    assert t == {"price": None, "currency": "₪", "watts": {"light.a": 9}}
+    assert t == {"price": None, "currency": "₪", "watts": {"light.a": 9}, "sources": {"grid": [], "power": [], "cats": {}}}
     assert eg.valid_tariff({"price": 0.62, "currency": "NIS"})["price"] == 0.62
     assert eg.valid_learn({"light.a": [[25, 30], [1, 0.1], "x"], "sensor.s": [[1, 5]]}) == {"light.a": [[1, 30.0]]}
 
@@ -119,3 +119,10 @@ def test_switch_with_light_card_counts_as_a_light():
     assert eg.valid_tariff({"watts": {"switch.panel_1": 20}})["watts"] == {"switch.panel_1": 20}
     store = eg.valid_learn({"switch.panel_1": [[7, 30]]})
     assert store == {"switch.panel_1": [[7, 30.0]]}
+
+
+def test_sources_are_validated():
+    from custom_components.infinitix.energy_guard import valid_tariff
+    t = valid_tariff({"price": 0.6, "sources": {"grid": ["sensor.grid_kwh", "bad id", "sensor.grid_kwh", 5], "power": ["sensor.p1"], "cats": {"sensor.a": "ac", "sensor.b": "nope", "x": "ac"}}})
+    assert t["sources"] == {"grid": ["sensor.grid_kwh"], "power": ["sensor.p1"], "cats": {"sensor.a": "ac"}}
+    assert valid_tariff(None)["sources"] == {"grid": [], "power": [], "cats": {}}

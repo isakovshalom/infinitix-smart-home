@@ -10,6 +10,7 @@ is off until an administrator turns it on.  ``evaluate`` is a pure function so t
 
 from __future__ import annotations
 
+import re
 import logging
 import time
 from collections.abc import Callable
@@ -153,7 +154,7 @@ def valid_learn(raw: Any) -> dict[str, list[list[float]]]:
 
 
 def default_tariff() -> dict[str, Any]:
-    return {"price": None, "currency": "₪", "watts": {}}
+    return {"price": None, "currency": "₪", "watts": {}, "sources": {"grid": [], "power": [], "cats": {}}}
 
 
 def valid_tariff(raw: Any) -> dict[str, Any]:
@@ -164,7 +165,28 @@ def valid_tariff(raw: Any) -> dict[str, Any]:
     cur = cur.strip()[:4] if isinstance(cur, str) and cur.strip() else "₪"
     w = raw.get("watts")
     watts = {e: int(v) for e, v in list(w.items())[:300] if isinstance(w, dict) and isinstance(e, str) and e.startswith(("light.", "switch.")) and isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 5000} if isinstance(w, dict) else {}
-    return {"price": price, "currency": cur, "watts": watts}
+    return {"price": price, "currency": cur, "watts": watts, "sources": valid_sources(raw.get("sources"))}
+
+
+CATEGORIES = ("ac", "light", "boiler", "kitchen", "outlets", "ev", "other")
+_STAT_RE = re.compile(r"^[a-z0-9_]+[.:][a-z0-9_]+$")
+
+
+def valid_sources(raw: Any) -> dict[str, Any]:
+    """Which sensors the energy page reads (picked by the technician): grid energy statistics, live power sensors and a
+    category for each consumer.  Anything malformed is dropped; the page falls back to Home Assistant's own Energy dashboard."""
+    raw = raw if isinstance(raw, dict) else {}
+
+    def ids(v: Any, limit: int) -> list[str]:
+        out: list[str] = []
+        for x in v if isinstance(v, list) else []:
+            if isinstance(x, str) and _STAT_RE.match(x) and len(x) <= 120 and x not in out:
+                out.append(x)
+        return out[:limit]
+
+    cats = raw.get("cats")
+    cats = {k: v for k, v in list(cats.items())[:200] if isinstance(k, str) and _STAT_RE.match(k) and v in CATEGORIES} if isinstance(cats, dict) else {}
+    return {"grid": ids(raw.get("grid"), 20), "power": ids(raw.get("power"), 40), "cats": cats}
 
 
 class EnergyGuard:

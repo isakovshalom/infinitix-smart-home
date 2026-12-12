@@ -1,3 +1,12 @@
+## 0.38.0 — Energy management, stage 1 of 6: Overview
+
+Plan agreed with the owner: 1 Overview and sensors, 2 Tariff, 3 Forgotten lights, 4 Event log, 5 Habits and automations (real Home Assistant automations, only after a summary and explicit approval), 6 Energy Score. Home modes (Shabbat / guest / vacation) will live in Home Assistant entities only (stage 3).
+
+**Verified (real HA 2026.11.1 with the recorder on, Playwright, 1200px and 400px):** the last tab and date range persist across reload; empty state card with what is missing, a link to Home Assistant's Energy settings and manual sensor picking; KPIs and 5 charts render from Home Assistant statistics. Checked against a known fixture that I imported into the TEST instance only (≈13.2 kWh/day): 7-day total 89.3 kWh, month so far 155.3 kWh, forecast 404.5 kWh and cost at 0.60 per kWh all match the fixture arithmetic. Without the recorder the page says so instead of failing. Python 202 / JS 75 tests pass (new: sources validation, calculation helpers).
+**Not verified:** real consumption of a real home (the figures above come from my fixture, not a real meter); the Energy dashboard source (the test instance has none configured, so the "from Home Assistant" path is untested); live power and active-consumers KPIs (no power sensor in the test instance); the top-5 and category charts with real per-device sensors (empty state only); a custom date range on screen; real phones and tablets; the screen reader.
+**Estimates only:** end-of-month forecast (straight line), category split (guessed from the device name unless the technician picks one), cost (kWh × one flat price until stage 2).
+**Not built yet:** Energy Score, savings from automations, time-of-use tariff, budget, event log, per-room guard rules, habits beyond lights.
+
 ## 0.37.4 — Energy management moved to the technician dashboard
 
 **Verified (real HA 2026.11.1, Playwright):** the energy management button is gone from the main Energy page; the technician dashboard has an Energy tile that opens the energy management page.

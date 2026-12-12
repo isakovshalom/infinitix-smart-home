@@ -7,13 +7,15 @@
 import { esc } from "./util.js";
 import { visibleEntities } from "./logic.js";
 import { energyData, fmtWatts } from "./centers.js";
+import { overviewHTML, overviewAct, sourcesFromDOM, ovState } from "./energyover.js";
 
 const TABS = ["overview", "guard", "habits", "tariff"];
-const st = (app) => (app._em ||= { tab: "overview", data: null, stats: undefined, err: "" });
+const savedTab = () => { try { const v = localStorage.getItem("ix_em_tab"); return TABS.includes(v) ? v : "overview"; } catch { return "overview"; } };
+const st = (app) => (app._em ||= { tab: savedTab(), data: null, stats: undefined, err: "" });
 
 export function energyMgmtOpen(app) {
   const s = st(app);
-  s.data = null; s.stats = undefined; s.err = "";
+  s.data = null; s.stats = undefined; s.err = ""; s.ov = undefined;
   app.callWS({ type: "infinitix/energy/get" }).then((d) => { s.data = d; app.render(); }).catch((e) => { s.err = e?.code === "technician_locked" ? app.t("em_locked") : (e?.message || "error"); app.render(); });
 }
 
@@ -95,7 +97,7 @@ export function energyMgmtHTML(app) {
   const { t } = app, s = st(app);
   if (s.err) return `<div class="page"><h1>${esc(t("em_title"))}</h1><div class="empty">${esc(s.err)}</div></div>`;
   if (!s.data) return `<div class="page"><h1>${esc(t("em_title"))}</h1><p class="muted">${esc(t("em_loading"))}</p></div>`;
-  const body = { overview, guard: guardTab, habits, tariff }[s.tab](app);
+  const body = s.tab === "overview" ? overviewHTML(app, s) : { guard: guardTab, habits, tariff }[s.tab](app);
   return `<div class="page em-page"><h1>${esc(t("em_title"))}</h1>
     <div class="pm-seg em-tabs" role="tablist">${TABS.map((k) => `<button role="tab" data-act="em-tab" data-tab="${k}" aria-selected="${k === s.tab}" aria-pressed="${k === s.tab}">${esc(t("em_tab_" + k))}</button>`).join("")}</div>
     ${body}</div>`;
@@ -103,7 +105,15 @@ export function energyMgmtHTML(app) {
 
 export async function energyMgmtAct(app, act, el) {
   const s = st(app), r = app.shadowRoot, n = (id) => Number(r.getElementById(id)?.value);
-  if (act === "em-tab") { s.tab = el.dataset.tab; return app.render(); }
+  if (act === "em-tab") { s.tab = el.dataset.tab; try { localStorage.setItem("ix_em_tab", s.tab); } catch { /* private mode */ } return app.render(); }
+  if (act === "em-src-save") {
+    try {
+      s.data.tariff = (await app.callWS({ type: "infinitix/energy/tariff_set", tariff: { ...s.data.tariff, sources: sourcesFromDOM(r) } })).tariff;
+      ovState(s).editing = false; ovState(s).data = undefined; app.toast(app.t("eg_saved")); app.render();
+    } catch (e) { app.toast(e?.message || app.t("eg_err"), true); }
+    return;
+  }
+  if (overviewAct(app, s, act, el) !== false) return;
   try {
     if (act === "em-save-guard") {
       const settings = { enabled: !!r.getElementById("eg-on")?.checked, push: !!r.getElementById("eg-push")?.checked, learn: !!r.getElementById("eg-learn")?.checked, after_min: n("eg-after"), grace_sec: n("eg-grace"), keep_min: n("eg-keep"), exclude: [...r.querySelectorAll(".eg-exc:checked")].map((c) => c.value) };
@@ -111,7 +121,7 @@ export async function energyMgmtAct(app, act, el) {
     } else if (act === "em-save-tariff") {
       const watts = {}; r.querySelectorAll(".em-watt").forEach((i) => { if (i.value) watts[i.dataset.e] = Number(i.value); });
       const price = r.getElementById("em-price").value;
-      s.data.tariff = (await app.callWS({ type: "infinitix/energy/tariff_set", tariff: { price: price === "" ? null : Number(price), currency: r.getElementById("em-cur").value, watts } })).tariff;
+      s.data.tariff = (await app.callWS({ type: "infinitix/energy/tariff_set", tariff: { ...s.data.tariff, price: price === "" ? null : Number(price), currency: r.getElementById("em-cur").value, watts } })).tariff;
     } else if (act === "em-forget") {
       await app.callWS({ type: "infinitix/energy/learn_reset", ...(el.dataset.e ? { eid: el.dataset.e } : {}) });
       s.data = await app.callWS({ type: "infinitix/energy/get" });
