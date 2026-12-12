@@ -18,6 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField } from 
 import { homeHTML, roomHTML } from "./dashboard.js";
 import { icon } from "./cards.js";
 import { iconPicker } from "./icongrid.js";
+import { techNav } from "./techdash.js";
 import { eyeBtn } from "./techlogin.js";
 import { STAGES, TOTAL_STEPS, DRAFT_VERSION, stageOfStep } from "./wizard_stages.js";
 import { newProp, renderProperty, propertyField, propertyAct } from "./wizard_property.js";
@@ -162,7 +163,7 @@ export function renderWizard(app) {
   const nextDisabled = wz.saving || ((wz.step === ROOMS_STEP || wz.step === REVIEW_STEP || wz.step === ASSIGN_STEP) && (wz.scanning || !!wz.scanError || !wz.scan));
   const stages = STAGES.map((s, i) => `<button class="wst ${i < stage ? "done" : i === stage ? "now" : ""}" data-act="w-stage" data-val="${i}" ${i === stage ? 'aria-current="step"' : ""} ${i > stage ? "disabled" : ""}>
       <span class="wst-n" aria-hidden="true">${i < stage ? "✓" : i + 1}</span><span class="wst-t"><b>${esc(names[i])}</b><small>${esc(descs[i])}</small></span></button>`).join("");
-  return `<div class="page wiz">
+  const page = `<div class="page wiz">
     <div class="row spread"><h1>${esc(t("wiz_title"))}</h1><span class="muted small">${esc(t("wst_of", { n: stage + 1, total: STAGES.length }))} · ${esc(names[stage])}</span></div>
     <div class="wst-list" role="group" aria-label="${esc(t("wst_title"))}">${stages}</div>
     ${body}
@@ -172,6 +173,7 @@ export function renderWizard(app) {
       ${last ? `<button class="btn primary" data-act="w-finish" ${wz.saving ? "disabled" : ""}>${esc(wz.saving ? t("saving") : t("save_open"))}</button>`
              : `<button class="btn primary" data-act="w-next" ${nextDisabled ? "disabled" : ""}>${esc(t("next"))}</button>`}
     </div></div>`;
+  return app._isAdmin ? `<div class="page td"><div class="td-grid">${techNav(app, "wizard")}<div class="td-main">${page}</div></div></div>` : page;
 }
 
 const stepProperty = (app, wz) => renderProperty(app, wz);

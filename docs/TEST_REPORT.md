@@ -1,3 +1,9 @@
+## 0.37.3 — Technician menu in the wizard; "Manage the home" moved to the technician dashboard
+
+**Verified (real HA 2026.11.1, 1200px, Playwright):** opening the wizard from the technician dashboard keeps the side menu, with the wizard entry highlighted; clicking another menu item leaves the wizard and shows that tab; the "Manage the home" group is gone from the side menu; the technician dashboard has a new "Edit mode" tile that opens the home in edit mode. JS tests pass.
+**Not verified:** phone layout of the wizard with the menu (the menu becomes a row above the wizard); leaving the wizard mid-step on a real device (the draft is saved by the wizard's own existing mechanism).
+**Note:** the entries that were in the side-menu group (manage entities, scenarios, cameras, pairing, media, alarm) already exist as tiles on the technician dashboard; only "Edit mode" was added.
+
 ## 0.37.2 — Manage entities: Details button and icon picture grid
 
 **Verified (real HA 2026.11.1, 400px emulation):** the row button reads "פרטים" and becomes "הסתר פרטים" when open; the expanded row has no raw `mdi:` text field, only the picture grid (58 icons); choosing an icon writes it to the working copy.

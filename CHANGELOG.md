@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.37.3
+- Technician settings: the side menu stays visible inside the setup wizard.
+- The "Manage the home" group was removed from the side menu; its tools live on the technician dashboard (new "Edit mode" tile).
+
 ## 0.37.2
 - Manage entities: the arrow is now a text button "Details" / "Hide details"; the icon field in the expanded row is a picture grid instead of a typed mdi: name.
 

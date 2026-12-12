@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRow
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.37.2"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.37.3"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -234,7 +234,11 @@ export async function settingsAct(app, act, el) {
   const c = app._cfg, { t } = app;
   if (app._view.name === "manage" && pickerAct(app, act, el)) return;
   switch (act) {
-    case "s-td": app._tdTab = el.dataset.tab || "dash"; return app.render();
+    case "s-edit": app._edit = true; app._view = { name: "home" }; return app.render();  // from the technician dashboard: open the home in edit mode
+    case "s-td":
+      app._tdTab = el.dataset.tab || "dash";
+      if (app._view.name === "wizard") { app._wiz = null; app._view = { name: "settings" }; app._stTab = "tech"; }  // leaving the wizard: its draft is already saved on the server
+      return app.render();
     case "s-tab": {
       app._tdTab = "dash";
       const tab = el.dataset.tab || "";

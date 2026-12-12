@@ -8,7 +8,7 @@ import { STAGES, stagesDone } from "./wizard_stages.js";
 const TILES = [
   ["s-wizard", "✦", "td_t_wizard", "td_t_wizard_d"], ["s-manage", "☰", "manage_entities", "td_t_manage_d"], ["s-cameras", "📷", "cam_add_btn", "td_t_cam_d"],
   ["s-pairing", "⌁", "pr_title", "td_t_pair_d"], ["s-media", "♪", "md_title", "td_t_media_d"], ["s-alarm", "🛡", "al_title", "td_t_alarm_d"],
-  ["s-scenarios", "▶", "sc_title", "td_t_scn_d"], ["s-handover", "⇩", "ho_btn", "td_t_ho_d"],
+  ["s-scenarios", "▶", "sc_title", "td_t_scn_d"], ["s-edit", "✎", "edit_mode", "td_t_edit_d"], ["s-handover", "⇩", "ho_btn", "td_t_ho_d"],
 ];
 
 const tile = (t, [act, ic, title, desc]) => `<button class="td-tile" data-act="${act}"><span aria-hidden="true">${ic}</span><b>${esc(t(title))}</b><small>${esc(t(desc))}</small></button>`;
@@ -20,6 +20,15 @@ function perfNote(app) {
   return `<div class="note"><b>${esc(app.t("td_perf"))}</b> – ${esc(app.t("td_perf_d", { n: p.n, ms: p.worst }))}<br><small>${esc(last)}</small></div>`;
 }
 
+/** The technician side menu; shared with the setup wizard so it stays visible there (`tab` "wizard" marks the wizard entry). */
+export function techNav(app, tab) {
+  const { t } = app;
+  const navBtn = (key, label, act = "s-td") => `<button class="td-nav ${tab === key ? "on" : ""}" data-act="${act}" data-tab="${key}" ${tab === key ? 'aria-current="page"' : ""}>${esc(label)}</button>`;
+  return `<nav class="td-side" aria-label="${esc(t("st_tech"))}">${navBtn("dash", t("td_title"))}<button class="td-nav ${tab === "wizard" ? "on" : ""}" data-act="s-wizard" ${tab === "wizard" ? 'aria-current="page"' : ""}>${esc(t("reopen_wizard"))}</button>
+    ${navBtn("assets", t("td_assets"))}${navBtn("tools", t("td_tools"))}${navBtn("settings", t("td_settings"))}
+    ${app._tech?.has_password ? `<button class="td-nav" data-act="tl-lock">${esc(t("tl_leave"))}</button>` : `<button class="td-nav" data-act="s-tab" data-tab="">${esc(t("back"))}</button>`}</nav>`;
+}
+
 export function renderTechDashboard(app, panels) {
   const { t } = app, c = app._cfg, tab = app._tdTab || "dash";
   const done = stagesDone(c.wizard), total = STAGES.length;
@@ -27,10 +36,7 @@ export function renderTechDashboard(app, panels) {
   const ents = Object.values(c.entities || {});
   const free = ents.filter((p) => !p.room || p.room === UNASSIGNED).length;
   const pct = Math.round((done / total) * 100);
-  const navBtn = (key, label, act = "s-td") => `<button class="td-nav ${tab === key ? "on" : ""}" data-act="${act}" data-tab="${key}" ${tab === key ? 'aria-current="page"' : ""}>${esc(label)}</button>`;
-  const nav = `<nav class="td-side" aria-label="${esc(t("st_tech"))}">${navBtn("dash", t("td_title"))}<button class="td-nav" data-act="s-wizard">${esc(t("reopen_wizard"))}</button>
-    ${navBtn("assets", t("td_assets"))}${navBtn("tools", t("td_tools"))}${navBtn("settings", t("td_settings"))}
-    ${app._tech?.has_password ? `<button class="td-nav" data-act="tl-lock">${esc(t("tl_leave"))}</button>` : `<button class="td-nav" data-act="s-tab" data-tab="">${esc(t("back"))}</button>`}</nav>`;
+  const nav = techNav(app, tab);
   if (app._pairSt === undefined) { // LANBON (and other pairing) state, fetched once; a banner appears only when a panel needs attention
     app._pairSt = null;
     app.callWS({ type: "infinitix/pairing/status" }).then((r) => { app._pairSt = r; if (r?.lanbon?.problem) app.render(); }).catch(() => {});

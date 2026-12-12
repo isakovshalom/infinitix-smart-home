@@ -90,7 +90,8 @@ export const TECH_STRINGS = {
   "td_t_media_d": "נגנים ומוזיקה",
   "td_t_alarm_d": "אזעקה ואבטחה",
   "td_t_scn_d": "ניהול מלא",
-  "td_t_ho_d": "מסירה ללקוח"
+  "td_t_ho_d": "מסירה ללקוח",
+  "td_t_edit_d": "ניהול הבית והפעלת מצב עריכה",
  },
  "en": {
   "wst_title": "Work process",
@@ -182,7 +183,8 @@ export const TECH_STRINGS = {
   "td_t_media_d": "Players and music",
   "td_t_alarm_d": "Alarm and security",
   "td_t_scn_d": "Full management",
-  "td_t_ho_d": "Hand over to the customer"
+  "td_t_ho_d": "Hand over to the customer",
+  "td_t_edit_d": "Edit the dashboard layout",
  },
  "ru": {
   "wst_title": "Процесс работы",
@@ -274,6 +276,7 @@ export const TECH_STRINGS = {
   "td_t_media_d": "Плееры и музыка",
   "td_t_alarm_d": "Сигнализация и безопасность",
   "td_t_scn_d": "Полное управление",
-  "td_t_ho_d": "Передача клиенту"
+  "td_t_ho_d": "Передача клиенту",
+  "td_t_edit_d": "Редактирование панели",
  }
 };
