@@ -4,8 +4,9 @@ import { canEdit, bgHTML, editBtn, entryOf } from "./images.js";
 import { defaultKind } from "./scenes.js";
 import { canArrange, canEditHome, displayName } from "./prefs.js";
 import { esc } from "./util.js";
+import { mapFloors } from "./propmap.js";
 
-export const TEMPLATES = ["classic", "night", "hotel", "signature", "edge", "soft", "glass", "obsidian"];
+export const TEMPLATES = ["classic", "night", "hotel", "signature", "edge", "soft", "glass", "obsidian", "pro"];
 export const templateOf = (cfg) => (TEMPLATES.includes(cfg?.template) ? cfg.template : "classic");
 
 // colours used only to draw the small preview of each template
@@ -17,6 +18,7 @@ const PREVIEW = {
   soft: { bg: "#ece6e3", surface: "linear-gradient(#f5f1ee,#efeae7)", text: "#3a3532", line: "#d9d1cc", radius: 14 },
   glass: { bg: "linear-gradient(145deg,#f4f1f7,#cfcbd8)", surface: "rgba(255,255,255,.7)", text: "#26232e", line: "rgba(255,255,255,.95)", radius: 16 },
   obsidian: { bg: "radial-gradient(120% 80% at 50% 0%,#3a3436,#1d1b1d 70%)", surface: "linear-gradient(135deg,#34302f,#121112)", text: "#f5efe6", line: "rgba(255,190,110,.5)", radius: 18 },
+  pro: { bg: "radial-gradient(120% 90% at 50% 0%,#0b2a3c,#020a14 75%)", surface: "linear-gradient(160deg,rgba(7,24,39,.9),rgba(4,14,26,.9))", text: "#e6faff", line: "rgba(56,140,255,.5)", radius: 18 },
   signature: { bg: "linear-gradient(160deg,#f4f6f8,#e4eef2)", surface: "linear-gradient(160deg,#ffffff,#eef6f8)", text: "#101c2c", line: "#d9e6eb", radius: 16 },
 };
 
@@ -25,7 +27,7 @@ function preview(k) {
   const card = (w) => `<span style="display:block;height:26px;width:${w};background:${p.surface};border:1px solid ${p.line};border-radius:${p.radius}px;${k === "signature" ? "box-shadow:0 6px 14px rgba(16,28,44,.14);" : ""}${k === "night" ? "box-shadow:0 0 12px rgba(0,202,236,.22);" : ""}${k === "obsidian" ? "box-shadow:0 0 14px rgba(255,170,70,.45);" : ""}${k === "glass" ? "box-shadow:0 0 14px rgba(255,170,70,.3);" : ""}${k === "edge" ? "box-shadow:0 0 14px rgba(0,202,236,.35),inset 0 1px 0 rgba(255,255,255,.12);" : ""}"></span>`;
   return `<div class="tpl-prev" aria-hidden="true" style="background:${p.bg};border:1px solid ${p.line}">
     <span class="tpl-prev-bar" style="background:${p.surface};border-block-end:1px solid ${p.line}"><i style="background:#00caec"></i><b style="background:${p.text};opacity:.55"></b></span>
-    <span class="tpl-prev-body">${k === "hotel" ? card("100%") + card("100%") : k === "signature" || k === "edge" || k === "soft" || k === "glass" || k === "obsidian" ? card("100%") + card("48%") + card("48%") : card("48%") + card("48%")}<span style="display:block;height:8px;width:38%;background:#00caec;border-radius:${p.radius}px"></span></span></div>`;
+    <span class="tpl-prev-body">${k === "hotel" ? card("100%") + card("100%") : k === "signature" || k === "edge" || k === "soft" || k === "glass" || k === "obsidian" || k === "pro" ? card("100%") + card("48%") + card("48%") : card("48%") + card("48%")}<span style="display:block;height:8px;width:38%;background:#00caec;border-radius:${p.radius}px"></span></span></div>`;
 }
 
 function picRows(app) {
@@ -77,13 +79,16 @@ export function renderDesignPage(app) {
       <div class="field"><label class="label">${esc(t("dz_mine_tpl"))}</label><select class="input" data-act="ed-pref" data-k="template"><option value="">${esc(t("dz_mine_same"))}</option>${TEMPLATES.map((k) => `<option value="${k}" ${app._prefs?.template === k ? "selected" : ""}>${esc(t(`dz_${k}`))}</option>`).join("")}</select></div>
       ${lookSection(app)}
       <div class="row" style="justify-content:flex-start">${canEditHome(app) ? `<button class="btn" data-act="ed-toggle">${esc(t("ed_mode"))}</button>` : ""}<button class="btn" data-act="ed-reset-all">${esc(t("dz_reset"))}</button></div>` : ""}
+    ${canEdit(app) ? `<h2>${esc(t("pmp_manage"))}</h2><p class="muted small">${esc(t("pmp_manage_note"))}</p>
+      <div class="pic-list">${mapFloors(app).map((f) => `<div class="pic-row"><span class="pic-th">${bgHTML(app, "map:" + f.id, {}) || ""}</span><span class="pic-nm">${esc(f.name || t("pmp_title"))}<small class="muted">${esc(t(entryOf(app, "map:" + f.id) ? "dz_pic_set" : "pmp_auto"))}</small></span>${editBtn(app, "map:" + f.id, f.name || t("pmp_title"), "facade")}</div>`).join("")}</div>
+      <div class="row"><button class="btn primary" data-act="pmv-edit">${esc(t("pmp_open_edit"))}</button></div>` : ""}
     ${canEdit(app) ? `<h2>${esc(t("dz_pics"))}</h2><div class="row">
       <button class="btn" data-act="ig-edit" data-ik="home:main" data-in="${esc(t("dz_banner"))}" data-kind="facade">${esc(t("dz_banner"))}</button>
       <button class="btn" data-act="ig-edit" data-ik="home:splash" data-in="${esc(t("dz_splash"))}" data-kind="facade">${esc(t("dz_splash"))}</button></div>
       <h3>${esc(t("dz_rooms_pics"))}</h3><div class="pic-list">${picRows(app)}</div>` : ""}
     <p class="muted small">${esc(t("dz_core_note"))}</p>
     <p class="muted small">${esc(t("dz_fixed"))}</p>
-    ${cur === "night" || cur === "edge" ? `<p class="muted small">${esc(t("dz_night_dark"))}</p>` : ""}
+    ${cur === "night" || cur === "edge" || cur === "obsidian" || cur === "pro" ? `<p class="muted small">${esc(t("dz_night_dark"))}</p>` : ""}
   </div>`;
 }
 

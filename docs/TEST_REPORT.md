@@ -1,3 +1,7 @@
+## 0.32.0 — PRO template and map management
+**Verified:** pytest 191, node 67; live HA 2026.11.1 in Chromium: selecting the PRO template turns the home screen into the map in the navy look, the Design page lists a picture row and a button for every floor, the button opens the map in edit mode with the tray (3 devices) and the upload button, a floor with a picture opens on it, no page errors.
+**Not verified:** uploading a new picture through the editor dialog from the Design page (the upload itself was verified in 0.31.0 through the same endpoint), dragging a switch or fan pin, PRO colours on every secondary page (settings, manage, scenarios), real phones and tablets, template saved from a non-administrator personal choice.
+
 ## 0.31.1 — PRO pictures on the property map tiles
 **Verified:** pytest 191, node 67; live HA 2026.11.1 in Chromium at 1280, 820 and 420 px: all pictures load (288 px, shown at 84 / 64 / 52 px), idle tiles are dimmed, the layout stays right-to-left.
 **Not verified:** the active glow and the all-unavailable look on real devices (the test instance has a light and a blind that are off); the MDI fallback with a deleted file; real phones. Deviation from the supplied instructions: the pictures are served from the integration, not from `/local/...`, and are 288 px copies of the originals (transparency unchanged), because the originals are 1254 px and about 1.3 MB each.

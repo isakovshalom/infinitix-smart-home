@@ -3,6 +3,14 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.32.0
+
+### Added
+- New design template "INFINITIX PRO" (Design page, household or personal): the home screen becomes the property map, in a navy glass look that is always dark. Other screens and cards follow the same colours.
+- Map management on the Design page: a picture for each floor (upload or replace), the automatic drawing when there is none, and a button that opens the map in edit mode.
+- In edit mode the map page has an upload / replace button for the map picture in either tab. A floor that has a picture opens on it by default.
+- More devices can be dragged onto the map: switches, sockets and fans, besides lights, blinds, cameras, air conditioning and locks.
+
 ## 0.31.1
 
 ### Changed

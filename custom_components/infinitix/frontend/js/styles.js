@@ -1089,4 +1089,12 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .pm-ghost{position:fixed;z-index:9999;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#00caec;color:#04202a;display:grid;place-items:center;pointer-events:none}
 @media (max-width:820px){.pm-grid{grid-template-columns:1fr}.pm-tiles{grid-template-columns:repeat(2,1fr)}.pm-zf{max-height:40%}.pm-wrap{aspect-ratio:4/3}}
 @media (prefers-reduced-motion:reduce){.pm *{transition:none!important;animation:none!important}}
+
+/* INFINITIX PRO template: obsidian structure, navy and cyan colours */
+:host(.tpl-pro) { --ix-bg: #04101c; --ix-surface: #071827; --ix-surface-2: #0d2436; --ix-text: #e6faff; --ix-muted: #8fb0c4; --ix-border: rgba(56, 140, 255, .32); --ix-warn: #7fe3f5;
+  --ix-on: linear-gradient(160deg, rgba(0, 202, 236, .18), rgba(7, 24, 39, .85)); --nx-ic: #5f87a0; --nx-on-ic: #00e1ff; --nx-glow: rgba(0, 225, 255, .6); --nx-pill-tx: #8fb0c4; --nx-pill-on-tx: #bff4ff;
+  --nx-act-bd: rgba(0, 202, 236, .6); --nx-act-sh: 0 0 20px -2px rgba(0, 202, 236, .5), inset 0 0 14px rgba(0, 202, 236, .12); }
+:host(.tpl-pro) .app { background: radial-gradient(120% 90% at 50% 0%, #0b2a3c, #020a14 75%); }
+:host(.tpl-pro) .ix-card { background: rgba(7, 24, 39, .82); backdrop-filter: blur(10px); }
+:host(.tpl-pro) .ix-card.is-on { border-color: rgba(0, 225, 255, .6); box-shadow: 0 0 0 1px rgba(0, 225, 255, .3), 0 0 24px rgba(0, 202, 236, .35); }
 `;

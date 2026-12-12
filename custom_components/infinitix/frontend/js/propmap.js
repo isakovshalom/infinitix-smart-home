@@ -12,11 +12,15 @@ import { displayName, } from "./prefs.js";
 import { weatherHTML } from "./dashboard.js";
 
 const ASSET = (n) => new URL(`../brand/dashboard/${n}.png`, import.meta.url).href;
-const TYPES = ["light", "cover", "camera", "climate", "lock"];
-const PIN_ICON = { light: "mdi:lightbulb", cover: "mdi:blinds", camera: "mdi:cctv", climate: "mdi:air-conditioner", lock: "mdi:lock" };
+const TYPES = ["light", "cover", "camera", "climate", "lock", "switch", "outlet", "fan"];
+const PIN_ICON = { light: "mdi:lightbulb", cover: "mdi:blinds", camera: "mdi:cctv", climate: "mdi:air-conditioner", lock: "mdi:lock", switch: "mdi:toggle-switch-outline", outlet: "mdi:power-socket-eu", fan: "mdi:fan" };
 const VB = { w: 1000, h: 640 };
-const state = (app) => (app._pm ||= { floor: null, room: "", mode: "map", edit: false, zoom: 1, drag: null, pop: null });
+const state = (app) => (app._pm ||= { floor: null, room: "", mode: null, edit: false, zoom: 1, drag: null, pop: null });
 
+/** The tab shown: the one the user chose, else the picture when the floor has one, else the automatic drawing. */
+const modeOf = (app) => state(app).mode || (entryOf(app, `map:${currentFloor(app)}`)?.file ? "plan" : "map");
+export const mapFloors = (app) => floorList(app);
+export const propmapEditOn = (app) => { if (app._isAdmin) state(app).edit = true; };
 const floorList = (app) => {
   const f = app._floors?.floors || [];
   if (!f.length) return [{ id: "all", name: "" }];
@@ -121,7 +125,7 @@ export function renderPropMap(app) {
   const { t } = app, cfg = app._vcfg(), s = state(app), floor = currentFloor(app), fl = floorList(app);
   const rooms = roomsOnFloor(app, cfg, floor), canMove = app._isAdmin;
   const key = `map:${floor}`, pic = entryOf(app, key);
-  const planMode = s.mode === "plan";
+  const planMode = modeOf(app) === "plan";
   const set = mapOf(app, floor)[planMode ? "img" : "plan"] || {};
   const placed = onMapEntities(app, cfg).filter((e) => set[e.eid]);
   const tray = canMove && s.edit ? onMapEntities(app, cfg).filter((e) => !set[e.eid] && (floorOfRoom(app, cfg.rooms.find((r) => r.id === (e.pref.room || UNASSIGNED)) || {}) === floor || fl.length === 1)) : [];
@@ -167,7 +171,7 @@ export function renderPropMap(app) {
           <div class="pm-stage" id="pm-stage">${stage}${chips}${pins}${rot}${s.pop || ""}</div>
           <div class="pm-ctl">${planMode ? "" : `<button data-act="pmap" data-pm="zoom" data-d="1" aria-label="+">+</button><button data-act="pmap" data-pm="zoom" data-d="-1" aria-label="−">−</button>`}</div></div>
         <div class="pm-bottom">${panel}${floorTabs}</div>
-        <div class="row pm-actions">${canMove ? `<button class="btn" data-act="pmap" data-pm="edit" aria-pressed="${s.edit}">${esc(s.edit ? t("pmp_done") : t("pmp_edit"))}</button>` : ""}${canEdit(app) && planMode && pic ? editBtn(app, key, t("pmp_tab_plan"), "facade") + `<span class="muted small">${esc(t("pmp_change_plan"))}</span>` : ""}</div>
+        <div class="row pm-actions">${canMove ? `<button class="btn" data-act="pmap" data-pm="edit" aria-pressed="${s.edit}">${esc(s.edit ? t("pmp_done") : t("pmp_edit"))}</button>` : ""}${canEdit(app) && s.edit ? `<button class="btn primary" data-act="ig-edit" data-ik="${esc(key)}" data-in="${esc(t("pmp_tab_plan"))}" data-kind="facade">${esc(pic?.file ? t("pmp_replace") : t("pmp_add_plan"))}</button><span class="muted small">${esc(t("pmp_change_plan"))}</span>` : ""}</div>
       </div>${trayHTML}
     </div></div></div>`;
 }
@@ -189,6 +193,7 @@ function popFor(app, e) {
   let body = "";
   if (card === "light") body = `<button class="pri" data-act="pmap" data-pm="svc" data-d="light" data-s="toggle" data-e="${esc(e.eid)}">${esc(st.state === "on" ? t("pmp_turn_off") : t("pmp_turn_on"))}</button>`;
   else if (card === "cover") body = ["open_cover:act_open", "stop_cover:act_stop", "close_cover:act_close"].map((x) => { const [sv, k] = x.split(":"); return `<button data-act="pmap" data-pm="svc" data-d="cover" data-s="${sv}" data-e="${esc(e.eid)}">${esc(t(k))}</button>`; }).join("");
+  else if (["switch", "outlet", "fan"].includes(card)) body = `<button class="pri" data-act="pmap" data-pm="svc" data-d="${esc(e.eid.split(".")[0])}" data-s="toggle" data-e="${esc(e.eid)}">${esc(st.state === "on" ? t("pmp_turn_off") : t("pmp_turn_on"))}</button>`;
   else if (card === "climate") body = `<button class="pri" data-act="pmap" data-pm="svc" data-d="climate" data-s="${st.state === "off" ? "turn_on" : "turn_off"}" data-e="${esc(e.eid)}">${esc(st.state === "off" ? t("pmp_turn_on") : t("pmp_turn_off"))}</button>`;
   else if (card === "camera") body = `<button class="pri" data-act="pmap" data-pm="cam" data-e="${esc(e.eid)}">${esc(t("pmp_view_cam"))}</button>`;
   const edit = app._isAdmin && s.edit ? `<button class="rm" data-act="pmap" data-pm="remove" data-e="${esc(e.eid)}">${esc(t("pmp_remove"))}</button>` : "";
@@ -213,7 +218,7 @@ export async function propmapAct(app, el) {
   if (k === "edit") { s.edit = !s.edit; s.pop = null; s.selPin = null; return rerender(); }
   if (k === "svc") { s.pop = null; rerender(); return app._call(el.dataset.e, el.dataset.d, el.dataset.s, { entity_id: el.dataset.e }); }
   if (k === "remove") {
-    const m = mapOf(app, floor), set = s.mode === "plan" ? "img" : "plan";
+    const m = mapOf(app, floor), set = modeOf(app) === "plan" ? "img" : "plan";
     if (m[set]) delete m[set][el.dataset.e];
     (app._cfg.property_map ||= {})[floor] = m; s.pop = null; s.selPin = null; rerender(); return save(app);
   }
@@ -241,7 +246,7 @@ export function bindPropMap(app) {
     const r = st.getBoundingClientRect(), s = state(app);
     const fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
     const inside = fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1;
-    if (s.mode === "plan") return { x: clamp100(fx * 100), y: clamp100(fy * 100), inside };
+    if (modeOf(app) === "plan") return { x: clamp100(fx * 100), y: clamp100(fy * 100), inside };
     const v = s.vb, cfg = app._vcfg(), rooms = roomsOnFloor(app, cfg, currentFloor(app)), g = gridFor(Math.max(1, rooms.length)), I = iso(g);
     const sx = v.vx + fx * v.w, sy = v.vy + fy * v.h;
     // the pin is drawn one unit above the floor; undo that height before reading the floor position
@@ -249,7 +254,7 @@ export function bindPropMap(app) {
     return { x: clamp100(p.x), y: clamp100(p.y), inside };
   };
   const place = (eid, p, extra = {}) => {
-    const floor = currentFloor(app), s = state(app), m = mapOf(app, floor), set = s.mode === "plan" ? "img" : "plan";
+    const floor = currentFloor(app), s = state(app), m = mapOf(app, floor), set = modeOf(app) === "plan" ? "img" : "plan";
     m[set] = { ...(m[set] || {}), [eid]: { ...(m[set]?.[eid] || {}), x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, ...extra } };
     (app._cfg.property_map ||= {})[floor] = { plan: m.plan || {}, img: m.img || {} };
   };
@@ -270,7 +275,7 @@ export function bindPropMap(app) {
     if (drag.k === "rot") {
       const el = root().querySelector(`[data-pin="${CSS.escape(drag.eid)}"]`); if (!el) return;
       const r = el.getBoundingClientRect(), ang = Math.round((((Math.atan2(ev.clientY - (r.top + r.height / 2), ev.clientX - (r.left + r.width / 2)) * 180) / Math.PI + 90 + 360) % 360) / 5) * 5;
-      const floor = currentFloor(app), set = s.mode === "plan" ? "img" : "plan", m = mapOf(app, floor);
+      const floor = currentFloor(app), set = modeOf(app) === "plan" ? "img" : "plan", m = mapOf(app, floor);
       if (m[set]?.[drag.eid]) { m[set][drag.eid].ang = ang; drag.moved = true; app.render(); }
       return;
     }
@@ -293,7 +298,7 @@ export function bindPropMap(app) {
       if (d.moved) {
         const tray = root().querySelector("#pm-tray"), t = tray?.getBoundingClientRect();
         if (t && ev.clientX >= t.left && ev.clientX <= t.right && ev.clientY >= t.top && ev.clientY <= t.bottom) {
-          const floor = currentFloor(app), set = s.mode === "plan" ? "img" : "plan", m = mapOf(app, floor); delete m[set]?.[d.eid]; s.selPin = null;
+          const floor = currentFloor(app), set = modeOf(app) === "plan" ? "img" : "plan", m = mapOf(app, floor); delete m[set]?.[d.eid]; s.selPin = null;
         }
         app.render(); await save(app); return;
       }

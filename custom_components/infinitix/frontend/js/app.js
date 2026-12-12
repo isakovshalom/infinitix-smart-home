@@ -16,7 +16,7 @@ import { iconPicker } from "./icongrid.js";
 import { startWizard, renderWizard, wizardAct, wizardField, wizardWorkChanged } from "./wizard.js";
 import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.js";
 import { renderPairingPage, pairingAct } from "./pairing.js";
-import { renderPropMap, propmapAct, bindPropMap } from "./propmap.js";
+import { renderPropMap, propmapAct, bindPropMap, propmapEditOn } from "./propmap.js";
 import { renderMediaPage, mediaAct } from "./media.js";
 import { renderAlarmPage, alarmAct } from "./alarm.js";
 import { renderPricesPage, pricesAct } from "./prices.js";
@@ -187,7 +187,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (c.theme.mode === "light") dark = false;
     else dark = typeof this._hass?.themes?.darkMode === "boolean" ? this._hass.themes.darkMode : !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
     const tpl = this._tpl();
-    if (tpl === "night" || tpl === "edge" || tpl === "obsidian") dark = true;
+    if (tpl === "night" || tpl === "edge" || tpl === "obsidian" || tpl === "pro") dark = true;
     if (tpl === "soft" || tpl === "glass") dark = false;                      // these two are light looks by definition                       // the night template is a dark look by definition
     this.classList.toggle("dark", dark);
     requestAnimationFrame(() => this._paintBehind());
@@ -203,7 +203,8 @@ export class InfinitixPanel extends HTMLElement {
     this.classList.toggle("hc", !!P.hc);
     this.classList.toggle("tpl-soft", tpl === "soft");
     this.classList.toggle("tpl-glass", tpl === "glass");
-    this.classList.toggle("tpl-obsidian", tpl === "obsidian");
+    this.classList.toggle("tpl-obsidian", tpl === "obsidian" || tpl === "pro");   // PRO shares the obsidian structure, its colours come from tpl-pro
+    this.classList.toggle("tpl-pro", tpl === "pro");
     const setv = (k, v) => (v == null ? this.style.removeProperty(k) : this.style.setProperty(k, v));
     setv("--ix-fsx", P.fs && P.fs !== 100 ? String(P.fs / 100) : null);
     setv("--ix-radius-lg", P.radius != null ? `${P.radius}px` : null);
@@ -384,7 +385,8 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "room") {
       content = roomHTML(this, cfg, this._view.room, { back: !rail && !stage, title: !stage });
       if (this._edit && this._isAdmin) content += `<div class="page" style="margin-block-start:16px"><button class="btn" data-act="add-card" data-room="${esc(this._view.room)}">+ ${esc(t("add_card"))}</button></div>`;
-    } else content = homeHTML(this, cfg, { hero: !rail, roomsGrid: !rail && !stage });
+    } else if (v === "home" && this._tpl() === "pro") content = renderPropMap(this);
+    else content = homeHTML(this, cfg, { hero: !rail, roomsGrid: !rail && !stage });
     if (stage) content = this._stageHead(cfg) + content;
 
     const mode = this._mode(); this._curMode = mode;
@@ -584,6 +586,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
     if (act === "cc-open") return this._go({ name: "cameracenter" });
     if (act === "pmap") return propmapAct(this, el);
+    if (act === "pmv-edit") { propmapEditOn(this); return this._go({ name: "propmap" }); }
     if (act === "pmv-open") return this._go({ name: "propmap" });
     if (act === "en-open") return this._go({ name: "energy" });
     if (act === "cc-refresh") return refreshCameras(this);

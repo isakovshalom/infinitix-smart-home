@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-TEMPLATES = ("classic", "night", "hotel", "signature", "edge", "soft", "glass", "obsidian")
+TEMPLATES = ("classic", "night", "hotel", "signature", "edge", "soft", "glass", "obsidian", "pro")
 CARD_SIZES = ("xs", "s", "m", "l")
 DENSITIES = ("dense", "auto", "roomy")
 ANIMS = ("full", "reduced", "off")
