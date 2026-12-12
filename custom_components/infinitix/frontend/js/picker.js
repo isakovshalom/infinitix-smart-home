@@ -5,6 +5,7 @@
 import { esc } from "./util.js";
 import { CARD_TYPES_UI } from "./constants.js";
 import { systemOptionsHTML, systemsAct } from "./systems.js";
+import { iconPicker } from "./icongrid.js";
 import { UNASSIGNED, filterInventory, isActive, isIncluded, newPref, roomForArea, roomName, uniqueValues } from "./logic.js";
 
 export function initPicker(app, keep = {}) {
@@ -67,14 +68,14 @@ function rowHTML(app, w, e) {
   const detail = open ? `<div class="pk-detail">
       <label class="field"><span class="label">${esc(t("am_name"))}</span><input class="input" data-field="pkr.name" value="${esc(pref.name ?? "")}" placeholder="${esc(e.name)}"></label>
       <label class="field"><span class="label">${esc(t("filter_room"))}</span><select data-act="pk-room">${w.rooms.map((r) => opt(r.id, roomName(r, t), pref.room)).join("")}</select></label>
-      <label class="field"><span class="label">${esc(t("am_icon"))}</span><input class="input" data-field="pkr.icon" value="${esc(pref.icon ?? "")}" placeholder="mdi:lightbulb"></label>
+      <div class="field"><span class="label">${esc(t("am_icon"))}</span>${iconPicker(pref.icon, { act: "pk-icon", none: t("am_default_icon") })}</div>
       <label class="row"><input type="checkbox" class="chk" data-act="pk-fav" ${pref.favorite ? "checked" : ""}> ${esc(t("bulk_favorite"))}</label></div>` : "";
   return `<div class="erow ${inc ? "" : "off"} ${open ? "open" : ""}" data-eid="${esc(e.entity_id)}">
     <input type="checkbox" class="chk" data-act="pk-sel" aria-label="select" ${app._pk.sel.has(e.entity_id) ? "checked" : ""}>
     <div class="meta"><div class="nm">${esc(pref?.name || e.name)}</div><div class="id">${esc(e.entity_id)}</div>
       <div class="tags">${tags.join("")}</div>${note}${detail}</div>
     <div class="acts">${cardSel}
-      ${inc && !e.disabled ? `<button class="iconbtn" data-act="pk-open" aria-expanded="${!!open}" aria-label="${esc(t("am_details"))}">${open ? "▴" : "▾"}</button>` : ""}<button class="switch-hit" data-act="pk-include" role="switch" aria-checked="${inc}" aria-label="${esc(t("included"))}" ${e.disabled ? "disabled" : ""}><span class="switch" ${inc ? 'aria-checked="true"' : ""}></span></button></div></div>`;
+      ${inc && !e.disabled ? `<button class="btn" data-act="pk-open" aria-expanded="${!!open}">${esc(open ? t("am_hide_details") : t("am_details"))}</button>` : ""}<button class="switch-hit" data-act="pk-include" role="switch" aria-checked="${inc}" aria-label="${esc(t("included"))}" ${e.disabled ? "disabled" : ""}><span class="switch" ${inc ? 'aria-checked="true"' : ""}></span></button></div></div>`;
 }
 
 export function renderPickerList(app) {
@@ -189,6 +190,11 @@ export function pickerAct(app, act, el) {
     }
     case "pk-room":
       if (w.entities[eid]) w.entities[eid].room = el.value;
+      app.workChanged();
+      renderPickerList(app);
+      return true;
+    case "pk-icon":
+      if (w.entities[eid]) w.entities[eid].icon = el.dataset.val || null;
       app.workChanged();
       renderPickerList(app);
       return true;

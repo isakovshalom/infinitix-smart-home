@@ -1,3 +1,8 @@
+## 0.37.2 — Manage entities: Details button and icon picture grid
+
+**Verified (real HA 2026.11.1, 400px emulation):** the row button reads "פרטים" and becomes "הסתר פרטים" when open; the expanded row has no raw `mdi:` text field, only the picture grid (58 icons); choosing an icon writes it to the working copy.
+**Not verified:** how the icons render on a real phone/tablet (they are drawn by HA's own ha-icon), saved icon shown on dashboard cards for every card type.
+
 ## 0.37.1 — Duplicate button removed
 
 **Verified:** code inspection: the "Manage systems and assign components" button in Settings opened exactly the same screen (`openManage`) as "Manage entities"; systems management is the card at the top of that screen. Button removed; JS syntax check passes.

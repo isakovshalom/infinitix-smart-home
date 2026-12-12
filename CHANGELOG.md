@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.37.2
+- Manage entities: the arrow is now a text button "Details" / "Hide details"; the icon field in the expanded row is a picture grid instead of a typed mdi: name.
+
 ## 0.37.1
 - Settings: removed the duplicate "Manage systems and assign components" button (it opened the same screen as Manage entities).
 
