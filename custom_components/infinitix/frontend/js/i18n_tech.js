@@ -92,6 +92,7 @@ export const TECH_STRINGS = {
   "td_t_scn_d": "ניהול מלא",
   "td_t_ho_d": "מסירה ללקוח",
   "td_t_edit_d": "ניהול הבית והפעלת מצב עריכה",
+  "td_t_em_d": "ניהול אנרגיה: אורות נשכחים, הרגלים ותעריף",
  },
  "en": {
   "wst_title": "Work process",
@@ -185,6 +186,7 @@ export const TECH_STRINGS = {
   "td_t_scn_d": "Full management",
   "td_t_ho_d": "Hand over to the customer",
   "td_t_edit_d": "Edit the dashboard layout",
+  "td_t_em_d": "Energy: forgotten lights, habits and tariff",
  },
  "ru": {
   "wst_title": "Процесс работы",
@@ -278,5 +280,6 @@ export const TECH_STRINGS = {
   "td_t_scn_d": "Полное управление",
   "td_t_ho_d": "Передача клиенту",
   "td_t_edit_d": "Редактирование панели",
+  "td_t_em_d": "Энергия: забытый свет, привычки и тариф",
  }
 };

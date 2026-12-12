@@ -1,3 +1,8 @@
+## 0.37.4 — Energy management moved to the technician dashboard
+
+**Verified (real HA 2026.11.1, Playwright):** the energy management button is gone from the main Energy page; the technician dashboard has an Energy tile that opens the energy management page.
+**Not verified:** on a real device. The larger energy-management specification the owner pasted (KPIs, score, charts, date range, per-room guard rules, habits actions, tariff schedules, event log) is NOT implemented in this version.
+
 ## 0.37.3 — Technician menu in the wizard; "Manage the home" moved to the technician dashboard
 
 **Verified (real HA 2026.11.1, 1200px, Playwright):** opening the wizard from the technician dashboard keeps the side menu, with the wizard entry highlighted; clicking another menu item leaves the wizard and shows that tab; the "Manage the home" group is gone from the side menu; the technician dashboard has a new "Edit mode" tile that opens the home in edit mode. JS tests pass.

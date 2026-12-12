@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.37.4
+- Energy management is now opened from the technician dashboard; the button was removed from the main Energy page.
+
 ## 0.37.3
 - Technician settings: the side menu stays visible inside the setup wizard.
 - The "Manage the home" group was removed from the side menu; its tools live on the technician dashboard (new "Edit mode" tile).

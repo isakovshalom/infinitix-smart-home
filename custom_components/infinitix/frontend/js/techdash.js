@@ -8,7 +8,7 @@ import { STAGES, stagesDone } from "./wizard_stages.js";
 const TILES = [
   ["s-wizard", "✦", "td_t_wizard", "td_t_wizard_d"], ["s-manage", "☰", "manage_entities", "td_t_manage_d"], ["s-cameras", "📷", "cam_add_btn", "td_t_cam_d"],
   ["s-pairing", "⌁", "pr_title", "td_t_pair_d"], ["s-media", "♪", "md_title", "td_t_media_d"], ["s-alarm", "🛡", "al_title", "td_t_alarm_d"],
-  ["s-scenarios", "▶", "sc_title", "td_t_scn_d"], ["s-edit", "✎", "edit_mode", "td_t_edit_d"], ["s-handover", "⇩", "ho_btn", "td_t_ho_d"],
+  ["s-scenarios", "▶", "sc_title", "td_t_scn_d"], ["s-energymgmt", "⚡", "em_title", "td_t_em_d"], ["s-edit", "✎", "edit_mode", "td_t_edit_d"], ["s-handover", "⇩", "ho_btn", "td_t_ho_d"],
 ];
 
 const tile = (t, [act, ic, title, desc]) => `<button class="td-tile" data-act="${act}"><span aria-hidden="true">${ic}</span><b>${esc(t(title))}</b><small>${esc(t(desc))}</small></button>`;

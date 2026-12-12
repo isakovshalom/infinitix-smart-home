@@ -398,7 +398,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "systems") content = systemsPageHTML(this, cfg);
     else if (v === "system") content = systemPageHTML(this, cfg);
     else if (v === "cameracenter") content = cameraCenterHTML(this);
-    else if (v === "energy") content = energyCenterHTML(this) + (this._isAdmin ? `<div class="page"><button class="btn" data-act="s-energymgmt">${esc(t("em_title"))}</button></div>` : "");
+    else if (v === "energy") content = energyCenterHTML(this);
     else if (v === "energymgmt" && this._isAdmin) content = energyMgmtHTML(this);
     else if (v === "search") content = renderSearch(this);
     else if (v === "prices") content = renderPricesPage(this);
