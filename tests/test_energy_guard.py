@@ -13,7 +13,7 @@ def run(now, lights, sensors=(), presence=None, snooze=None, pending=None, setti
 def test_settings_are_clamped_and_off_by_default():
     assert eg.valid(None)["enabled"] is False and eg.valid({"push": False})["push"] is False
     v = eg.valid({"enabled": "yes", "after_min": 1, "grace_sec": 99999, "keep_min": "x", "exclude": ["light.a", "switch.b", 5]})
-    assert v == {"enabled": False, "after_min": 10, "grace_sec": 600, "keep_min": 60, "push": True, "exclude": ["light.a"]}
+    assert v == {"enabled": False, "after_min": 10, "grace_sec": 600, "keep_min": 60, "push": True, "learn": True, "exclude": ["light.a"]}
 
 
 def test_no_sensor_only_time_counts():
@@ -81,3 +81,31 @@ def test_push_has_two_actions_and_button_answers_are_routed(monkeypatch):
         assert "light.k" not in g.pending and "light.k" in g.snooze
 
     asyncio.run(go())
+
+
+def test_learning_thresholds_and_session_rules():
+    store = {}
+    assert not eg.record_session(store, "light.a", 20, 0.5) and not eg.record_session(store, "light.a", 20, 2000)
+    for m in [30, 40, 35, 45, 20, 50, 38, 42, 36]:
+        assert eg.record_session(store, "light.a", 19, m)
+    assert eg.learned_minutes(store["light.a"]) is None  # 9 sessions: not enough yet
+    eg.record_session(store, "light.a", 19, 60)
+    assert 60 <= eg.learned_minutes(store["light.a"]) <= 90
+    eg.record_session(store, "light.b", 8, 1)
+    for _ in range(80):
+        eg.record_session(store, "light.b", 8, 5)
+    assert len(store["light.b"]) == eg.KEEP_SESSIONS
+    assert eg.learned_minutes(store["light.b"]) == 15  # floor
+
+
+def test_learned_threshold_overrides_the_general_one():
+    L = {"light.k": {"on_since": 0, "room": ""}}
+    assert run(3600 + 1, L)["warn"] == []  # general threshold is 2 h
+    assert eg.evaluate(3600 + 1, L, set(), {}, S, {}, {}, {"light.k": 3600.0})["warn"] == ["light.k"]
+
+
+def test_tariff_and_learn_cleaning():
+    t = eg.valid_tariff({"price": "x", "currency": "", "watts": {"light.a": 9, "switch.b": 5, "light.c": 99999}})
+    assert t == {"price": None, "currency": "₪", "watts": {"light.a": 9}}
+    assert eg.valid_tariff({"price": 0.62, "currency": "NIS"})["price"] == 0.62
+    assert eg.valid_learn({"light.a": [[25, 30], [1, 0.1], "x"], "sensor.s": [[1, 5]]}) == {"light.a": [[1, 30.0]]}

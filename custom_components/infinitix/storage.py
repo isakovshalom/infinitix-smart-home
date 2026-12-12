@@ -64,6 +64,8 @@ def default_config() -> dict[str, Any]:
         "template": "classic",
         "images": {},
         "property_map": {},
+        "energy_tariff": {"price": None, "currency": "₪", "watts": {}},
+        "energy_learn": {},
         "energy_guard": {"enabled": False, "after_min": 120, "grace_sec": 120, "keep_min": 60, "exclude": []},
         "user_prefs": {},
         "prices": {},

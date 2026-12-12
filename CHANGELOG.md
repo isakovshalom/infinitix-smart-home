@@ -3,6 +3,16 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.35.0
+
+### Added
+- Energy management page (System settings → "Energy management"; also a button on the energy page). Administrators with the technician login. Four tabs:
+  - Overview: live power by device, consumption today / last 7 days / this month and its cost, read from the grid sources of the Home Assistant Energy dashboard; the lights that are on now with an estimated power and cost per hour when watts are entered.
+  - Forgotten lights: all guard settings in one place (moved here), including the push switch.
+  - Habits: each light learns how long it is usually on (after 10 finished sessions) and its warning time becomes 1.5 times the 90th percentile, at least 15 minutes. Sessions that the guard ended itself are not counted. A table shows what was learned, with reset per light or for all. Can be switched off.
+  - Tariff: one price per kWh and currency, and the power in watts of each light (used only for estimates).
+- New commands `infinitix/energy/get`, `tariff_set`, `learn_reset` (administrator + technician unlock); the learned data and tariff are hidden from non-managers and kept across general config saves.
+
 ## 0.34.0
 
 ### Added

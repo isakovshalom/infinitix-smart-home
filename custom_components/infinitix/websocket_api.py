@@ -72,7 +72,7 @@ def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = 
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "energy_guard/get",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "energy_guard/get", "energy/get",
 })
 
 
@@ -240,6 +240,9 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_guard_respond,
         ws_guard_get,
         ws_guard_set,
+        ws_energy_get,
+        ws_tariff_set,
+        ws_learn_reset,
         ws_secretary_list,
         ws_secretary_save,
         ws_secretary_delete,
@@ -265,7 +268,7 @@ def ws_get_config(hass, connection, msg) -> None:
     if (log := _audit(hass)) is not None:
         log.record_session(connection.user)
     if not mgr:  # members and a locked technician never see other people's music choices or phone service names
-        data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases", "energy_guard")}
+        data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases", "energy_guard", "energy_learn", "energy_tariff")}
     data = {k: v for k, v in data.items() if k != "technician"}  # the hash never leaves the server
     data["images"] = images.public(data.get("images", {}))
     data.pop("user_prefs", None)  # personal; each user reads only their own through infinitix/prefs/get
@@ -334,6 +337,8 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["user_prefs"] = _manager(hass).data.get("user_prefs", {})
     clean["images"] = _manager(hass).data.get("images", {})  # edited only via infinitix/image/* and the upload view
     clean["energy_guard"] = _manager(hass).data.get("energy_guard") or energy_guard.valid(None)  # edited only via infinitix/energy_guard/set
+    clean["energy_tariff"] = _manager(hass).data.get("energy_tariff") or energy_guard.default_tariff()  # edited only via infinitix/energy/*
+    clean["energy_learn"] = _manager(hass).data.get("energy_learn") or {}
     clean["property_map"] = _manager(hass).data.get("property_map", {})  # edited only via infinitix/propmap/set
     clean["template"] = _manager(hass).data.get("template", "classic")  # edited only via infinitix/template/set
     clean["voice_assistant"] = _manager(hass).data.get("voice_assistant", voice_assistant.default_voice())  # edited only via infinitix/voice/*
@@ -1928,6 +1933,49 @@ async def ws_guard_set(hass, connection, msg) -> None:
     manager.data["energy_guard"] = energy_guard.valid(msg["settings"])
     await manager.async_save()
     connection.send_result(msg["id"], {"settings": manager.data["energy_guard"]})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/energy/get"})
+@_require_tech
+@callback
+def ws_energy_get(hass, connection, msg) -> None:
+    """Everything the energy management page needs: guard settings, tariff and what was learned for each light."""
+    data = _manager(hass).data
+    learn = []
+    for eid, rows in sorted((data.get("energy_learn") or {}).items()):
+        mins = [r[1] for r in rows]
+        learn.append({"eid": eid, "n": len(rows), "median": round(energy_guard.percentile(mins, 0.5)), "p90": round(energy_guard.percentile(mins, 0.9)), "threshold": energy_guard.learned_minutes(rows)})
+    connection.send_result(msg["id"], {
+        "settings": energy_guard.valid(data.get("energy_guard")),
+        "tariff": energy_guard.valid_tariff(data.get("energy_tariff")),
+        "learn": learn,
+        "min_sessions": energy_guard.MIN_SESSIONS,
+    })
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/energy/tariff_set", vol.Required("tariff"): dict})
+@_require_tech
+@websocket_api.async_response
+async def ws_tariff_set(hass, connection, msg) -> None:
+    manager = _manager(hass)
+    manager.data["energy_tariff"] = energy_guard.valid_tariff(msg["tariff"])
+    await manager.async_save()
+    connection.send_result(msg["id"], {"tariff": manager.data["energy_tariff"]})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/energy/learn_reset", vol.Optional("eid"): str})
+@_require_tech
+@websocket_api.async_response
+async def ws_learn_reset(hass, connection, msg) -> None:
+    """Forget what was learned, for one light or for all of them."""
+    manager = _manager(hass)
+    store = manager.data.setdefault("energy_learn", {})
+    if msg.get("eid"):
+        store.pop(msg["eid"], None)
+    else:
+        store.clear()
+    await manager.async_save()
+    connection.send_result(msg["id"], {})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/floors"})

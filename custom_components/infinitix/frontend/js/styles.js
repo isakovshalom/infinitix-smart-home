@@ -1104,4 +1104,10 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .eg-box ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.eg-t{display:flex;flex-direction:column;gap:2px}.eg-t small{color:var(--ix-muted,#667)}
 .eg-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.eg-b .btn{min-height:var(--ix-touch,44px);flex:1}
 .eg-ex{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px}
+
+/* energy management (0.35.0) */
+.em-tabs{margin-block:8px}.em-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.em-card{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:14px;border:1px solid var(--ix-border,#dde);background:var(--ix-surface,#fff)}.em-card b{font-size:1.4em}.em-card small,.em-card span{color:var(--ix-muted,#667)}
+.em-tbl{overflow:auto}.em-tbl table{border-collapse:collapse;width:100%;font-size:.9em}.em-tbl th,.em-tbl td{padding:8px 10px;text-align:start;border-block-end:1px solid var(--ix-border,#dde)}
+.em-w{display:flex;flex-direction:column}
 `;

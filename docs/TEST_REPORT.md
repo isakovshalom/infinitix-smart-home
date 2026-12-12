@@ -1,3 +1,7 @@
+## 0.35.0 — Energy management and habit learning
+**Verified:** pytest 200 (new: learned warn time, session rules, learned time overriding the general one, tariff and learned-data cleaning), node 67; live HA 2026.11.1: the page opens from the energy page, four tabs render, the tariff and watts save, the guard settings tab loads, a real one-minute light session was recorded under Habits and the reset emptied it.
+**Not verified:** the consumption figures and cost (the test instance has no Energy dashboard or energy sensors, so only the "cannot read / not set up" messages were seen); a learned time actually changing a warning (only the rule is tested, ten real sessions were not recorded); the page on a phone; the Settings → assets button (reached through the energy page in the test). The learning is per light, not yet per hour of the day.
+
 ## 0.34.0 — Phone push for forgotten lights
 **Verified:** pytest 197 (new: the push carries the tag and two actions, a button answer turns the light off or postpones it, a foreign action is ignored, the message is cleared afterwards); live HA 2026.11.1 loads without errors from INFINITIX, the push switch shows on the energy page, the new category shows in My notifications and saves.
 **Not verified:** any real phone: delivery, the two buttons in the Home Assistant app and the `mobile_app_notification_action` event, clearing the message, iOS versus Android differences. No phone was available.

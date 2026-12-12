@@ -26,7 +26,7 @@ PRESENCE_CLASSES = ("motion", "occupancy", "presence")
 
 
 def default_settings() -> dict[str, Any]:
-    return {"enabled": False, "after_min": 120, "grace_sec": 120, "keep_min": 60, "push": True, "exclude": []}
+    return {"enabled": False, "after_min": 120, "grace_sec": 120, "keep_min": 60, "push": True, "learn": True, "exclude": []}
 
 
 def _int(v: Any, lo: int, hi: int, default: int) -> int:
@@ -46,6 +46,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "grace_sec": _int(raw.get("grace_sec"), 30, 600, d["grace_sec"]),
         "keep_min": _int(raw.get("keep_min"), 10, 720, d["keep_min"]),
         "push": raw.get("push", True) is not False,
+        "learn": raw.get("learn", True) is not False,
         "exclude": exclude,
     }
 
@@ -58,16 +59,18 @@ def evaluate(
     settings: dict[str, Any],
     snooze: dict[str, float],
     pending: dict[str, float],
+    thresholds: dict[str, float] | None = None,
 ) -> dict[str, list[str]]:
     """Decide what to do.  ``lights``: eid -> {"on_since": ts or None, "room": id}.  ``presence_ts``: room -> time of the latest
     presence (now while a sensor is on).  Returns eids to ``warn`` (new pop-up), ``off`` (grace over), ``clear`` (no longer needed)."""
-    after, grace = settings["after_min"] * 60, settings["grace_sec"]
+    base_after, grace = settings["after_min"] * 60, settings["grace_sec"]
+    thresholds = thresholds or {}
     warn: list[str] = []
     off: list[str] = []
     clear: list[str] = []
     excluded = set(settings.get("exclude") or [])
 
-    def empty_room(room: str) -> bool:
+    def empty_room(room: str, after: float) -> bool:
         if room not in sensor_rooms:
             return True  # no presence information: time alone decides
         return now - presence_ts.get(room, 0.0) >= after
@@ -84,13 +87,76 @@ def evaluate(
             continue
         if on_since is None or eid in excluded or snooze.get(eid, 0.0) > now:
             continue
-        if now - on_since >= after and empty_room(room):
+        after = thresholds.get(eid, base_after)  # learned per light when there is enough history
+        if now - on_since >= after and empty_room(room, after):
             warn.append(eid)
     for eid in pending:
         if eid not in lights:
             clear.append(eid)
     _ = grace
     return {"warn": warn, "off": off, "clear": clear}
+
+
+MIN_SESSIONS, KEEP_SESSIONS, MAX_LIGHTS = 10, 60, 200
+
+
+@callback
+def _light_only(data: dict[str, Any]) -> bool:
+    return str(data.get("entity_id", "")).startswith("light.")
+
+
+def percentile(values: list[float], p: float) -> float:
+    s = sorted(values)
+    if not s:
+        return 0.0
+    k = (len(s) - 1) * p
+    lo, hi = int(k), min(int(k) + 1, len(s) - 1)
+    return s[lo] + (s[hi] - s[lo]) * (k - lo)
+
+
+def learned_minutes(sessions: list[list[float]]) -> int | None:
+    """Warn time learned for one light: 1.5 x the 90th percentile of how long it was usually on, kept between 15 minutes and a day.
+    None while there are fewer than MIN_SESSIONS finished sessions."""
+    if len(sessions) < MIN_SESSIONS:
+        return None
+    return int(max(15, min(1440, percentile([s[1] for s in sessions], 0.9) * 1.5)))
+
+
+def record_session(store: dict[str, list[list[float]]], eid: str, hour: int, minutes: float) -> bool:
+    """Remember one finished session [hour of day it started, minutes on].  Very short (under a minute) or over-a-day sessions are
+    not habits and are ignored.  Returns True when something was stored."""
+    if not 1 <= minutes <= 1440 or (eid not in store and len(store) >= MAX_LIGHTS):
+        return False
+    rows = store.setdefault(eid, [])
+    rows.append([int(hour) % 24, round(float(minutes), 1)])
+    del rows[:-KEEP_SESSIONS]
+    return True
+
+
+def valid_learn(raw: Any) -> dict[str, list[list[float]]]:
+    out: dict[str, list[list[float]]] = {}
+    for eid, rows in (raw.items() if isinstance(raw, dict) else []):
+        if len(out) >= MAX_LIGHTS or not isinstance(eid, str) or not eid.startswith("light.") or not isinstance(rows, list):
+            continue
+        clean = [[int(r[0]) % 24, round(float(r[1]), 1)] for r in rows if isinstance(r, (list, tuple)) and len(r) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in r) and 1 <= r[1] <= 1440]
+        if clean:
+            out[eid] = clean[-KEEP_SESSIONS:]
+    return out
+
+
+def default_tariff() -> dict[str, Any]:
+    return {"price": None, "currency": "₪", "watts": {}}
+
+
+def valid_tariff(raw: Any) -> dict[str, Any]:
+    raw = raw if isinstance(raw, dict) else {}
+    price = raw.get("price")
+    price = round(float(price), 4) if isinstance(price, (int, float)) and not isinstance(price, bool) and 0 < price <= 100 else None
+    cur = raw.get("currency")
+    cur = cur.strip()[:4] if isinstance(cur, str) and cur.strip() else "₪"
+    w = raw.get("watts")
+    watts = {e: int(v) for e, v in list(w.items())[:300] if isinstance(w, dict) and isinstance(e, str) and e.startswith("light.") and isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 5000} if isinstance(w, dict) else {}
+    return {"price": price, "currency": cur, "watts": watts}
 
 
 class EnergyGuard:
@@ -102,6 +168,10 @@ class EnergyGuard:
         self.snooze: dict[str, float] = {}
         self._subs: set[Callable[[dict[str, Any]], None]] = set()
         self._unsub_action: CALLBACK_TYPE | None = None
+        self._unsub_state: CALLBACK_TYPE | None = None
+        self._no_learn: set[str] = set()  # lights the guard itself switched off: that session was forgotten, not a habit
+        self._dirty = False
+        self._saved_at = 0.0
         self._pushed: dict[str, list[str]] = {}  # eid -> notify services that got the question
 
     @property
@@ -112,6 +182,7 @@ class EnergyGuard:
     def async_start(self) -> None:
         self._unsub = async_track_time_interval(self.hass, self._tick, timedelta(seconds=20))
         self._unsub_action = self.hass.bus.async_listen("mobile_app_notification_action", self._on_action)
+        self._unsub_state = self.hass.bus.async_listen("state_changed", self._on_state, event_filter=_light_only)
 
     @callback
     def async_stop(self) -> None:
@@ -121,6 +192,9 @@ class EnergyGuard:
         if self._unsub_action:
             self._unsub_action()
             self._unsub_action = None
+        if self._unsub_state:
+            self._unsub_state()
+            self._unsub_state = None
 
     @callback
     def subscribe(self, cb: Callable[[dict[str, Any]], None]) -> CALLBACK_TYPE:
@@ -173,7 +247,35 @@ class EnergyGuard:
                 presence[room] = max(presence.get(room, 0.0), ts)
         return lights, sensor_rooms, presence
 
+    @callback
+    def _on_state(self, event: Event) -> None:
+        """Learn from every finished session of a light: how long it stayed on."""
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        if not old or not new or old.state != "on" or new.state != "off":
+            return
+        eid = new.entity_id
+        if eid in self._no_learn:
+            self._no_learn.discard(eid)
+            return
+        minutes = (new.last_changed - old.last_changed).total_seconds() / 60
+        store = self._manager.data.setdefault("energy_learn", {})
+        if record_session(store, eid, old.last_changed.astimezone().hour, minutes):
+            self._dirty = True
+
+    def thresholds(self) -> dict[str, float]:
+        if not self.settings["learn"]:
+            return {}
+        out: dict[str, float] = {}
+        for eid, rows in (self._manager.data.get("energy_learn") or {}).items():
+            m = learned_minutes(rows)
+            if m is not None:
+                out[eid] = m * 60.0
+        return out
+
     async def _tick(self, _now: Any = None) -> None:
+        if self._dirty and time.time() - self._saved_at > 300:
+            self._dirty, self._saved_at = False, time.time()
+            await self._manager.async_save()
         settings = self.settings
         if not settings["enabled"]:
             if self.pending:
@@ -182,7 +284,7 @@ class EnergyGuard:
             return
         now = time.time()
         lights, sensor_rooms, presence = self._inputs(now)
-        res = evaluate(now, lights, sensor_rooms, presence, settings, self.snooze, self.pending)
+        res = evaluate(now, lights, sensor_rooms, presence, settings, self.snooze, self.pending, self.thresholds())
         changed = False
         for eid in res["clear"]:
             changed |= self.pending.pop(eid, None) is not None
@@ -195,6 +297,7 @@ class EnergyGuard:
         for eid in res["off"]:
             self.pending.pop(eid, None)
             changed = True
+            self._no_learn.add(eid)
             await self._turn_off(eid, "auto")
             await self._clear_push(eid)
         self.snooze = {k: v for k, v in self.snooze.items() if v > now}
