@@ -28,6 +28,7 @@ from .energy_guard import EnergyGuard
 from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
+from .dashboards import DashboardStore
 from . import technician
 from . import permissions
 from .auditlog import AuditLog
@@ -69,6 +70,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager = ConfigManager(hass)
     await manager.async_load()  # raises (entry fails to load) on a newer-than-known schema
     domain_data["manager"] = manager
+    dstore = DashboardStore(hass)  # never raises: a failure leaves the old structure in charge
+    await dstore.async_load(manager.data)
+    domain_data["dashboards"] = dstore
     await technician.async_load_lockouts(hass)
     audit = AuditLog(hass)
     await audit.async_load()

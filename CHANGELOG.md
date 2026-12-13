@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.39.0
+- Dashboards, stage A (no visible change): a separate store `.storage/infinitix.dashboards` with a default dashboard built from the current settings and a protected first version; safe, repeatable migration with a backup; resolve logic and read-only WebSocket commands (`infinitix/dashboards/resolve|status|list|get|versions|assignments`). `infinitix.config` is not changed.
+
 ## 0.38.3
 - Disarming the alarm from the app asks for the phone's fingerprint, face or screen lock (WebAuthn). Technician setting: on/off, and what to do on a device that cannot verify (allow = default, or block).
 
