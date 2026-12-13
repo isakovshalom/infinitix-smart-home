@@ -11,7 +11,7 @@ import { ICONS } from "./icongrid.js";
 const SAVE_DELAY = 800;
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`);
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const st = (app) => (app._dmg ||= { tab: "dash", devices: null, users: {}, runtime: null, list: null, err: "", cur: null, work: null, rev: 0, saved: 0, saving: "idle", timer: null, busy: false, iconFor: null, reqId: null });
+const st = (app) => (app._dmg ||= { tab: "dash", devices: null, users: {}, runtime: null, list: null, err: "", cur: null, work: null, rev: 0, saved: 0, saving: "idle", timer: null, busy: false, iconFor: null, reqId: null, vers: null });
 const backupKey = (id) => `ix_dmg_draft_${id}`;
 
 /** Is there anything typed here that is not on the server yet? (pending autosave, running save or a failed save) */
@@ -141,6 +141,30 @@ function listHTML(app, s, head, tabs = "") {
     ${rows ? `<ul class="dmg-list">${rows}</ul>` : `<div class="empty"><p>${esc(t("dmg_empty"))}</p></div>`}</div>`;
 }
 
+async function loadVersions(app) {
+  const s = st(app), id = s.cur?.id;
+  if (!id) return;
+  try { const r = await app.callWS({ type: "infinitix/dashboards/versions", dashboard_id: id }); if (s.cur?.id === id) { s.vers = r; app.render(); } } catch (e) { app.toast(errText(app, e), true); }
+}
+
+function versionsHTML(app, s) {
+  const { t } = app, d = s.cur, set = s.vers?.settings || {}, list = s.vers?.versions;
+  const rows = (list || []).map((v) => {
+    const live = v.version_id === d.current_version_id;
+    return `<li class="dmg-row dmg-ver" data-vid="${esc(v.version_id)}"><div class="dmg-main"><b>${esc(t("dmg_ver_n", { n: v.version_number }))}${v.name ? " · " + esc(v.name) : ""}</b>
+        <span class="dmg-tl"><span class="dmg-badge">${esc(t("dmg_vt_" + v.version_type))}</span>${live ? `<span class="dmg-badge dmg-published">${esc(t("dmg_ver_live"))}</span>` : ""}${v.protected ? `<span class="dmg-badge dmg-def">🔒 ${esc(t("dmg_ver_prot"))}</span>` : ""}</span>
+        <small class="muted">${esc(fmt(v.created_at, app.lang))}${v.change_count ? " · " + esc(t("dmg_ver_changes", { n: v.change_count })) : ""}</small>${v.comment ? `<small>${esc(v.comment)}</small>` : ""}</div>
+      <div class="dmg-btns"><button class="btn" data-act="dmg-v-preview" data-vid="${esc(v.version_id)}">${esc(t("dmg_ver_preview"))}</button>
+        <button class="btn" data-act="dmg-v-restore" data-vid="${esc(v.version_id)}" ${live && !s.cur.has_draft ? "disabled" : ""}>${esc(t("dmg_ver_restore"))}</button>
+        <button class="btn" data-act="dmg-v-prot" data-vid="${esc(v.version_id)}" data-on="${v.protected ? 0 : 1}">${esc(t(v.protected ? "dmg_ver_release" : "dmg_ver_protect"))}</button>
+        <button class="btn" data-act="dmg-v-rename" data-vid="${esc(v.version_id)}">${esc(t("dmg_ver_rename"))}</button>
+        <button class="btn" data-act="dmg-v-del" data-vid="${esc(v.version_id)}" ${v.protected || live ? "disabled" : ""}>${esc(t("dmg_ver_delete"))}</button></div></li>`;
+  }).join("");
+  return `<h2>${esc(t("dmg_vers"))}</h2><p class="muted small">${esc(t("dmg_vers_d", { keep: set.versions_keep ?? 10, prot: set.protected_max ?? 3 }))}</p>
+    <div class="row"><button class="btn" data-act="dmg-saveas" ${s.busy ? "disabled" : ""}>${esc(t("dmg_save_as"))}</button></div>
+    ${list ? (rows ? `<ul class="dmg-list dmg-vers">${rows}</ul>` : `<p class="muted">${esc(t("dmg_ver_none"))}</p>`) : `<p class="muted">…</p>`}`;
+}
+
 function editorHTML(app, s) {
   const { t } = app, d = s.cur, w = s.work, hasDraft = JSON.stringify(w) !== JSON.stringify(d.content);
   const vis = w.views.filter((v) => v.visible);
@@ -161,7 +185,8 @@ function editorHTML(app, s) {
     <ul class="dmg-views">${rows}</ul>
     <div class="row"><button class="btn primary" data-act="dmg-publish" ${s.busy || (!hasDraft && d.current_version_id) ? "disabled" : ""}>${esc(t("dmg_publish"))}</button>
       <button class="btn" data-act="dmg-discard" ${hasDraft ? "" : "disabled"}>${esc(t("dmg_discard"))}</button></div>
-    <p class="muted small">${esc(t("dmg_visible_count", { n: vis.length, total: w.views.length }))}</p></div>`;
+    <p class="muted small">${esc(t("dmg_visible_count", { n: vis.length, total: w.views.length }))}</p>
+    ${versionsHTML(app, s)}</div>`;
 }
 
 function statusText(app, s) {
@@ -210,13 +235,14 @@ async function openEditor(app, id) {
   const s = st(app);
   try {
     const r = await app.callWS({ type: "infinitix/dashboards/get", dashboard_id: id, with_draft: true });
-    s.cur = r; s.work = clone(r.draft?.content || r.content); s.rev = s.saved = 0; s.saving = "idle"; s.busy = false;
+    s.cur = r; s.work = clone(r.draft?.content || r.content); s.rev = s.saved = 0; s.saving = "idle"; s.busy = false; s.vers = null;
     try {  // changes that could not be saved earlier are not lost
       const b = JSON.parse(localStorage.getItem(backupKey(id)) || "null");
       if (b?.content?.views && JSON.stringify(b.content) !== JSON.stringify(s.work)) { s.work = clone(b.content); mark(app); app.toast(app.t("dmg_restored_local")); }
     } catch { /* ignore */ }
   } catch (e) { app.toast(errText(app, e), true); }
   app.render();
+  loadVersions(app);
 }
 
 function modal(app, { title, body, ok, run, danger = false }) {
@@ -318,7 +344,7 @@ export async function dashMgrAct(app, act, el) {
             s.reqId = null;
             app.toast(t("dmg_published", { n: r.version.version_number }));
             const g = await app.callWS({ type: "infinitix/dashboards/get", dashboard_id: s.cur.id, with_draft: true });
-            s.cur = g; s.work = clone(g.draft?.content || g.content); s.rev = s.saved = 0; s.saving = "idle"; window.onbeforeunload = null;
+            s.cur = g; s.work = clone(g.draft?.content || g.content); s.rev = s.saved = 0; s.saving = "idle"; window.onbeforeunload = null; loadVersions(app);
           } finally { s.busy = false; app.render(); }
         } });
     }
@@ -385,16 +411,73 @@ export async function dashMgrAct(app, act, el) {
       } catch (e) { app.toast(errText(app, e), true); }
       return app.render();
     }
+    case "dmg-saveas": {
+      await flush(app);
+      return modal(app, { title: t("dmg_save_as"), body: `<p class="muted">${esc(t("dmg_save_as_d"))}</p>` + field(app, "name", t("dmg_ver_name_r"), "", 80) + field(app, "comment", t("dmg_ver_comment"), "", 300), ok: t("dmg_save_as"),
+        run: async (f) => {
+          if (!(f.name || "").trim()) throw new Error(t("dmg_ver_name_req"));
+          await app.callWS({ type: "infinitix/dashboards/save_as", dashboard_id: s.cur.id, name: f.name, comment: f.comment || "" });
+          app.toast(t("dmg_ver_saved")); loadVersions(app);
+        } });
+    }
+    case "dmg-v-preview": {
+      await flush(app);
+      try { sessionStorage.setItem("ix_dm_preview_v", vid); sessionStorage.removeItem("ix_dm_preview"); } catch { /* ignore */ }
+      await app._resolveDashboard();
+      if (!app._rt?.preview) { app.toast(t("dmg_preview_fail"), true); return app.render(); }
+      app.applyTheme(); app._go({ name: "home" }); return undefined;
+    }
+    case "dmg-v-restore": {
+      await flush(app);
+      const v = (s.vers?.versions || []).find((x) => x.version_id === vid);
+      if (!v) return;
+      let info = null;
+      try { info = await app.callWS({ type: "infinitix/dashboards/version_get", dashboard_id: s.cur.id, version_id: vid }); } catch (e) { app.toast(errText(app, e), true); return; }
+      const imgs = info.images_not_restored || [];
+      const body = `<p>${esc(t("dmg_restore_d"))}</p><p>${esc(t("dmg_restore_changes", { n: info.changes_vs_live }))}</p>` + (imgs.length ? `<p class="note">${esc(t("dmg_restore_images", { keys: imgs.join(", ") }))}</p>` : "");
+      return modal(app, { title: t("dmg_restore_q", { n: v.version_number }), body, ok: t("dmg_ver_restore"),
+        run: async () => {
+          const r = await app.callWS({ type: "infinitix/dashboards/version_restore", dashboard_id: s.cur.id, version_id: vid, confirm: true });
+          app.toast(r.same_as_live ? t("dmg_restore_same") : t("dmg_restore_done", { n: v.version_number }) + (r.backups?.length ? " " + t("dmg_restore_backups", { n: r.backups.length }) : ""));
+          await openEditor(app, s.cur.id);
+        } });
+    }
+    case "dmg-v-prot": {
+      const v = (s.vers?.versions || []).find((x) => x.version_id === vid), on = el.dataset.on === "1";
+      if (!v) return;
+      const r = await app._confirm(on ? t("dmg_prot_q", { n: v.version_number }) : t("dmg_rel_q", { n: v.version_number }), { danger: !on });
+      if (!r.ok) return;
+      try { await app.callWS({ type: "infinitix/dashboards/version_protect", dashboard_id: s.cur.id, version_id: vid, protected: on, confirm: true }); app.toast(t("dmg_saved")); } catch (e) { app.toast(errText(app, e), true); }
+      return loadVersions(app);
+    }
+    case "dmg-v-rename": {
+      const v = (s.vers?.versions || []).find((x) => x.version_id === vid);
+      if (!v) return;
+      return modal(app, { title: t("dmg_ver_rename"), body: field(app, "name", t("dmg_ver_name_r"), v.name || "", 80) + field(app, "comment", t("dmg_ver_comment"), v.comment || "", 300), ok: t("save"),
+        run: async (f) => {
+          if (!(f.name || "").trim()) throw new Error(t("dmg_ver_name_req"));
+          await app.callWS({ type: "infinitix/dashboards/version_update", dashboard_id: s.cur.id, version_id: vid, name: f.name, comment: f.comment || "" });
+          app.toast(t("dmg_saved")); loadVersions(app);
+        } });
+    }
+    case "dmg-v-del": {
+      const v = (s.vers?.versions || []).find((x) => x.version_id === vid);
+      if (!v) return;
+      const r = await app._confirm(t("dmg_ver_del_q", { n: v.version_number }), { danger: true });
+      if (!r.ok) return;
+      try { await app.callWS({ type: "infinitix/dashboards/version_delete", dashboard_id: s.cur.id, version_id: vid, confirm: true }); app.toast(t("dmg_ver_deleted")); } catch (e) { app.toast(errText(app, e), true); }
+      return loadVersions(app);
+    }
     case "dmg-preview": {
       const id2 = app._app.querySelector("#dmg-pv")?.value;
       if (!id2) return;
-      try { sessionStorage.setItem("ix_dm_preview", id2); } catch { /* ignore */ }
+      try { sessionStorage.setItem("ix_dm_preview", id2); sessionStorage.removeItem("ix_dm_preview_v"); } catch { /* ignore */ }
       await app._resolveDashboard();
       if (!app._rt?.preview) { app.toast(t("dmg_preview_fail"), true); return app.render(); }
       app.applyTheme(); app._go({ name: "home" }); return undefined;
     }
     case "dmg-preview-exit": {
-      try { sessionStorage.removeItem("ix_dm_preview"); } catch { /* ignore */ }
+      try { sessionStorage.removeItem("ix_dm_preview"); sessionStorage.removeItem("ix_dm_preview_v"); } catch { /* ignore */ }
       await app._resolveDashboard(); app.applyTheme(); app._go({ name: "dashmgr" }); return undefined;
     }
     case "kx-open":

@@ -3,6 +3,11 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.43.0
+- Dashboards, stage D: version history inside the dashboard editor. Save a version by name, protect up to 3 versions (kept by clean-up, cannot be deleted), rename or add a note, delete a regular version, preview an older version.
+- Restore always goes through a draft: a restore point of what is live (and of an open draft) is saved first, the old version lands in the draft only, and nothing is published until you preview and publish separately. Replaced pictures are listed and are not restored.
+- All version actions are checked on the server (administrator + technician login) and written to the audit log.
+
 ## 0.42.0
 - Scenarios: "toggle" for lights, switches, fans and input_booleans, and device groups (turn all on / all off / toggle). A group toggle turns everything off when anything is on, otherwise everything on.
 - Groups appear as tiles on the home screen (with "3 of 5 on" and what a press will do), with a server-enforced confirmation when needed and a result summary (succeeded / failed / skipped).

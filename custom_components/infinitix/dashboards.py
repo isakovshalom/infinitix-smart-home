@@ -312,6 +312,25 @@ def resolve(data: dict[str, Any] | None, config: dict[str, Any] | None, *, user_
     return found
 
 
+def resolve_version_preview(data, config, vid, user_id, is_admin):
+    """Read-only look at one stored version (technician preview).  The version must match its own hash, like a published one."""
+    out = {"dashboard": None, "source": "legacy_layout", "reason": "no_dashboard", "fallback_used": True, "assignment": None, "suggestion": None, "degraded": True}
+    if not isinstance(data, dict) or validate(data):
+        return {**out, "reason": "store_unavailable", "dashboard": safe_default(config)}
+    v = next((x for x in data["versions"] if x.get("version_id") == vid), None)
+    d = next((x for x in data["dashboards"] if v and x["id"] == v.get("dashboard_id")), None)
+    if v is None or d is None:
+        return {**out, "reason": "preview_missing", "dashboard": safe_default(config)}
+    if v.get("content_hash") != content_hash(v.get("content")):
+        return {**out, "reason": "preview_corrupt", "dashboard": safe_default(config)}
+    fake = {**d, "content": v["content"], "current_version_id": v["version_id"], "status": "published", "name": f"{d['name']} · v{v['version_number']}"}
+    probe = {**data, "dashboards": [fake], "versions": data["versions"]}
+    why = dashboard_health(probe, fake, user_id, is_admin)
+    if why:
+        return {**out, "reason": f"preview_{why}", "dashboard": safe_default(config)}
+    return {**out, "dashboard": fake, "source": "preview", "reason": "preview", "fallback_used": False, "degraded": False}
+
+
 def _public_assignment(a: dict[str, Any]) -> dict[str, Any]:
     return {k: a.get(k) for k in ("assignment_id", "device_name", "device_profile", "kiosk_mode", "orientation_preference", "locked")}
 
@@ -669,6 +688,114 @@ def op_publish(data, did, name, comment, user_id, assets, *, now=None, make_id=n
     data["drafts"].pop(did, None)
     pruned = prune_versions(data, did)
     return ver, pruned
+
+
+# ---------------------------------------------------------------- stage D: versions (save as, protect, restore)
+
+def find_version(data, vid, did=None):
+    v = next((x for x in data["versions"] if x.get("version_id") == vid and (did is None or x.get("dashboard_id") == did)), None)
+    if v is None:
+        raise DashboardError("not_found", "no such version")
+    return v
+
+
+def _new_version(data, d, vtype, name, comment, content, assets, user_id, now, make_id):
+    n = max((v["version_number"] for v in data["versions"] if v["dashboard_id"] == d["id"]), default=0) + 1
+    ver = {"version_id": make_id(), "dashboard_id": d["id"], "version_number": n, "version_type": vtype, "name": _text(name, 80), "comment": _text(comment, 300),
+           "protected": False, "created_by": user_id, "created_at": now, "change_count": count_changes(d["content"], content),
+           "schema_version": content.get("schema_version", 1), "content_hash": content_hash(content), "parent_version_id": d.get("current_version_id"),
+           "assets": copy.deepcopy(assets), "content": copy.deepcopy(content)}
+    data["versions"].append(ver)
+    return ver
+
+
+def protected_count(data, did) -> int:
+    return sum(1 for v in data["versions"] if v["dashboard_id"] == did and v.get("protected"))
+
+
+def op_save_as(data, did, name, comment, user_id, assets, *, now=None, make_id=new_id):
+    """A named snapshot of the draft (or, with no draft, of the live content).  Does not publish and does not touch the draft."""
+    d = find(data, did)
+    name = _text(name, 80)
+    if not name:
+        raise DashboardError("name_required", "a saved version needs a name")
+    draft = data["drafts"].get(did)
+    ver = _new_version(data, d, "manual_save", name, comment, (draft or {}).get("content") or d["content"], assets, user_id, now or now_iso(), make_id)
+    return ver, prune_versions(data, did)
+
+
+def op_version_update(data, did, vid, name, comment):
+    v = find_version(data, vid, did)
+    if name is not None:
+        if not _text(name, 80):
+            raise DashboardError("name_required", "a version needs a name")
+        v["name"] = _text(name, 80)
+    if comment is not None:
+        v["comment"] = _text(comment, 300)
+    return v
+
+
+def op_protect(data, did, vid, protected: bool):
+    """Protect (kept by clean-up, cannot be deleted) or release.  At most ``protected_max`` protected versions per dashboard."""
+    v = find_version(data, vid, did)
+    if bool(v.get("protected")) == bool(protected):
+        return v
+    if protected and protected_count(data, did) >= clamp_settings(data.get("settings"))["protected_max"]:
+        raise DashboardError("protected_limit", "the protected limit is reached: release a protected version first")
+    v["protected"] = bool(protected)
+    return v
+
+
+def op_version_delete(data, did, vid):
+    d = find(data, did)
+    v = find_version(data, vid, did)
+    if v.get("protected"):
+        raise DashboardError("protected", "this version is protected: release the protection first")
+    if v["version_id"] == d.get("current_version_id"):
+        raise DashboardError("version_live", "the live version cannot be deleted")
+    data["versions"] = [x for x in data["versions"] if x["version_id"] != vid]
+    for x in data["versions"]:
+        if x.get("parent_version_id") == vid:
+            x["parent_version_id"] = v.get("parent_version_id")
+    return v
+
+
+def assets_changed(v, current_assets) -> list[str]:
+    """Image keys whose image was replaced (or removed) since the version was saved: a restore cannot bring those back."""
+    now = {a["key"]: a for a in current_assets}
+    out = []
+    for a in v.get("assets") or []:
+        c = now.get(a["key"])
+        if c is None or c.get("v") != a.get("v") or c.get("image_ref") != a.get("image_ref"):
+            out.append(a["key"])
+    return out
+
+
+def op_restore(data, did, vid, user_id, current_assets, *, now=None, make_id=new_id):
+    """Restore = a draft.  First a restore point of what is live (skipped when the newest version already is exactly that), plus a
+    restore point of an existing draft that would be overwritten.  Nothing is published: the person previews and publishes separately."""
+    now = now or now_iso()
+    d = find(data, did)
+    target = find_version(data, vid, did)
+    if d["status"] != "published":
+        raise DashboardError("nothing_live", "publish the dashboard once before restoring a version")
+    made = []
+    newest = max((v for v in data["versions"] if v["dashboard_id"] == did), key=lambda v: v["version_number"])
+    if not (newest["version_type"] == "restore_point" and newest["content_hash"] == content_hash(d["content"])) and target["version_id"] != d.get("current_version_id"):
+        made.append(_new_version(data, d, "restore_point", "נקודת שחזור לפני שחזור", "", d["content"], current_assets, user_id, now, make_id))
+    draft = data["drafts"].get(did)
+    stored = {v["content_hash"] for v in data["versions"] if v["dashboard_id"] == did}
+    if draft and draft["content"] != d["content"] and content_hash(draft["content"]) not in stored:  # a draft that equals a stored version loses nothing
+        made.append(_new_version(data, d, "restore_point", "טיוטה לפני שחזור", "", draft["content"], current_assets, user_id, now, make_id))
+    content = clean_content(copy.deepcopy(target["content"]), d["content"])
+    if content == d["content"]:
+        data["drafts"].pop(did, None)
+        draft_out = None
+    else:
+        draft_out = data["drafts"][did] = {"content": content, "saved_at": now, "saved_by": user_id, "restored_from": vid}
+    pruned = prune_versions(data, did)
+    return {"draft": draft_out, "backups": [version_summary(v) for v in made], "pruned": pruned, "images_not_restored": assets_changed(target, current_assets),
+            "same_as_live": draft_out is None}
 
 
 # ---------------------------------------------------------------- stage C: devices, assignments, kiosk recovery, runtime flag

@@ -64,6 +64,7 @@ def _kiosk_allowed_user(hass, connection) -> bool:
     vol.Optional("browser_id"): vol.All(str, vol.Length(max=64)),
     vol.Optional("traits"): dict,
     vol.Optional("preview"): _ID,
+    vol.Optional("preview_version"): _ID,
 })
 @websocket_api.async_response
 async def ws_resolve(hass, connection, msg) -> None:
@@ -87,15 +88,20 @@ async def ws_resolve(hass, connection, msg) -> None:
             pass
         data = st.data
     flag = bool(data and (data.get("settings") or {}).get("runtime_enabled"))
+    pver = msg.get("preview_version") if exempt else None
     preview = msg.get("preview") if exempt else None
     base = {"runtime_enabled": flag, "preview": bool(preview), "preview_denied": bool(msg.get("preview")) and not exempt, "applied": False,
             "source": "disabled", "dashboard_id": None, "published_version_id": None, "reason": "runtime_disabled", "fallback_used": False,
             "kiosk_mode": False, "kiosk_exempt": False, "permissions": {"can_exit_kiosk": exempt}, "schema_version": None,
             "name": None, "content": None, "assignment": None, "suggestion": None}
-    if not flag and not preview:
+    if not flag and not preview and not pver:
         connection.send_result(msg["id"], base)
         return
-    res = dash.resolve(data, _config(hass), user_id=user.id, is_admin=user.is_admin, browser_id=bid, traits=msg.get("traits"), only=preview)
+    if pver:  # an old version, shown read-only to the technician (never applied for anybody else, never stored)
+        base["preview"] = True
+        res = dash.resolve_version_preview(data, _config(hass), pver, user.id, user.is_admin)
+    else:
+        res = dash.resolve(data, _config(hass), user_id=user.id, is_admin=user.is_admin, browser_id=bid, traits=msg.get("traits"), only=preview)
     d = res["dashboard"] or {}
     applied = res["source"] in ("device", "user", "role", "property_default", "preview")
     a = res["assignment"] or {}
@@ -327,6 +333,75 @@ async def ws_publish(hass, connection, msg):
     connection.send_result(msg["id"], out)
 
 
+# ---------------------------------------------------------------- stage D: versions
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/dashboards/version_get", vol.Required("dashboard_id"): _ID, vol.Required("version_id"): _ID})
+@_tech
+@callback
+def ws_version_get(hass, connection, msg) -> None:
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    try:
+        v = dash.find_version(data, msg["version_id"], msg["dashboard_id"])
+    except dash.DashboardError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    d = dash.find(data, msg["dashboard_id"])
+    cur = dash.assets_from_config(_config(hass))
+    connection.send_result(msg["id"], {"version": dash.version_summary(v), "content": v["content"], "live_content": d["content"], "is_live": v["version_id"] == d.get("current_version_id"),
+                                       "changes_vs_live": dash.count_changes(d["content"], v["content"]), "images_not_restored": dash.assets_changed(v, cur)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/dashboards/save_as", vol.Required("dashboard_id"): _ID, vol.Required("name"): str,
+                                  vol.Optional("comment", default=""): str})
+@_tech
+@websocket_api.async_response
+@_write("save_as")
+def ws_save_as(hass, data, msg, uid):
+    ver, pruned = dash.op_save_as(data, msg["dashboard_id"], msg["name"], msg["comment"], uid, dash.assets_from_config(_config(hass)))
+    return {**_sum(data, dash.find(data, msg["dashboard_id"])), "version": dash.version_summary(ver), "pruned": pruned}
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/dashboards/version_update", vol.Required("dashboard_id"): _ID, vol.Required("version_id"): _ID,
+                                  vol.Optional("name"): str, vol.Optional("comment"): str})
+@_tech
+@websocket_api.async_response
+@_write("version_update")
+def ws_version_update(hass, data, msg, uid):
+    v = dash.op_version_update(data, msg["dashboard_id"], msg["version_id"], msg.get("name"), msg.get("comment"))
+    return {"_dashboard": dash.find(data, msg["dashboard_id"]), "version": dash.version_summary(v)}
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/dashboards/version_protect", vol.Required("dashboard_id"): _ID, vol.Required("version_id"): _ID,
+                                  vol.Required("protected"): bool, vol.Required("confirm"): True})
+@_tech
+@websocket_api.async_response
+@_write("version_protect")
+def ws_version_protect(hass, data, msg, uid):
+    v = dash.op_protect(data, msg["dashboard_id"], msg["version_id"], msg["protected"])
+    return {"_dashboard": dash.find(data, msg["dashboard_id"]), "version": dash.version_summary(v)}
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/dashboards/version_delete", vol.Required("dashboard_id"): _ID, vol.Required("version_id"): _ID,
+                                  vol.Required("confirm"): True})
+@_tech
+@websocket_api.async_response
+@_write("version_delete")
+def ws_version_delete(hass, data, msg, uid):
+    v = dash.op_version_delete(data, msg["dashboard_id"], msg["version_id"])
+    return {"_dashboard": dash.find(data, msg["dashboard_id"]), "deleted": v["version_id"]}
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/dashboards/version_restore", vol.Required("dashboard_id"): _ID, vol.Required("version_id"): _ID,
+                                  vol.Required("confirm"): True})
+@_tech
+@websocket_api.async_response
+@_write("version_restore")
+def ws_version_restore(hass, data, msg, uid):
+    out = dash.op_restore(data, msg["dashboard_id"], msg["version_id"], uid, dash.assets_from_config(_config(hass)))
+    return {"_dashboard": dash.find(data, msg["dashboard_id"]), **out}
+
+
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/dashboards/assign", vol.Required("target"): dict, vol.Required("dashboard_id"): _ID,
                                   vol.Optional("kiosk_mode"): bool, vol.Optional("locked"): bool, vol.Optional("orientation"): str, vol.Optional("device_profile"): str})
 @_tech
@@ -423,6 +498,6 @@ async def ws_kiosk_exit(hass, connection, msg) -> None:
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for cmd in (ws_resolve, ws_status, ws_list, ws_get, ws_versions, ws_assignments, ws_create, ws_update, ws_set_default, ws_delete,
-                ws_draft_save, ws_draft_discard, ws_publish, ws_devices, ws_assign, ws_unassign, ws_device_update, ws_device_delete, ws_device_transfer,
+                ws_draft_save, ws_draft_discard, ws_publish, ws_version_get, ws_save_as, ws_version_update, ws_version_protect, ws_version_delete, ws_version_restore, ws_devices, ws_assign, ws_unassign, ws_device_update, ws_device_delete, ws_device_transfer,
                 ws_kiosk_reset, ws_runtime_set, ws_kiosk_exit):
         websocket_api.async_register_command(hass, cmd)

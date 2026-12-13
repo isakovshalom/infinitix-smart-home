@@ -195,11 +195,11 @@ export class InfinitixPanel extends HTMLElement {
   /** Ask the server which dashboard applies here.  Never throws and never blocks the app: any problem means the existing layout. */
   async _resolveDashboard(first = false) {
     if (this._hass?.__demo || !this._cfg) return;
-    let preview = null;
-    try { preview = sessionStorage.getItem("ix_dm_preview"); } catch { /* ignore */ }
+    let preview = null, pver = null;
+    try { preview = sessionStorage.getItem("ix_dm_preview"); pver = sessionStorage.getItem("ix_dm_preview_v"); } catch { /* ignore */ }
     try {
-      const r = await this.callWS({ type: "infinitix/dashboards/resolve", browser_id: browserId() || undefined, traits: screenTraits(), ...(preview ? { preview } : {}) });
-      if (preview && !r.preview) { try { sessionStorage.removeItem("ix_dm_preview"); } catch { /* ignore */ } }
+      const r = await this.callWS({ type: "infinitix/dashboards/resolve", browser_id: browserId() || undefined, traits: screenTraits(), ...(preview ? { preview } : {}), ...(pver ? { preview_version: pver } : {}) });
+      if ((preview || pver) && !r.preview) { try { sessionStorage.removeItem("ix_dm_preview"); sessionStorage.removeItem("ix_dm_preview_v"); } catch { /* ignore */ } }
       this._rt = r; this._rtAt = Date.now();
       if (this._kioskLocked()) this._edit = false;
       const ctx = this._rtCtx();
