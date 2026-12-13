@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.38.3
+- Disarming the alarm from the app asks for the phone's fingerprint, face or screen lock (WebAuthn). Technician setting: on/off, and what to do on a device that cannot verify (allow = default, or block).
+
 ## 0.38.2
 - Scenarios: alarm panels now appear in the device list with the actions arm away / arm home / arm night. Never disarm; no alarm code is stored (a panel that needs a code to arm reports a failed step).
 

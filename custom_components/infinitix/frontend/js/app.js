@@ -17,6 +17,7 @@ import { startWizard, renderWizard, wizardAct, wizardField, wizardWorkChanged } 
 import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.js";
 import { renderPairingPage, pairingAct } from "./pairing.js";
 import { startGuard, guardAct } from "./energyguard.js";
+import { verifyOwner } from "./ownerverify.js";
 import { energyMgmtHTML, energyMgmtAct, energyMgmtOpen, historyHealthHTML } from "./energymgmt.js";
 import { renderPropMap, propmapAct, bindPropMap, propmapEditOn, refreshPropMap } from "./propmap.js";
 import { renderMediaPage, mediaAct } from "./media.js";
@@ -735,7 +736,13 @@ export class InfinitixPanel extends HTMLElement {
       }
       case "alarm-disarm": {
         const r = await this._confirm(t("confirm_disarm"), { code: !!a.code_format });
-        return r.ok ? call("alarm_control_panel", "alarm_disarm", r.code ? { code: r.code } : {}) : undefined;
+        if (!r.ok) return;
+        if (this._cfg.home.alarm_verify !== false) {   // the person must pass the phone's own fingerprint / face / screen lock
+          const v = await verifyOwner(this._hass?.user?.name);
+          if (!v.ok && !(v.reason === "unsupported" && this._cfg.home.alarm_verify_fallback !== "block")) return this.toast(t(`av_${v.reason}`), true);
+          if (!v.ok) this.toast(t("av_unsupported_allowed"));
+        }
+        return call("alarm_control_panel", "alarm_disarm", r.code ? { code: r.code } : {});
       }
       case "cam-snap": return this._refreshCameras(true);
       case "cam-live": return this._camLive(eid, card);

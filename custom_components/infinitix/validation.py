@@ -395,6 +395,10 @@ def validate_config(raw: Any) -> dict[str, Any]:
         "language": _choice(home.get("language"), _LANGS, "he"),
         "screen": _choice(home.get("screen"), _SCREENS, "tablet"),
         "property_type": _choice(home.get("property_type"), ("private", "business"), "private"),
+        # disarming from the app asks the phone's own fingerprint / face / screen lock (WebAuthn)
+        "alarm_verify": bool(home.get("alarm_verify", True)),
+        # a device that cannot do that: "allow" disarms anyway (so nobody is locked out with a siren on), "block" refuses
+        "alarm_verify_fallback": _choice(home.get("alarm_verify_fallback"), ("allow", "block"), "allow"),
     }
     out["mode"] = _choice(raw.get("mode"), _MODES, "auto")
 

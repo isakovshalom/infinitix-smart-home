@@ -44,7 +44,7 @@ LAYOUT_RENAMES = {"grid": "mosaic", "list": "rows"}
 
 def default_config() -> dict[str, Any]:
     return {
-        "home": {"name": "", "language": "he", "screen": "tablet"},
+        "home": {"name": "", "language": "he", "screen": "tablet", "alarm_verify": True, "alarm_verify_fallback": "allow"},
         "mode": "auto",
         "theme": {"mode": "auto", "accent": None, "layout": "mosaic"},
         "wizard": {"completed": False, "step": 0, "draft": {}},

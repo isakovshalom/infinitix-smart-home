@@ -330,3 +330,13 @@ def test_scenarios_can_arm_an_alarm_but_never_disarm_it():
     assert set(OPS["alarm_control_panel"]) == {"arm_away", "arm_home", "arm_night"}
     assert not any("disarm" in svc or "trigger" in svc for svc, _ in OPS["alarm_control_panel"].values())
     assert all("code" not in data for _, data in OPS["alarm_control_panel"].values())  # no alarm code is ever stored or sent
+
+
+def test_alarm_verify_settings_default_on_and_are_validated():
+    from custom_components.infinitix.validation import validate_config
+    base = {"home": {"name": "x"}}
+    h = validate_config(base)["home"]
+    assert h["alarm_verify"] is True and h["alarm_verify_fallback"] == "allow"
+    h = validate_config({"home": {"alarm_verify": False, "alarm_verify_fallback": "block"}})["home"]
+    assert h["alarm_verify"] is False and h["alarm_verify_fallback"] == "block"
+    assert validate_config({"home": {"alarm_verify_fallback": "nonsense"}})["home"]["alarm_verify_fallback"] == "allow"

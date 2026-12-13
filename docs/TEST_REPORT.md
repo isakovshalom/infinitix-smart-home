@@ -1,3 +1,9 @@
+## 0.38.3 — Disarming the alarm needs the phone's fingerprint / face / screen lock
+
+**Verified (real HA 2026.11.1, Chromium with a virtual WebAuthn authenticator on localhost, real manual alarm panel):** with the setting on, confirming "disarm" asks the device to verify: verified → the alarm is disarmed; verification refused (wrong finger) → NOT disarmed, message shown; device without WebAuthn + fallback "allow" → disarmed with a message that it was not verified; same + fallback "block" → NOT disarmed; setting off → disarmed as before. Settings are validated (default on / allow). Python 204 tests pass.
+**Not verified:** a real fingerprint / face sensor, real phones, the Home Assistant Companion app (its web view may not offer WebAuthn: then the fallback applies), iOS Safari, a Chrome tab opened over plain http.
+**Limits (important):** this is a gate inside the INFINITIX app. It does not stop disarming directly in Home Assistant's own interface or from the alarm keypad. It needs a secure address (https or localhost) and a device with a screen lock. Nothing secret is stored: only a credential id in the browser's local storage, which is re-created (with the same check) if it is gone. Default fallback is "allow" so nobody is locked out with a siren on; set it to "block" once every device was shown to work.
+
 ## 0.38.2 — Scenarios can arm the alarm
 
 **Verified (real HA 2026.11.1 with two manual alarm panels):** a scenario with "arm away" armed a panel that needs no code (disarmed → armed_away) and switched a light off in the same run; saving a scenario with "disarm" is rejected by the server; a panel that requires a code was NOT armed and the run reports "Arming requires a code…" as a failed step (no code is stored). Alarm entities are not hidden by default, so the scenario device list now includes them (code check; I did not click through the builder screens). Python 203 tests pass.

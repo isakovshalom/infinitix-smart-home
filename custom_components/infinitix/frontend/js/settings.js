@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRow
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.38.2"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.38.3"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -76,6 +76,8 @@ function techPanels(app) {
       <div class="field"><label class="label" for="s-name">${esc(t("home_name"))}</label><input id="s-name" class="input" data-field="s.home.name" value="${esc(c.home.name)}" maxlength="60"></div>
       <div class="field"><label class="label">${esc(t("language"))}</label><select data-act="s-lang">${opts(LANGUAGES, c.home.language)}</select></div>
       <div class="field"><label class="label">${esc(t("screen_type"))}</label><select data-act="s-screen">${opts([["mobile", t("screen_mobile")], ["tablet", t("screen_tablet")], ["desktop", t("screen_desktop")]], c.home.screen)}</select></div>
+      <div class="field"><label class="row"><input type="checkbox" class="chk" data-act="s-alarmv" ${c.home.alarm_verify !== false ? "checked" : ""}> ${esc(t("av_setting"))}</label><p class="muted small">${esc(t("av_setting_d"))}</p>
+        <label class="label">${esc(t("av_fallback"))}</label><select data-act="s-alarmvf">${opts([["allow", t("av_fb_allow")], ["block", t("av_fb_block")]], c.home.alarm_verify_fallback || "allow")}</select></div>
       <div class="field"><label class="label">${esc(t("theme"))}</label><select data-act="s-theme">${opts([["auto", t("theme_auto")], ["light", t("theme_light")], ["dark", t("theme_dark")]], c.theme.mode)}</select></div>
       <div class="field"><label class="label">${esc(t("layout"))}</label><select data-act="s-layout">${opts(["mosaic", "rows", "rail", "stage"].map((l) => [l, t(`layout_${l}`)]), c.theme.layout)}</select></div>
       <div class="field"><label class="label" for="s-accent">${esc(t("accent"))}</label><input id="s-accent" type="color" class="input" data-field="s.theme.accent" value="${esc(c.theme.accent || "#00caec")}" style="width:96px;padding:4px"></div></div>
@@ -255,6 +257,8 @@ export async function settingsAct(app, act, el) {
       } catch (err) { app.toast(err?.message || String(err), true); }
       return;
     }
+    case "s-alarmv": c.home.alarm_verify = el.checked; app.persistSoon(); return;
+    case "s-alarmvf": c.home.alarm_verify_fallback = el.value; app.persistSoon(); return;
     case "s-lang": c.home.language = el.value; app._pickLang(null); app.setLang(el.value); app.persistSoon(); return app.render();
     case "s-screen": c.home.screen = el.value; return app.persistSoon();
     case "s-theme": c.theme.mode = el.value; app.applyTheme(); return app.persistSoon();
