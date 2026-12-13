@@ -322,3 +322,11 @@ async def test_alert_scenario_raises_lists_and_dismisses(hass, hass_ws_client, h
     assert (await user.receive_json())["success"] and dismissed == ["infinitix_leak"]
     await user.send_json({"id": 6, "type": "infinitix/alerts/dismiss", "scenario_id": "leak"})
     assert (await user.receive_json())["error"]["code"] == "not_found"
+
+
+def test_scenarios_can_arm_an_alarm_but_never_disarm_it():
+    from custom_components.infinitix.scenario_ops import OPS
+    assert service_call("alarm_control_panel.home", "arm_away") == ("alarm_control_panel", "alarm_arm_away", {"entity_id": "alarm_control_panel.home"})
+    assert set(OPS["alarm_control_panel"]) == {"arm_away", "arm_home", "arm_night"}
+    assert not any("disarm" in svc or "trigger" in svc for svc, _ in OPS["alarm_control_panel"].values())
+    assert all("code" not in data for _, data in OPS["alarm_control_panel"].values())  # no alarm code is ever stored or sent

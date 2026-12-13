@@ -1,3 +1,9 @@
+## 0.38.2 — Scenarios can arm the alarm
+
+**Verified (real HA 2026.11.1 with two manual alarm panels):** a scenario with "arm away" armed a panel that needs no code (disarmed → armed_away) and switched a light off in the same run; saving a scenario with "disarm" is rejected by the server; a panel that requires a code was NOT armed and the run reports "Arming requires a code…" as a failed step (no code is stored). Alarm entities are not hidden by default, so the scenario device list now includes them (code check; I did not click through the builder screens). Python 203 tests pass.
+**Not verified:** a real alarm (Risco / PIMA / Paradox), the builder screens with the alarm row and its three buttons, a wall switch triggering the scenario, the confirmation dialog for house-wide runs with the alarm included.
+**By design:** arming only (away / home / night). Disarming is never available from a scenario. If the panel demands a code to arm, arming from a scenario fails and says so.
+
 ## 0.38.1 — History health: Recorder capability check and technician screen
 
 **Verified (real HA 2026.11.1, Playwright):**

@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.38.2
+- Scenarios: alarm panels now appear in the device list with the actions arm away / arm home / arm night. Never disarm; no alarm code is stored (a panel that needs a code to arm reports a failed step).
+
 ## 0.38.1
 - New technician screen "History health" (also a tile on the technician dashboard): Recorder state, days of history, first/last record, entities without history, unavailable entities, sensors unsuitable for long-term statistics (device_class / state_class / unit), "Check again".
 - Energy pages check the Recorder on load. When it is off: a Hebrew how-to-enable screen, charts/comparisons/forecasts/habits switched off, real-time actions unaffected. Habits are only shown after 10 days of history, with a progress bar before that.

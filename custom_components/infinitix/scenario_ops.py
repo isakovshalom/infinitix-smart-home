@@ -1,7 +1,9 @@
 """What a scenario may do to a device (one place for validation and execution).
 
 Deliberately a short allow-list.  Not allowed: unlocking, disarming an alarm, opening a gate
-or garage door, anything that needs a code.  A scenario can only lock, never unlock.
+or garage door, anything that needs a code.  A scenario can only lock, never unlock, and only ARM an
+alarm, never disarm it.  No alarm code is stored: if the panel asks for a code to arm, Home Assistant
+refuses and the scenario reports that step as failed.
 The panel keeps a matching table in frontend/js/scenarios.js (OPS).
 """
 
@@ -25,6 +27,7 @@ OPS: dict[str, dict[str, tuple[str, dict[str, Any]]]] = {
     },
     "media_player": {"on": ("turn_on", {}), "off": ("turn_off", {})},
     "lock": {"lock": ("lock", {})},
+    "alarm_control_panel": {"arm_away": ("alarm_arm_away", {}), "arm_home": ("alarm_arm_home", {}), "arm_night": ("alarm_arm_night", {})},
     "vacuum": {"start": ("start", {}), "dock": ("return_to_base", {})},
     "scene": {"activate": ("turn_on", {})},
     "script": {"activate": ("turn_on", {})},

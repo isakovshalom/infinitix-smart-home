@@ -17,9 +17,9 @@ import { byOrder } from "./util.js";
 const OPS = {
   light: ["on", "off"], switch: ["on", "off"], fan: ["on", "off"], input_boolean: ["on", "off"],
   cover: ["open", "close", "stop"], climate: ["off", "cool", "heat", "auto", "temperature"],
-  media_player: ["on", "off"], lock: ["lock"], vacuum: ["start", "dock"], scene: ["activate"], script: ["activate"],
+  media_player: ["on", "off"], lock: ["lock"], alarm_control_panel: ["arm_away", "arm_home", "arm_night"], vacuum: ["start", "dock"], scene: ["activate"], script: ["activate"],
 };
-const DOMAIN_ORDER = ["light", "switch", "fan", "cover", "climate", "media_player", "lock", "vacuum", "scene", "script", "input_boolean"];
+const DOMAIN_ORDER = ["light", "switch", "fan", "cover", "climate", "media_player", "lock", "alarm_control_panel", "vacuum", "scene", "script", "input_boolean"];
 const dom = (eid) => eid.split(".", 1)[0];
 const ICONS = ["✨", "🏠", "🚪", "🌅", "🌙", "🎬", "🎉", "✈️", "🕯️", "💡", "🔒", "❄️"];
 
