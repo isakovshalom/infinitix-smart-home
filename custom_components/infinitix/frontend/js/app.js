@@ -18,6 +18,7 @@ import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.j
 import { renderPairingPage, pairingAct } from "./pairing.js";
 import { startGuard, guardAct } from "./energyguard.js";
 import { verifyOwner } from "./ownerverify.js";
+import { dashMgrHTML, dashMgrAct, dashMgrOpen, dashMgrDirty, dashMgrInput } from "./dashmgr.js";
 import { energyMgmtHTML, energyMgmtAct, energyMgmtOpen, historyHealthHTML } from "./energymgmt.js";
 import { renderPropMap, propmapAct, bindPropMap, propmapEditOn, refreshPropMap } from "./propmap.js";
 import { renderMediaPage, mediaAct } from "./media.js";
@@ -402,6 +403,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "energy") content = energyCenterHTML(this);
     else if (v === "energymgmt" && this._isAdmin) content = energyMgmtHTML(this);
     else if (v === "histhealth" && this._isAdmin) content = historyHealthHTML(this);
+    else if (v === "dashmgr" && this._isAdmin) content = dashMgrHTML(this);
     else if (v === "search") content = renderSearch(this);
     else if (v === "prices") content = renderPricesPage(this);
     else if (v === "shopping" && this._shop) content = renderShoppingPage(this);
@@ -420,7 +422,7 @@ export class InfinitixPanel extends HTMLElement {
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(r.icon || "mdi:door", "generic")}</span><span>${esc(roomName(r, t))}</span></button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon("mdi:home-variant-outline", "generic")}</span><span>${esc(t("home"))}</span></button>`;
     const deskTabs = mode === "desktop" && !rail && !stage;
-    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "energymgmt" || v === "histhealth" || v === "propmap" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
+    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "energymgmt" || v === "histhealth" || v === "dashmgr" || v === "propmap" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = "";
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
@@ -593,6 +595,7 @@ export class InfinitixPanel extends HTMLElement {
       const out = el.parentElement.querySelector("output");
       if (out) out.textContent = `${Math.round(el.value)}${out.textContent.replace(/^[\d.\-]+/, "")}`;
     } else if (el.dataset?.act === "ss-q") searchInput(this, el.value);
+    else if (el.dataset?.act === "dmg-vtitle") dashMgrInput(this, el);
     else if (el.dataset?.field && el.type !== "checkbox" && el.type !== "color" && el.tagName === "INPUT") this._field(el);
   }
   _field(el) {
@@ -616,6 +619,8 @@ export class InfinitixPanel extends HTMLElement {
     if (act === "ss-q") return undefined;  // typing is handled by _onInput; the box keeps its focus
     if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
     if (act === "cc-open") return this._go({ name: "cameracenter" });
+    if (act === "s-dashmgr") { dashMgrOpen(this); return this._go({ name: "dashmgr" }); }
+    if (act.startsWith("dmg-")) return dashMgrAct(this, act, el);
     if (act === "s-histhealth") { energyMgmtOpen(this); return this._go({ name: "histhealth" }); }
     if (act === "s-energymgmt") { energyMgmtOpen(this); return this._go({ name: "energymgmt" }); }
     if (act.startsWith("em-")) return energyMgmtAct(this, act, el);
@@ -655,7 +660,13 @@ export class InfinitixPanel extends HTMLElement {
     return this._dashAct(act, el);
   }
 
-  _go(view) { this._view = view; this.render(); }
+  _go(view) {
+    if (this._view?.name === "dashmgr" && view.name !== "dashmgr" && dashMgrDirty(this)) {  // unsaved dashboard changes: ask first
+      this._confirm(this.t("dmg_unsaved"), {}).then((r) => { if (r.ok) { window.onbeforeunload = null; this._view = view; this.render(); } });
+      return;
+    }
+    this._view = view; this.render();
+  }
 
   async _dashAct(act, el) {
     const t = this.t;

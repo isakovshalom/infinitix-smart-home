@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.40.0
+- Dashboards, stage B: technician screen "ניהול דשבורדים" (create, duplicate, rename, default dashboard, soft delete, built-in views editor with order / name / icon / show-hide / default view, draft autosave and explicit publish with a backup of the previous version). New WebSocket commands `infinitix/dashboards/create|update|set_default|delete|draft_save|draft_discard|publish`. No change for the household yet.
+
 ## 0.39.0
 - Dashboards, stage A (no visible change): a separate store `.storage/infinitix.dashboards` with a default dashboard built from the current settings and a protected first version; safe, repeatable migration with a backup; resolve logic and read-only WebSocket commands (`infinitix/dashboards/resolve|status|list|get|versions|assignments`). `infinitix.config` is not changed.
 

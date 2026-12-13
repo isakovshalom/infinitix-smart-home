@@ -1142,4 +1142,19 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 
 .em-health{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.em-health.good{border-color:#2ecc71}.em-health.bad{border-color:#ff6b6b}.em-health.warn{border-color:#f5c542}
 .eh-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.eh-date{font-size:1rem}
+
+/* dashboard management (0.40.0) */
+.dmg-list,.dmg-views{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.dmg-row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px;border:1px solid var(--ix-border,#dde);border-radius:14px;background:var(--ix-surface,transparent)}
+.dmg-main{display:flex;flex-direction:column;gap:4px;min-inline-size:0;flex:1 1 220px}.dmg-btns{display:flex;gap:8px;flex-wrap:wrap}
+.dmg-badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78em;font-weight:600;border:1px solid var(--ix-border,#dde);vertical-align:middle}
+.dmg-published{background:rgba(34,160,90,.14);border-color:rgba(34,160,90,.45)}.dmg-pending{background:rgba(240,170,20,.16);border-color:rgba(240,170,20,.55)}.dmg-never{background:rgba(120,130,150,.16)}
+.dmg-def{background:rgba(0,202,236,.14);border-color:rgba(0,202,236,.5)}
+.dmg-view{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 12px;border:1px solid var(--ix-border,#dde);border-radius:12px}
+.dmg-view.off{opacity:.62}.dmg-ic{display:inline-flex;inline-size:34px;block-size:34px;flex:none;align-items:center;justify-content:center;border-radius:10px;background:rgba(0,202,236,.1)}
+.dmg-name{flex:1 1 180px;min-inline-size:0}.dmg-chk{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}.dmg-mv{display:inline-flex;gap:6px}
+.dmg-icon{flex:1 1 100%}.dmg-icon summary{display:inline-block;cursor:pointer;list-style:none;min-block-size:0;padding:4px 14px}.dmg-icon summary::-webkit-details-marker{display:none}
+.dmg-tl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dmg-status{min-block-size:1.4em}.dmg-save-failed{color:#d33;font-weight:600}.dmg-save-saved{color:#1a9a58}
+@media (max-width:640px){.dmg-btns .btn{flex:1 1 40%}}
 `;
