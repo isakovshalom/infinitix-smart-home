@@ -8,6 +8,7 @@ import { lazyGrid, roomTile } from "./dashboard.js";
 import { quickHTML } from "./scenarios.js";
 import { menuGroups } from "./menu.js";
 import { onFloor, spaceFilter, spaceSelectHTML } from "./floors.js";
+import { tabsFor } from "./dashruntime.js";
 import { groupEntities, scenes, visibleEntities, visibleRooms } from "./logic.js";
 
 /** The views that belong to each button (everything else, e.g. settings or the shopping list, lives under More). */
@@ -26,8 +27,8 @@ const TABS = [
 /** The five section buttons.  Phone and tablet show them in a bottom bar; desktop shows them in the top bar. */
 export function sectionTabsHTML(app) {
   const cur = tabOf(app._view.name), { t } = app;
-  return TABS.map(([id, act, ic, key]) =>
-    `<button class="tab" data-act="${act}" aria-current="${cur === id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(ic, "generic")}</span><span>${esc(t(key))}</span></button>`).join("");
+  return tabsFor(TABS, app._rt, { isAdmin: app._isAdmin, locked: app._kioskLocked?.() }).map(([id, act, ic, key, title]) =>
+    `<button class="tab" data-act="${act}" aria-current="${cur === id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(ic, "generic")}</span><span>${esc(title || t(key))}</span></button>`).join("");
 }
 
 export const phoneBarHTML = (app) => `<nav class="bottombar fixed5" aria-label="${esc(app.t("nav_main"))}">${sectionTabsHTML(app)}</nav>`;

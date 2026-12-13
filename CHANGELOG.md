@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.41.0
+- Dashboards stage C: per-browser device registry (random id, short id shown), assignment of a published dashboard to a device, user or role, kiosk/locked option, explicit transfer to a new device, remote kiosk recovery, preview ("תצוגה מקדימה"), and applying the published dashboard (theme, tab order/names/icons/hidden views, start screen, hide navigation).
+- New server flag `dashboards_runtime_enabled` (OFF after update): until an administrator turns it on under "ניהול דשבורדים → הפעלה" the app looks exactly as before.
+
 ## 0.40.1
 - Scenario builder: the safety note now says a scenario can arm an alarm (it still cannot disarm, unlock or open gates).
 

@@ -120,7 +120,8 @@ def build_initial(config: dict[str, Any] | None, *, now: str | None = None, make
                       "change_count": 0, "schema_version": content["schema_version"], "content_hash": content_hash(content),
                       "parent_version_id": None, "assets": assets_from_config(config), "content": copy.deepcopy(content)}],
         "assignments": [],
-        "settings": {"versions_keep": SETTINGS_LIMITS["versions_keep"][2], "protected_max": SETTINGS_LIMITS["protected_max"][2]},
+        "settings": {"versions_keep": SETTINGS_LIMITS["versions_keep"][2], "protected_max": SETTINGS_LIMITS["protected_max"][2], "runtime_enabled": False},
+        "devices": [],
         "migration": {"state": "done", "source_config_version": STORAGE_VERSION, "created_at": now},
     }
 
@@ -210,27 +211,80 @@ def safe_default(config: dict[str, Any] | None) -> dict[str, Any]:
     return {"id": None, "name": DEFAULT_NAME, "content": content_from_config(config), "is_default": True}
 
 
+SUPPORTED_SCHEMA = 1
+LAST_SEEN_EVERY = 900  # seconds: a device's last_seen is written at most this often
+MAX_DEVICES = 200
+BROWSER_ID_RE = __import__("re").compile(r"^[A-Za-z0-9_\-]{16,64}$")
+
+
+def normalize(data: dict[str, Any]) -> dict[str, Any]:
+    """Fill fields that later stages added (a file written by an older version loads unchanged otherwise)."""
+    data.setdefault("devices", [])
+    data.setdefault("deleted", [])
+    st = data.setdefault("settings", {})
+    st.setdefault("runtime_enabled", False)  # the server-side feature flag: off after every update until an administrator turns it on
+    return data
+
+
+def dashboard_health(data: dict[str, Any], d: dict[str, Any] | None, user_id: str, is_admin: bool) -> str | None:
+    """Why this dashboard must NOT be applied now, or None when it may.  Drafts are never applied: only the published content,
+    which has to match its published version."""
+    if d is None:
+        return "missing"
+    if d.get("status") != "published" or not d.get("current_version_id"):
+        return "no_published_version"
+    ver = next((v for v in data["versions"] if v.get("version_id") == d["current_version_id"] and v.get("dashboard_id") == d["id"]), None)
+    c = d.get("content")
+    if ver is None or not isinstance(c, dict) or ver.get("content_hash") != content_hash(c):
+        return "corrupt"
+    if c.get("schema_version") != SUPPORTED_SCHEMA:
+        return "schema_unsupported"
+    views = c.get("views")
+    if not isinstance(views, list) or any(not isinstance(v, dict) or v.get("type") not in VIEW_TYPES for v in views):
+        return "unknown_view_type"
+    visible = [v for v in views if v.get("visible")]
+    if not visible:
+        return "no_visible_view"
+    if not any(v.get("id") == c.get("default_view") for v in visible):
+        return "default_view_invalid"
+    if not may_view(d, user_id, is_admin):
+        return "not_allowed"
+    return None
+
+
 def resolve(data: dict[str, Any] | None, config: dict[str, Any] | None, *, user_id: str, is_admin: bool,
-            browser_id: str | None = None, traits: Any = None) -> dict[str, Any]:
+            browser_id: str | None = None, traits: Any = None, only: str | None = None) -> dict[str, Any]:
     """Which dashboard this person gets on this device.
 
-    Order: 1 device (browser_id) assignment, 2 user assignment, 3 role assignment, 4 the property's default, 5 safe default.
-    The screen-based profile is returned as ``suggestion`` and never changes ``dashboard`` by itself.  A dashboard that is
-    missing, a draft or not allowed for this person is skipped, so nobody (an administrator included) is locked out."""
+    Order: 1 device (browser_id) assignment, 2 user assignment, 3 role assignment, 4 the property's default dashboard, then the
+    existing INFINITIX layout (``source`` "legacy_layout", nothing applied).  The screen-based profile is only a ``suggestion``.
+    A dashboard that is missing, unpublished, damaged, of an unknown schema, without a usable view or not allowed for this person is
+    skipped (``fallback_used`` and ``reason`` say why), so nobody is locked out.  ``only``: preview of one dashboard (published content)."""
+    out = {"dashboard": None, "source": "legacy_layout", "reason": "no_dashboard", "fallback_used": True, "assignment": None, "suggestion": None,
+           "degraded": True}
     if not isinstance(data, dict) or validate(data):
-        return {"dashboard": safe_default(config), "source": "safe_default", "degraded": True, "suggestion": None, "assignment": None}
+        out["reason"] = "store_unavailable"
+        out["dashboard"] = safe_default(config)
+        return out
     by_id = {d["id"]: d for d in data["dashboards"]}
-
-    def usable(did: str | None) -> dict[str, Any] | None:
-        d = by_id.get(did)
-        if d and d.get("status") == "published" and may_view(d, user_id, is_admin):
-            return d
-        return None
+    if only:
+        d = by_id.get(only)
+        why = dashboard_health(data, d, user_id, is_admin)
+        if why:
+            return {**out, "reason": f"preview_{why}", "dashboard": safe_default(config)}
+        return {**out, "dashboard": d, "source": "preview", "reason": "preview", "fallback_used": False, "degraded": False}
+    skipped: str | None = None
 
     def pick(pred: Callable[[dict[str, Any]], bool], source: str) -> dict[str, Any] | None:
+        nonlocal skipped
         for a in data["assignments"]:
-            if pred(a) and (d := usable(a["dashboard_id"])):
-                return {"dashboard": d, "source": source, "degraded": False, "assignment": _public_assignment(a)}
+            if not pred(a):
+                continue
+            why = dashboard_health(data, by_id.get(a["dashboard_id"]), user_id, is_admin)
+            if why is None:
+                return {**out, "dashboard": by_id[a["dashboard_id"]], "source": source, "reason": f"assigned_{source}", "fallback_used": False,
+                        "degraded": False, "assignment": _public_assignment(a)}
+            skipped = skipped or why
         return None
 
     found = None
@@ -239,16 +293,22 @@ def resolve(data: dict[str, Any] | None, config: dict[str, Any] | None, *, user_
     found = found or pick(lambda a: bool(user_id) and a.get("user_id") == user_id and not a.get("browser_id"), "user")
     found = found or pick(lambda a: a.get("role") == ("admin" if is_admin else "user") and not a.get("user_id") and not a.get("browser_id"), "role")
     if not found:
-        d = usable(next((x["id"] for x in data["dashboards"] if x.get("is_default")), None))
-        found = {"dashboard": d, "source": "property_default", "degraded": False, "assignment": None} if d else \
-                {"dashboard": safe_default(config), "source": "safe_default", "degraded": True, "assignment": None}
-    suggestion = None
+        dflt = next((x for x in data["dashboards"] if x.get("is_default")), None)
+        why = dashboard_health(data, dflt, user_id, is_admin)
+        if why is None:
+            found = {**out, "dashboard": dflt, "source": "property_default", "reason": "property_default", "fallback_used": skipped is not None,
+                     "degraded": False}
+            if skipped:
+                found["reason"] = f"assignment_{skipped}"
+        else:
+            found = {**out, "dashboard": safe_default(config), "reason": f"default_{why}" if not skipped else f"assignment_{skipped}"}
+    elif skipped:
+        found["fallback_used"], found["reason"] = True, f"assignment_{skipped}"
     prof = profile_from_traits(traits)
-    if prof and found["source"] in ("property_default", "safe_default"):
-        match = next((d for d in data["dashboards"] if d.get("status") == "published" and may_view(d, user_id, is_admin)
+    if prof and found["source"] in ("property_default", "legacy_layout"):
+        match = next((d for d in data["dashboards"] if dashboard_health(data, d, user_id, is_admin) is None
                       and prof in ((d.get("content") or {}).get("device_profiles") or []) and d["id"] != (found["dashboard"] or {}).get("id")), None)
-        suggestion = {"profile": prof, "dashboard_id": match["id"] if match else None, "dashboard_name": match["name"] if match else None}
-    found["suggestion"] = suggestion
+        found["suggestion"] = {"profile": prof, "dashboard_id": match["id"] if match else None, "dashboard_name": match["name"] if match else None}
     return found
 
 
@@ -297,11 +357,14 @@ class DashboardStore:
             self.state, self.problems = "degraded", [f"unreadable: {err}"]
             return
         if stored is not None:
+            raw_stored = stored
+            if isinstance(stored, dict):  # fill fields later stages added, on a copy: a damaged file is never touched
+                stored = normalize(copy.deepcopy(stored))
             self.problems = validate(stored)
             if self.problems:
                 _LOGGER.warning("infinitix.dashboards is damaged (%s); left untouched, safe default in use", "; ".join(self.problems[:3]))
                 try:
-                    await Store(self.hass, 1, DASHBOARDS_CORRUPT_KEY).async_save({"copied_at": now_iso(), "data": stored})
+                    await Store(self.hass, 1, DASHBOARDS_CORRUPT_KEY).async_save({"copied_at": now_iso(), "data": raw_stored})
                 except Exception:  # noqa: BLE001
                     _LOGGER.exception("could not keep a copy of the damaged dashboards file")
                 self.state = "degraded"
@@ -534,7 +597,7 @@ def op_delete(data, did, confirm_name, user_id, *, now=None):
     if d.get("is_default"):
         raise DashboardError("is_default", "the default dashboard cannot be deleted: choose another default first")
     if any(a.get("dashboard_id") == did for a in data["assignments"]):
-        raise DashboardError("assigned", "this dashboard is assigned to a user or device: remove the assignment first")
+        raise DashboardError("assigned", "this dashboard is assigned to: " + ", ".join(affected_by(data, did)) + ". Remove the assignments first")
     if any(v["dashboard_id"] == did and v.get("protected") for v in data["versions"]):
         raise DashboardError("protected", "this dashboard has a protected version: release the protection first")
     data.setdefault("deleted", []).append({"dashboard": d, "versions": [v for v in data["versions"] if v["dashboard_id"] == did],
@@ -606,3 +669,204 @@ def op_publish(data, did, name, comment, user_id, assets, *, now=None, make_id=n
     data["drafts"].pop(did, None)
     pruned = prune_versions(data, did)
     return ver, pruned
+
+
+# ---------------------------------------------------------------- stage C: devices, assignments, kiosk recovery, runtime flag
+
+ORIENTATIONS = ("auto", "portrait", "landscape")
+TARGETS = ("device", "user", "role")
+
+
+def valid_browser_id(v: Any) -> str:
+    if not isinstance(v, str) or not BROWSER_ID_RE.match(v):
+        raise DashboardError("invalid", "browser id must be 16-64 letters, digits, _ or -")
+    return v
+
+
+def short_id(browser_id: str) -> str:
+    """Only the first characters are ever shown (and sent to the management screen)."""
+    return browser_id[:6] + "…" if browser_id else ""
+
+
+def _device(data, browser_id):
+    return next((x for x in data["devices"] if x["browser_id"] == browser_id), None)
+
+
+def device_due(data, browser_id: str, *, now: str | None = None) -> bool:
+    """Would ``touch_device`` write anything?  (A cheap check so a normal resolve does not copy and save the whole file.)"""
+    dev = _device(data, browser_id)
+    if dev is None:
+        return len(data["devices"]) < MAX_DEVICES
+    try:
+        gap = (dt_util.parse_datetime(now or now_iso()) - dt_util.parse_datetime(dev.get("last_seen") or dev["registered_at"])).total_seconds()
+    except (TypeError, ValueError):
+        return True
+    return gap >= LAST_SEEN_EVERY
+
+
+def touch_device(data, browser_id: str, traits: Any, *, now: str | None = None) -> bool:
+    """Register a device the first time it is seen and refresh ``last_seen`` at most every LAST_SEEN_EVERY seconds.
+    Returns True when something changed (only then the caller writes).  Never matches by name or any hardware trait."""
+    now = now or now_iso()
+    dev = _device(data, browser_id)
+    prof = profile_from_traits(traits)
+    if dev is None:
+        if len(data["devices"]) >= MAX_DEVICES:
+            return False
+        data["devices"].append({"browser_id": browser_id, "name": "", "registered_at": now, "last_seen": now, "suggested_profile": prof, "active": True})
+        return True
+    try:
+        gap = (dt_util.parse_datetime(now) - dt_util.parse_datetime(dev.get("last_seen") or dev["registered_at"])).total_seconds()
+    except (TypeError, ValueError):
+        gap = LAST_SEEN_EVERY + 1
+    if gap < LAST_SEEN_EVERY:
+        return False
+    dev["last_seen"] = now
+    dev["suggested_profile"] = prof or dev.get("suggested_profile")
+    dev["active"] = True
+    return True
+
+
+def op_device_update(data, browser_id, name, active):
+    dev = _device(data, valid_browser_id(browser_id))
+    if dev is None:
+        raise DashboardError("not_found", "no such device")
+    if name is not None:
+        dev["name"] = _text(name, 60)
+    if active is not None:
+        dev["active"] = bool(active)
+    for a in data["assignments"]:
+        if a.get("browser_id") == browser_id and name is not None:
+            a["device_name"] = dev["name"]
+    return dev
+
+
+def op_device_delete(data, browser_id):
+    dev = _device(data, valid_browser_id(browser_id))
+    if dev is None:
+        raise DashboardError("not_found", "no such device")
+    removed = [a for a in data["assignments"] if a.get("browser_id") == browser_id]
+    data["devices"] = [x for x in data["devices"] if x["browser_id"] != browser_id]
+    data["assignments"] = [a for a in data["assignments"] if a.get("browser_id") != browser_id]
+    return dev, removed
+
+
+def op_assign(data, target: dict[str, Any], dashboard_id, user_id, *, kiosk_mode=None, locked=None, orientation=None, device_profile=None,
+              now=None, make_id=new_id):
+    """Create or update the one assignment of a target (a device, a Home Assistant user, or a role).  A dashboard that has no
+    published version may be assigned (the app then keeps its fallback) and the result says so in ``warning``."""
+    now = now or now_iso()
+    if not isinstance(target, dict) or target.get("type") not in TARGETS or not isinstance(target.get("id"), str):
+        raise DashboardError("invalid", "unknown assignment target")
+    t, tid = target["type"], target["id"]
+    d = find(data, dashboard_id)
+    if t == "device":
+        valid_browser_id(tid)
+        if _device(data, tid) is None:
+            raise DashboardError("not_found", "this device is not registered yet")
+    elif t == "role" and tid not in ROLES:
+        raise DashboardError("invalid", "role must be admin or user")
+    elif t == "user" and not tid.strip():
+        raise DashboardError("invalid", "user id is required")
+    if kiosk_mode and t != "device":
+        raise DashboardError("invalid", "kiosk mode belongs to a device")
+    if orientation is not None and orientation not in ORIENTATIONS:
+        raise DashboardError("invalid", "unknown orientation")
+    if device_profile is not None and device_profile not in PROFILES:
+        raise DashboardError("invalid", "unknown device profile")
+    key = {"device": "browser_id", "user": "user_id", "role": "role"}[t]
+    a = next((x for x in data["assignments"] if x.get(key) == tid and all(not x.get(k) for k in ("browser_id", "user_id", "role") if k != key)), None)
+    new = a is None
+    if new:
+        a = {"assignment_id": make_id(), "property_id": data["property"]["id"], "dashboard_id": dashboard_id, "user_id": None, "browser_id": None, "role": None,
+             "device_name": "", "device_profile": "tablet", "kiosk_mode": False, "orientation_preference": "auto", "assignment_source": "manual",
+             "locked": False, "assigned_by": user_id, "last_seen": None, "created_at": now, "updated_at": now}
+        a[key] = tid
+        data["assignments"].append(a)
+    a.update(dashboard_id=dashboard_id, assigned_by=user_id, updated_at=now, assignment_source="manual")
+    if t == "device":
+        a["device_name"] = (_device(data, tid) or {}).get("name", "")
+        if device_profile is not None:
+            a["device_profile"] = device_profile
+        if kiosk_mode is not None:
+            a["kiosk_mode"] = bool(kiosk_mode)
+        if locked is not None:
+            a["locked"] = bool(locked)
+        if orientation is not None:
+            a["orientation_preference"] = orientation
+    out = {"assignment": a, "created": new}
+    if d.get("status") != "published" or not d.get("current_version_id"):
+        out["warning"] = "no_published_version"
+    return out
+
+
+def op_unassign(data, assignment_id):
+    a = next((x for x in data["assignments"] if x.get("assignment_id") == assignment_id), None)
+    if a is None:
+        raise DashboardError("not_found", "no such assignment")
+    data["assignments"] = [x for x in data["assignments"] if x is not a]
+    return a
+
+
+def op_transfer(data, from_id, to_id, user_id, *, now=None):
+    """Move a device's assignment to another (new) device.  Chosen by a person; never matched by name."""
+    valid_browser_id(from_id), valid_browser_id(to_id)
+    if from_id == to_id:
+        raise DashboardError("invalid", "pick a different device")
+    if _device(data, to_id) is None:
+        raise DashboardError("not_found", "the new device is not registered yet")
+    a = next((x for x in data["assignments"] if x.get("browser_id") == from_id), None)
+    if a is None:
+        raise DashboardError("not_found", "the old device has no assignment")
+    if any(x.get("browser_id") == to_id for x in data["assignments"]):
+        raise DashboardError("conflict", "the new device already has an assignment: remove it first")
+    a.update(browser_id=to_id, device_name=(_device(data, to_id) or {}).get("name", ""), assigned_by=user_id, updated_at=now or now_iso())
+    return a
+
+
+def op_kiosk_reset(data, browser_id, mode, user_id, *, now=None):
+    """Recovery of a locked wall device, from the administrator's side: remove its assignment, switch kiosk off, or put it back on
+    the property's default dashboard (that is: the assignment is removed and the device follows the default)."""
+    valid_browser_id(browser_id)
+    a = next((x for x in data["assignments"] if x.get("browser_id") == browser_id), None)
+    if a is None:
+        raise DashboardError("not_found", "this device has no assignment")
+    if mode == "disable_kiosk":
+        a.update(kiosk_mode=False, locked=False, updated_at=now or now_iso(), assigned_by=user_id)
+    elif mode in ("remove_assignment", "default_dashboard"):
+        data["assignments"] = [x for x in data["assignments"] if x is not a]
+    else:
+        raise DashboardError("invalid", "unknown recovery mode")
+    return a
+
+
+def op_runtime(data, enabled: bool):
+    if enabled:
+        dflt = next((x for x in data["dashboards"] if x.get("is_default")), None)
+        why = dashboard_health(data, dflt, "", True)
+        if why:
+            raise DashboardError("not_ready", f"the default dashboard cannot be applied ({why}); fix it before turning the runtime on")
+    data["settings"]["runtime_enabled"] = bool(enabled)
+    return data["settings"]["runtime_enabled"]
+
+
+def assignment_status(data, a) -> str:
+    """For the management screen: ok, or the reason the assigned dashboard is not applied (the app then uses its fallback)."""
+    d = next((x for x in data["dashboards"] if x["id"] == a.get("dashboard_id")), None)
+    return dashboard_health(data, d, a.get("user_id") or "", a.get("role") == "admin") or "ok"
+
+
+def affected_by(data, did) -> list[str]:
+    """Readable list of devices and users that use a dashboard (for refusal messages)."""
+    out = []
+    for a in data["assignments"]:
+        if a.get("dashboard_id") != did:
+            continue
+        if a.get("browser_id"):
+            dev = _device(data, a["browser_id"]) or {}
+            out.append(f"device {dev.get('name') or short_id(a['browser_id'])}")
+        elif a.get("user_id"):
+            out.append(f"user {a['user_id'][:8]}")
+        else:
+            out.append(f"role {a.get('role')}")
+    return out

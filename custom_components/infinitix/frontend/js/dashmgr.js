@@ -11,7 +11,7 @@ import { ICONS } from "./icongrid.js";
 const SAVE_DELAY = 800;
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`);
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const st = (app) => (app._dmg ||= { list: null, err: "", cur: null, work: null, rev: 0, saved: 0, saving: "idle", timer: null, busy: false, iconFor: null, reqId: null });
+const st = (app) => (app._dmg ||= { tab: "dash", devices: null, users: {}, runtime: null, list: null, err: "", cur: null, work: null, rev: 0, saved: 0, saving: "idle", timer: null, busy: false, iconFor: null, reqId: null });
 const backupKey = (id) => `ix_dmg_draft_${id}`;
 
 /** Is there anything typed here that is not on the server yet? (pending autosave, running save or a failed save) */
@@ -20,10 +20,22 @@ export function dashMgrDirty(app) {
   return !!(s && s.cur && (s.timer || s.saving === "saving" || s.saving === "failed" || s.rev !== s.saved));
 }
 
-export function dashMgrOpen(app) {
+export function dashMgrOpen(app, tab = "dash") {
   const s = st(app);
-  Object.assign(s, { list: null, err: "", cur: null, work: null, rev: 0, saved: 0, saving: "idle", busy: false, iconFor: null });
+  Object.assign(s, { tab, list: null, devices: null, err: "", cur: null, work: null, rev: 0, saved: 0, saving: "idle", busy: false, iconFor: null });
   loadList(app);
+}
+
+async function loadDevices(app) {
+  const s = st(app);
+  try {
+    const r = await app.callWS({ type: "infinitix/dashboards/devices" });
+    s.devices = r.devices; s.runtime = r.runtime_enabled;
+    const a = await app.callWS({ type: "infinitix/dashboards/assignments" });
+    s.assigns = a.assignments;
+    try { s.users = Object.fromEntries((await app.callWS({ type: "config/auth/list" })).filter((u) => !u.system_generated).map((u) => [u.id, u.name])); } catch { s.users = {}; }
+  } catch (e) { app.toast(errText(app, e), true); s.devices = s.devices || []; }
+  app.render();
 }
 
 const errText = (app, e) => (e?.code === "technician_locked" || e?.code === "unauthorized" ? app.t("dmg_locked") : e?.code === "dashboards_unavailable" ? app.t("dmg_unavailable") : (e?.message || app.t("dmg_error")));
@@ -32,6 +44,7 @@ async function loadList(app) {
   const s = st(app);
   try { s.list = await app.callWS({ type: "infinitix/dashboards/list" }); s.err = ""; } catch (e) { s.err = errText(app, e); }
   app.render();
+  if (!s.err && (s.tab === "devices" || s.tab === "runtime") && s.devices == null) loadDevices(app);
 }
 
 /** published | draft_pending (published + unpublished draft) | never */
@@ -49,10 +62,64 @@ export function dashMgrHTML(app) {
   const head = `<div class="row spread"><h1>${esc(t("dmg_title"))}</h1><button class="btn" data-act="s-td">${esc(t("td_title"))}</button></div>`;
   if (s.err) return `<div class="page dmg-page">${head}<div class="empty">${esc(s.err)}</div></div>`;
   if (!s.list) return `<div class="page dmg-page">${head}<div class="em-cards em-skel" aria-busy="true">${Array.from({ length: 3 }, () => `<div class="em-card"><small>&nbsp;</small><b>&nbsp;</b></div>`).join("")}</div></div>`;
-  return s.cur ? editorHTML(app, s) : listHTML(app, s, head);
+  if (s.cur) return editorHTML(app, s);
+  const tabs = `<div class="pm-seg dmg-tabs" role="tablist">${["dash", "devices", "runtime"].map((k) => `<button role="tab" data-act="dmg-tab" data-tab="${k}" aria-selected="${k === s.tab}" aria-pressed="${k === s.tab}">${esc(t("dmg_tab_" + k))}</button>`).join("")}</div>`;
+  if (s.tab === "devices") return `<div class="page dmg-page">${head}${tabs}${devicesHTML(app, s)}</div>`;
+  if (s.tab === "runtime") return `<div class="page dmg-page">${head}${tabs}${runtimeHTML(app, s)}</div>`;
+  return listHTML(app, s, head, tabs);
 }
 
-function listHTML(app, s, head) {
+const PROF = ["mobile", "tablet", "desktop", "wall_tablet_kiosk", "technician"];
+const profLabel = (app, p) => (p ? app.t("dmg_prof_" + p) : "—");
+
+function devicesHTML(app, s) {
+  const { t } = app;
+  if (s.devices == null) return `<div class="em-cards em-skel" aria-busy="true"><div class="em-card"><small>&nbsp;</small><b>&nbsp;</b></div></div>`;
+  const stText = (a) => (a.status === "ok" ? "" : `<span class="dmg-badge dmg-never" title="${esc(t("dmg_as_" + a.status))}">${esc(t("dmg_warn"))}: ${esc(t("dmg_as_" + a.status))}</span>`);
+  const dev = s.devices.map((d) => {
+    const a = d.assignment;
+    return `<li class="dmg-row${d.active ? "" : " off"}" data-bid="${esc(d.browser_id)}"><div class="dmg-main"><div class="dmg-tl"><b>${esc(d.name || t("dmg_unnamed"))}</b> <small class="muted" dir="ltr">${esc(d.short_id)}</small>
+        ${d.active ? "" : `<span class="dmg-badge dmg-never">${esc(t("dmg_inactive"))}</span>`}${a?.kiosk_mode ? `<span class="dmg-badge dmg-pending">${esc(t("dmg_kiosk"))}</span>` : ""}${a?.locked ? `<span class="dmg-badge dmg-never">${esc(t("dmg_locked_b"))}</span>` : ""}</div>
+        <small class="muted">${esc(t("dmg_registered"))}: ${esc(fmt(d.registered_at, app.lang))} · ${esc(t("dmg_last_seen"))}: ${esc(fmt(d.last_seen, app.lang))} · ${esc(t("dmg_suggested"))}: ${esc(profLabel(app, d.suggested_profile))}</small>
+        <small>${esc(t("dmg_assigned"))}: ${a ? `<b>${esc(a.dashboard_name || "?")}</b> ${stText(a)}` : `<span class="muted">${esc(t("dmg_not_assigned"))}</span>`}</small></div>
+      <div class="dmg-btns"><button class="btn primary" data-act="dmg-dev-assign" data-bid="${esc(d.browser_id)}">${esc(t("dmg_assign"))}</button>
+        <button class="btn" data-act="dmg-dev-rename" data-bid="${esc(d.browser_id)}">${esc(t("dmg_rename"))}</button>
+        ${a ? `<button class="btn" data-act="dmg-dev-unassign" data-aid="${esc(a.assignment_id)}">${esc(t("dmg_unassign"))}</button>` : `<button class="btn" data-act="dmg-dev-transfer" data-bid="${esc(d.browser_id)}">${esc(t("dmg_transfer_here"))}</button>`}
+        <button class="btn" data-act="dmg-dev-active" data-bid="${esc(d.browser_id)}" data-on="${d.active ? "" : "1"}">${esc(t(d.active ? "dmg_mark_inactive" : "dmg_mark_active"))}</button>
+        <button class="btn danger" data-act="dmg-dev-delete" data-bid="${esc(d.browser_id)}">${esc(t("dmg_dev_delete"))}</button></div></li>`;
+  }).join("");
+  const names = Object.fromEntries((s.list?.dashboards || []).map((d) => [d.id, d.name]));
+  const others = (s.assigns || []).filter((a) => !a.browser_id).map((a) => {
+    const who = a.user_id ? `${t("dmg_user")}: ${s.users[a.user_id] || a.user_id.slice(0, 8)}` : `${t("dmg_role")}: ${t("dmg_role_" + a.role)}`;
+    return `<li class="dmg-row"><div class="dmg-main"><b>${esc(who)}</b><small>${esc(t("dmg_assigned"))}: <b>${esc(a.dashboard_name || names[a.dashboard_id] || "?")}</b> ${a.status === "ok" ? "" : `<span class="dmg-badge dmg-never">${esc(t("dmg_as_" + a.status))}</span>`}</small></div>
+      <div class="dmg-btns"><button class="btn" data-act="dmg-dev-unassign" data-aid="${esc(a.assignment_id)}">${esc(t("dmg_unassign"))}</button></div></li>`;
+  }).join("");
+  const kiosks = s.devices.filter((d) => d.assignment?.kiosk_mode || d.assignment?.locked);
+  const recovery = kiosks.length ? kiosks.map((d) => `<li class="dmg-row"><div class="dmg-main"><b>${esc(d.name || t("dmg_unnamed"))}</b> <small class="muted" dir="ltr">${esc(d.short_id)}</small></div>
+      <div class="dmg-btns"><button class="btn" data-act="dmg-kx-reset" data-bid="${esc(d.browser_id)}" data-mode="disable_kiosk">${esc(t("dmg_kx_off"))}</button>
+      <button class="btn" data-act="dmg-kx-reset" data-bid="${esc(d.browser_id)}" data-mode="remove_assignment">${esc(t("dmg_kx_remove"))}</button>
+      <button class="btn" data-act="dmg-kx-reset" data-bid="${esc(d.browser_id)}" data-mode="default_dashboard">${esc(t("dmg_kx_default"))}</button></div></li>`).join("") : `<li class="muted">${esc(t("dmg_kx_none"))}</li>`;
+  return `<div class="note">${esc(t("dmg_dev_note"))}</div>
+    <h2>${esc(t("dmg_devices"))}</h2>${dev ? `<ul class="dmg-list">${dev}</ul>` : `<div class="empty"><p>${esc(t("dmg_dev_empty"))}</p></div>`}
+    <h2>${esc(t("dmg_users_roles"))}</h2>
+    <div class="row"><button class="btn" data-act="dmg-role-assign" data-role="admin">${esc(t("dmg_role_admin"))}…</button><button class="btn" data-act="dmg-role-assign" data-role="user">${esc(t("dmg_role_user"))}…</button><button class="btn" data-act="dmg-user-assign">${esc(t("dmg_user"))}…</button></div>
+    ${others ? `<ul class="dmg-list">${others}</ul>` : ""}
+    <h2>${esc(t("dmg_kx_title"))}</h2><p class="muted small">${esc(t("dmg_kx_d"))}</p><ul class="dmg-list">${recovery}</ul>`;
+}
+
+function runtimeHTML(app, s) {
+  const { t } = app, on = !!s.runtime, rt = app._rt;
+  const published = (s.list?.dashboards || []).filter((d) => d.current_version_id);
+  return `<div class="note">${esc(t("dmg_rt_note"))}</div>
+    <div class="dmg-rt"><b>${esc(t("dmg_rt_state"))}:</b> <span class="dmg-badge ${on ? "dmg-published" : "dmg-never"}">${esc(t(on ? "dmg_rt_on" : "dmg_rt_off"))}</span>
+      <button class="btn ${on ? "danger" : "primary"}" data-act="dmg-runtime" data-on="${on ? "" : "1"}">${esc(t(on ? "dmg_rt_turn_off" : "dmg_rt_turn_on"))}</button></div>
+    <p class="muted small">${esc(t(on ? "dmg_rt_on_d" : "dmg_rt_off_d"))}</p>
+    <h2>${esc(t("dmg_here"))}</h2><p>${esc(t("dmg_here_d", { src: t("dmg_src_" + (rt?.source || "disabled")), name: rt?.name || "—" }))}${rt?.reason && rt.reason !== "runtime_disabled" ? ` <small class="muted">(${esc(rt.reason)})</small>` : ""}</p>
+    <h2>${esc(t("dmg_preview"))}</h2><p class="muted small">${esc(t("dmg_preview_d"))}</p>
+    <div class="row"><select class="input" id="dmg-pv">${published.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("")}</select><button class="btn primary" data-act="dmg-preview" ${published.length ? "" : "disabled"}>${esc(t("dmg_preview"))}</button></div>`;
+}
+
+function listHTML(app, s, head, tabs = "") {
   const { t } = app;
   const rows = s.list.dashboards.map((d) => {
     const hasDraft = d.has_draft;
@@ -68,7 +135,7 @@ function listHTML(app, s, head) {
         ${d.is_default ? "" : `<button class="btn danger" data-act="dmg-delete" data-id="${esc(d.id)}">${esc(t("dmg_delete"))}</button>`}
       </div></li>`;
   }).join("");
-  return `<div class="page dmg-page">${head}
+  return `<div class="page dmg-page">${head}${tabs}
     <div class="note">${esc(t("dmg_note"))}</div>
     <div class="row"><button class="btn primary" data-act="dmg-new">+ ${esc(t("dmg_new"))}</button></div>
     ${rows ? `<ul class="dmg-list">${rows}</ul>` : `<div class="empty"><p>${esc(t("dmg_empty"))}</p></div>`}</div>`;
@@ -255,6 +322,88 @@ export async function dashMgrAct(app, act, el) {
           } finally { s.busy = false; app.render(); }
         } });
     }
+    case "dmg-tab": { s.tab = el.dataset.tab; app.render(); return s.tab === "dash" ? undefined : loadDevices(app); }  // always fresh: devices register themselves at any time
+    case "dmg-dev-rename": {
+      const d = s.devices.find((x) => x.browser_id === el.dataset.bid);
+      return modal(app, { title: t("dmg_rename"), body: field(app, "name", t("dmg_dev_name"), d?.name || "", 40), ok: t("save"),
+        run: async (f) => { await app.callWS({ type: "infinitix/dashboards/device_update", browser_id: el.dataset.bid, name: f.name || "" }); app.toast(t("dmg_saved")); await loadDevices(app); } });
+    }
+    case "dmg-dev-active": {
+      try { await app.callWS({ type: "infinitix/dashboards/device_update", browser_id: el.dataset.bid, active: !!el.dataset.on }); } catch (e) { app.toast(errText(app, e), true); }
+      return loadDevices(app);
+    }
+    case "dmg-dev-delete": {
+      const d = s.devices.find((x) => x.browser_id === el.dataset.bid);
+      const r = await app._confirm(t("dmg_dev_delete_q", { name: d?.name || d?.short_id || "" }), { danger: true });
+      if (!r.ok) return;
+      try { await app.callWS({ type: "infinitix/dashboards/device_delete", browser_id: el.dataset.bid, confirm: true }); app.toast(t("dmg_saved")); } catch (e) { app.toast(errText(app, e), true); }
+      return loadDevices(app);
+    }
+    case "dmg-dev-unassign": {
+      const r = await app._confirm(t("dmg_unassign_q"), { danger: true });
+      if (!r.ok) return;
+      try { await app.callWS({ type: "infinitix/dashboards/unassign", assignment_id: el.dataset.aid, confirm: true }); app.toast(t("dmg_saved")); } catch (e) { app.toast(errText(app, e), true); }
+      return loadDevices(app);
+    }
+    case "dmg-dev-transfer": {  // explicit, by the technician: take the assignment of another (old) device; never matched by name
+      const from = s.devices.filter((x) => x.assignment && x.browser_id !== el.dataset.bid);
+      if (!from.length) return app.toast(t("dmg_transfer_none"), true);
+      return modal(app, { title: t("dmg_transfer_here"), body: `<p class="muted">${esc(t("dmg_transfer_d"))}</p><div class="field"><label class="label">${esc(t("dmg_transfer_from"))}</label><select data-mf="from">${from.map((x) => `<option value="${esc(x.browser_id)}">${esc((x.name || t("dmg_unnamed")) + " · " + x.short_id + " · " + (x.assignment.dashboard_name || ""))}</option>`).join("")}</select></div>`, ok: t("dmg_transfer_here"),
+        run: async (f) => { await app.callWS({ type: "infinitix/dashboards/device_transfer", from_browser_id: f.from, to_browser_id: el.dataset.bid, confirm: true }); app.toast(t("dmg_saved")); await loadDevices(app); } });
+    }
+    case "dmg-dev-assign": case "dmg-role-assign": case "dmg-user-assign": {
+      const device = act === "dmg-dev-assign", role = act === "dmg-role-assign";
+      const dashes = s.list.dashboards;
+      const cur = device ? s.devices.find((x) => x.browser_id === el.dataset.bid)?.assignment : null;
+      const sel = `<div class="field"><label class="label">${esc(t("dmg_pick_dash"))}</label><select data-mf="dash">${dashes.map((d) => `<option value="${esc(d.id)}" ${cur?.dashboard_id === d.id ? "selected" : ""}>${esc(d.name)}${d.current_version_id ? "" : " — " + t("dmg_not_published_opt")}</option>`).join("")}</select></div>`;
+      const users = Object.entries(s.users || {});
+      const who = act === "dmg-user-assign" ? `<div class="field"><label class="label">${esc(t("dmg_user"))}</label><select data-mf="who">${users.map(([i, n]) => `<option value="${esc(i)}">${esc(n)}</option>`).join("")}</select></div>` : "";
+      const kiosk = device ? `<label class="check"><input type="checkbox" data-mf="kiosk" ${cur?.kiosk_mode ? "checked" : ""}> ${esc(t("dmg_kiosk_opt"))}</label><small class="muted">${esc(t("dmg_kiosk_hint"))}</small>
+        <label class="check"><input type="checkbox" data-mf="locked" ${cur?.locked ? "checked" : ""}> ${esc(t("dmg_locked_opt"))}</label>
+        <div class="field"><label class="label">${esc(t("dmg_orient"))}</label><select data-mf="orient">${["auto", "landscape", "portrait"].map((o) => `<option value="${o}" ${(cur?.orientation_preference || "auto") === o ? "selected" : ""}>${esc(t("dmg_orient_" + (o === "auto" ? "any" : o)))}</option>`).join("")}</select></div>` : "";
+      return modal(app, { title: t("dmg_assign"), body: who + sel + kiosk + `<p class="muted small">${esc(t("dmg_assign_note"))}</p>`, ok: t("dmg_assign"),
+        run: async (f) => {
+          const target = device ? { type: "device", id: el.dataset.bid } : role ? { type: "role", id: el.dataset.role } : { type: "user", id: f.who };
+          const r = await app.callWS({ type: "infinitix/dashboards/assign", target, dashboard_id: f.dash, ...(device ? { kiosk_mode: !!f.kiosk, locked: !!f.locked, orientation: f.orient || "auto" } : {}) });
+          app.toast(r.warning === "no_published_version" ? t("dmg_assigned_warn") : t("dmg_saved"), r.warning === "no_published_version");
+          await loadDevices(app);
+        } });
+    }
+    case "dmg-kx-reset": {
+      const r = await app._confirm(t("dmg_kx_q_" + el.dataset.mode), { danger: true });
+      if (!r.ok) return;
+      try { await app.callWS({ type: "infinitix/dashboards/kiosk_reset", browser_id: el.dataset.bid, mode: el.dataset.mode, confirm: true }); app.toast(t("dmg_kx_done")); } catch (e) { app.toast(errText(app, e), true); }
+      return loadDevices(app);
+    }
+    case "dmg-runtime": {
+      const on = !!el.dataset.on;
+      const r = await app._confirm(t(on ? "dmg_rt_q_on" : "dmg_rt_q_off"), { danger: !on });
+      if (!r.ok) return;
+      try {
+        const x = await app.callWS({ type: "infinitix/dashboards/runtime_set", enabled: on, confirm: true });
+        s.runtime = x.runtime_enabled; await app._resolveDashboard(); app.applyTheme(); app.toast(t("dmg_saved"));
+      } catch (e) { app.toast(errText(app, e), true); }
+      return app.render();
+    }
+    case "dmg-preview": {
+      const id2 = app._app.querySelector("#dmg-pv")?.value;
+      if (!id2) return;
+      try { sessionStorage.setItem("ix_dm_preview", id2); } catch { /* ignore */ }
+      await app._resolveDashboard();
+      if (!app._rt?.preview) { app.toast(t("dmg_preview_fail"), true); return app.render(); }
+      app.applyTheme(); app._go({ name: "home" }); return undefined;
+    }
+    case "dmg-preview-exit": {
+      try { sessionStorage.removeItem("ix_dm_preview"); } catch { /* ignore */ }
+      await app._resolveDashboard(); app.applyTheme(); app._go({ name: "dashmgr" }); return undefined;
+    }
+    case "kx-open":
+      return modal(app, { title: t("kx_exit"), body: `<p class="muted">${esc(t("kx_exit_d"))}</p><div class="field"><label class="label">${esc(t("kx_password"))}</label><input class="input" data-mf="password" type="password" autocomplete="off"></div>`, ok: t("kx_exit_btn"),
+        run: async (f) => {
+          await app.callWS({ type: "infinitix/dashboards/kiosk_exit", password: f.password || "" });
+          try { sessionStorage.setItem("ix_kiosk_exit", "1"); } catch { /* ignore */ }  // this tab only: closing it (or the next re-resolve after a reload) brings the kiosk back
+          app.applyTheme(); app.render();
+        } });
     default: return undefined;
   }
 }

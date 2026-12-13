@@ -12,7 +12,7 @@ import { cameras, hasEnergy } from "./centers.js";
 
 const LOGO = (dark) => new URL(`../brand/infinitix-logo${dark ? "-dark" : ""}.png`, import.meta.url).href;
 
-export const menuButton = (app) => app._view.name === "wizard" ? "" :
+export const menuButton = (app) => app._view.name === "wizard" || app._kioskLocked?.() ? "" :
   `<button class="iconbtn" data-act="ss-open" aria-label="${esc(app.t("ss_title"))}" title="${esc(app.t("ss_title"))}">${icon("mdi:magnify", "generic")}</button><button class="iconbtn" data-act="dm-open" aria-label="${esc(app.t("dm_menu"))}" aria-haspopup="dialog" aria-expanded="${app._drawer ? "true" : "false"}">${icon("mdi:menu", "generic")}</button>`;
 
 const item = (act, icon, label, extra = "") => `<button class="dm-item" data-act="${act}" ${extra}><span class="dm-ic" aria-hidden="true">${icon}</span><span>${esc(label)}</span></button>`;

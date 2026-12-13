@@ -19,6 +19,8 @@ import { renderPairingPage, pairingAct } from "./pairing.js";
 import { startGuard, guardAct } from "./energyguard.js";
 import { verifyOwner } from "./ownerverify.js";
 import { dashMgrHTML, dashMgrAct, dashMgrOpen, dashMgrDirty, dashMgrInput } from "./dashmgr.js";
+import { overlayCfg, kioskLocked, isBlocked, startScreen, active as rtActive } from "./dashruntime.js";
+import { browserId, screenTraits } from "./deviceid.js";
 import { energyMgmtHTML, energyMgmtAct, energyMgmtOpen, historyHealthHTML } from "./energymgmt.js";
 import { renderPropMap, propmapAct, bindPropMap, propmapEditOn, refreshPropMap } from "./propmap.js";
 import { renderMediaPage, mediaAct } from "./media.js";
@@ -58,6 +60,7 @@ export class InfinitixPanel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._hass = null; this._cfg = null; this._inv = { areas: [], entities: [] }; this._invMap = new Map();
+    this._rt = null; this._baseMemo = null;
     this._view = { name: "home" }; this._edit = false; this._isAdmin = false; this._perms = { scan: true, finance: false, voice: true }; this._loading = true; this._error = null;
     this._narrow = false; this._navShown = false; this._lazy = []; this._token = 0; this._modal = null;
     this._wiz = null; this._manage = null; this._import = null; this._suggest = null; this._newSet = new Set();
@@ -139,7 +142,7 @@ export class InfinitixPanel extends HTMLElement {
 
   disconnectedCallback() {
     this._unpaintBehind();
-    clearInterval(this._clock); clearInterval(this._camTimer);
+    clearInterval(this._clock); clearInterval(this._camTimer); clearInterval(this._rtTimer);
     window.removeEventListener("resize", this._onResize); document.removeEventListener("keydown", this._onDocKey); document.removeEventListener("visibilitychange", this._onVis); clearTimeout(this._rz);
     try { this._unsubRegistry?.(); } catch { /* ignore */ }
     try { this._unsubShop?.(); } catch { /* ignore */ }
@@ -176,14 +179,40 @@ export class InfinitixPanel extends HTMLElement {
   callWS(msg) { return this._hass.callWS(msg); }
   workCfg() { return this._wiz?.work ?? this._manage?.draft; }
   workChanged() { if (this._wiz) wizardWorkChanged(this); }
-  effectiveCfg() { return this._wiz?.work ?? this._cfg; }
+  effectiveCfg() { return this._wiz?.work ?? this._base(); }
+  /** The home configuration with the published dashboard (when the server applies one) laid over it.  Memoised: same objects, same answer. */
+  _base() {
+    const m = this._baseMemo;
+    if (m && m.cfg === this._cfg && m.rt === this._rt) return m.out;
+    const out = overlayCfg(this._cfg, this._rt);
+    this._baseMemo = { cfg: this._cfg, rt: this._rt, out };
+    return out;
+  }
+  _rtCtx() { return { isAdmin: this._isAdmin, locked: this._kioskLocked() }; }
+  _kioskExited() { try { return sessionStorage.getItem("ix_kiosk_exit") === "1"; } catch { return false; } }
+  _kioskLocked() { return !this._wiz && kioskLocked(this._rt, this._kioskExited()); }
+  /** Ask the server which dashboard applies here.  Never throws and never blocks the app: any problem means the existing layout. */
+  async _resolveDashboard(first = false) {
+    if (this._hass?.__demo || !this._cfg) return;
+    let preview = null;
+    try { preview = sessionStorage.getItem("ix_dm_preview"); } catch { /* ignore */ }
+    try {
+      const r = await this.callWS({ type: "infinitix/dashboards/resolve", browser_id: browserId() || undefined, traits: screenTraits(), ...(preview ? { preview } : {}) });
+      if (preview && !r.preview) { try { sessionStorage.removeItem("ix_dm_preview"); } catch { /* ignore */ } }
+      this._rt = r; this._rtAt = Date.now();
+      if (this._kioskLocked()) this._edit = false;
+      const ctx = this._rtCtx();
+      if (first) { const s = startScreen(r, ctx); if (s && s !== "home" && this._view.name === "home") this._view = { name: s }; }
+      else if (isBlocked(r, this._view.name, ctx)) this._view = { name: "home" };
+    } catch { this._rt = null; }
+  }
   _viewCfg() { return this._view.name === "wizard" ? this._previewCfg : this._cfg; }
   _rebuildInvMap() { this._invMap = new Map(this._inv.entities.map((e) => [e.entity_id, e])); }
 
   /** Template in force: my own choice, else the home's. */
-  _tpl() { return (!this._wiz && myTemplate(this)) || templateOf(this.effectiveCfg() || this._cfg); }
+  _tpl() { return (!this._wiz && !this._kioskLocked() && myTemplate(this)) || templateOf(this.effectiveCfg() || this._cfg); }
   /** The configuration as this user sees it (order, hidden rooms, names, personal rooms). */
-  _vcfg() { return this._wiz || !this._prefs ? this._cfg : personalize(this._cfg, this._prefs, this._pedit); }
+  _vcfg() { return this._wiz ? this._cfg : !this._prefs ? this._base() : personalize(this._base(), this._prefs, this._pedit); }
   /** The phone's status-bar / notch strip and any gap under the panel show the page behind it (white in Home Assistant's light theme):
    *  paint it in the panel's own background while the panel is open, and put it back when the panel is left (0.29.1). */
   _paintBehind() {
@@ -283,6 +312,8 @@ export class InfinitixPanel extends HTMLElement {
       await this._loadInventory();
       loadFloors(this).then(() => { if (["home", "rooms"].includes(this._view.name)) this.render(); });
       await loadPrefs(this);
+      await Promise.race([this._resolveDashboard(true), new Promise((r) => setTimeout(r, 2500))]);
+      this._rtTimer = setInterval(() => this._resolveDashboard().then(() => { this.applyTheme(); this.render(); }), 300000);  // a change made by the technician reaches a running display within minutes
       loadLists(this);
       this._loading = false;
       if (!this._cfg.wizard.completed && this._isAdmin) { startWizard(this); }
@@ -367,7 +398,7 @@ export class InfinitixPanel extends HTMLElement {
 
   /** The layout actually used: Rail needs width, so narrow screens fall back to Mosaic. */
   _layout() {
-    const l = (this._wiz ? this._previewCfg : this._cfg)?.theme.layout || "mosaic";
+    const l = (this._wiz ? this._previewCfg : this._base())?.theme.layout || "mosaic";
     return l === "rail" && this._mode() === "mobile" ? "mosaic" : l;
   }
 
@@ -379,7 +410,10 @@ export class InfinitixPanel extends HTMLElement {
     const layout = this._layout();
     const dash = v === "home" || v === "room";
     const rail = dash && layout === "rail", stage = dash && layout === "stage";
-    const banner = this._hass.__demo ? `<div class="banner">${esc(t("demo_banner"))}</div>` : "";
+    const rt = this._rt;
+    const banner = (this._hass.__demo ? `<div class="banner">${esc(t("demo_banner"))}</div>` : "")
+      + (rt?.preview && rtActive(rt) ? `<div class="banner dmg-preview" role="status"><b>${esc(t("dmg_preview_mode"))}</b> · ${esc(rt.name || "")} <button class="btn" data-act="dmg-preview-exit">${esc(t("dmg_preview_exit"))}</button></div>` : "")
+      + (this._kioskLocked() ? `<button class="kx-btn" data-act="kx-open" aria-label="${esc(t("kx_exit"))}" title="${esc(t("kx_exit"))}">🔒</button>` : "");
     let content = "";
     if (v === "wizard") content = renderWizard(this);
     else if (v === "settings") content = renderSettings(this);
@@ -620,7 +654,8 @@ export class InfinitixPanel extends HTMLElement {
     if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
     if (act === "cc-open") return this._go({ name: "cameracenter" });
     if (act === "s-dashmgr") { dashMgrOpen(this); return this._go({ name: "dashmgr" }); }
-    if (act.startsWith("dmg-")) return dashMgrAct(this, act, el);
+    if (act === "s-kiosk") { dashMgrOpen(this, "devices"); return this._go({ name: "dashmgr" }); }
+    if (act.startsWith("dmg-") || act.startsWith("kx-")) return dashMgrAct(this, act, el);
     if (act === "s-histhealth") { energyMgmtOpen(this); return this._go({ name: "histhealth" }); }
     if (act === "s-energymgmt") { energyMgmtOpen(this); return this._go({ name: "energymgmt" }); }
     if (act.startsWith("em-")) return energyMgmtAct(this, act, el);
@@ -665,6 +700,7 @@ export class InfinitixPanel extends HTMLElement {
       this._confirm(this.t("dmg_unsaved"), {}).then((r) => { if (r.ok) { window.onbeforeunload = null; this._view = view; this.render(); } });
       return;
     }
+    if (isBlocked(this._rt, view.name, this._rtCtx())) view = { name: "home" };  // a hidden view (or a screen a kiosk may not open) lands on home, never on an empty page
     this._view = view; this.render();
   }
 

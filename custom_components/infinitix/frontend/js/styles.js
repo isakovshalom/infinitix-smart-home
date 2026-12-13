@@ -1143,6 +1143,14 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .em-health{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.em-health.good{border-color:#2ecc71}.em-health.bad{border-color:#ff6b6b}.em-health.warn{border-color:#f5c542}
 .eh-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.eh-date{font-size:1rem}
 
+/* dashboards runtime (0.41.0) */
+.dmg-tabs{margin:10px 0 14px}
+.dmg-row.off{opacity:.62}
+.dmg-rt{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.banner.dmg-preview{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;background:rgba(240,170,20,.22);border-bottom:1px solid rgba(240,170,20,.6)}
+.kx-btn{position:fixed;inset-block-end:10px;inset-inline-start:10px;z-index:60;inline-size:40px;block-size:40px;border-radius:50%;border:1px solid var(--ix-border,#dde);background:var(--ix-surface,rgba(255,255,255,.85));opacity:.45;font-size:16px;cursor:pointer}
+.kx-btn:hover,.kx-btn:focus-visible{opacity:1}
+@media (prefers-reduced-motion:no-preference){.kx-btn{transition:opacity .2s}}
 /* dashboard management (0.40.0) */
 .dmg-list,.dmg-views{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:10px}
 .dmg-row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px;border:1px solid var(--ix-border,#dde);border-radius:14px;background:var(--ix-surface,transparent)}
