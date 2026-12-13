@@ -150,12 +150,17 @@ class ScenarioRunner:
         self._manager = manager
         self._unsubs: dict[str, list[Callable[[], None]]] = {}
         self._recovered = False
+        self.ext = None  # ExtStore (0.42.0): toggle, groups and the extended scenarios; None or disabled -> ordinary scenarios only
+
+    def _all(self) -> list[dict[str, Any]]:
+        """Ordinary scenarios plus, only while the feature is switched on, the extended ones."""
+        return [*self._manager.data.get("scenarios", []), *(self.ext.active_scenarios() if self.ext is not None else [])]
 
     # -- lifecycle
     @callback
     def async_reload(self) -> None:
         self.async_stop()
-        for scenario in self._manager.data.get("scenarios", []):
+        for scenario in self._all():
             if scenario.get("enabled"):
                 try:
                     self._arm(scenario)
@@ -329,7 +334,7 @@ class ScenarioRunner:
         self._recovered = True
         now = now or dt_util.utcnow()
         due: list[dict[str, Any]] = []
-        for scenario in self._manager.data.get("scenarios", []):
+        for scenario in self._all():
             if not scenario.get("enabled") or scenario["trigger"]["type"] not in SCHEDULED_TRIGGERS:
                 continue
             prev = self.previous_occurrence(scenario, now)
@@ -358,7 +363,7 @@ class ScenarioRunner:
                 self._audit("scenario_catchup_skipped", item, True, entry.get("note", ""))
         for sid in conflicts:
             item = by_id[sid]
-            scenario = next(s for s in self._manager.data["scenarios"] if s["id"] == sid)
+            scenario = next(s for s in self._all() if s["id"] == sid)
             extra = {"reason": "catch-up", "occurrence": item["when"].isoformat()}
             await self._record(scenario, False, "catchup_conflict", executed=False, extra=extra)
             self._audit("scenario_catchup_conflict", item, False, "catchup_conflict")
@@ -385,7 +390,7 @@ class ScenarioRunner:
     ) -> dict[str, Any]:
         """Run a scenario now.  ``when``: the occurrence it belongs to (catch-up runs late, the
         weekday check uses that time); ``extra``: fields added to the run record."""
-        scenario = next((s for s in self._manager.data.get("scenarios", []) if s["id"] == sid), None)
+        scenario = next((s for s in self._all() if s["id"] == sid), None)
         if scenario is None:
             return {"ok": False, "note": "not_found"}
 
@@ -410,6 +415,10 @@ class ScenarioRunner:
 
         errors: list[str] = []
         for action in scenario["actions"]:
+            if self.ext is not None and ("group_id" in action or action.get("op") == "toggle"):
+                if (problem := await self.ext.run_action(action, who=f"scenario:{scenario['name']}")) is not None:
+                    errors.append(problem)
+                continue
             domain, service, data = service_call(action["entity_id"], action["op"], action.get("value"))
             try:
                 await self.hass.services.async_call(domain, service, data, blocking=True)
@@ -453,5 +462,8 @@ class ScenarioRunner:
     ) -> dict[str, Any]:
         entry = {"at": dt_util.utcnow().isoformat(), "ok": ok, "note": note, "ran": executed, **(extra or {})}
         scenario["last_run"] = entry
-        await self._manager.async_save()
+        if self.ext is not None and any(x["id"] == scenario["id"] for x in self.ext.data["scenarios"]):
+            await self.ext.set_last_run(scenario["id"], entry)  # by id: a group run in the same scenario may have replaced the live objects
+        else:
+            await self._manager.async_save()
         return entry

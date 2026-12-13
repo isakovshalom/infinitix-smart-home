@@ -2,6 +2,7 @@
 import { TECH_STRINGS } from "./i18n_tech.js";
 import { ENERGY_STRINGS } from "./i18n_energy.js";
 import { DASH_STRINGS } from "./i18n_dash.js";
+import { GROUP_STRINGS } from "./i18n_groups.js";
 import { RU, RU_STEPS } from "./i18n_ru.js";
 import { FEATURES } from "./i18n_features.js";
 import { SCENARIO_STRINGS } from "./i18n_scenarios.js";
@@ -184,7 +185,7 @@ export const STRINGS = {
 };
 
 STRINGS.ru = { ...RU, wiz_steps: RU_STEPS };
-for (const l of Object.keys(FEATURES)) Object.assign(STRINGS[l], FEATURES[l], SCENARIO_STRINGS[l], ALARM_MUSIC_STRINGS[l], TECH_STRINGS[l], ENERGY_STRINGS[l], DASH_STRINGS[l]);
+for (const l of Object.keys(FEATURES)) Object.assign(STRINGS[l], FEATURES[l], SCENARIO_STRINGS[l], ALARM_MUSIC_STRINGS[l], TECH_STRINGS[l], ENERGY_STRINGS[l], DASH_STRINGS[l], GROUP_STRINGS[l]);
 
 export const LANGUAGES = [["he", "עברית"], ["en", "English"], ["ru", "Русский"]];
 export const RTL_LANGS = ["he"];

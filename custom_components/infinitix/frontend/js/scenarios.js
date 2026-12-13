@@ -10,6 +10,7 @@ import { bgHTML, editBtn } from "./images.js";
 import { myScenesHTML } from "./prefs.js";
 import { esc, locale, uid } from "./util.js";
 import { translateState } from "./cards.js";
+import { groupsHTML, groupsOn, loadGroups } from "./groups.js";
 import { UNASSIGNED, isIncluded, roomName } from "./logic.js";
 import { byOrder } from "./util.js";
 
@@ -51,10 +52,20 @@ export const resetScenarios = (app) => { app._sc = fresh(); app._quick = null; }
 
 const apply = (s, r) => { s.list = r.scenarios; s.sources = r.sources; };
 
+/** Ordinary scenarios + (when the feature is on) the extended ones, one list.  The extended ones are flagged `ext` and live in their own store. */
+async function fetchInto(app, s) {
+  apply(s, await app.callWS({ type: "infinitix/scenarios/list" }));
+  try {
+    const x = await app.callWS({ type: "infinitix/scenario_ext/state" });
+    s.ext = x;
+    if (x.enabled && x.scenarios) s.list = [...s.list, ...x.scenarios.map((e) => ({ ...e, ext: true }))];
+  } catch { s.ext = null; }
+}
+
 async function load(app) {
   const s = scState(app);
   s.loading = true;
-  try { apply(s, await app.callWS({ type: "infinitix/scenarios/list" })); s.loaded = true; }
+  try { await fetchInto(app, s); s.loaded = true; }
   catch (err) { s.error = err?.message || String(err); }
   s.loading = false;
   app.render();
@@ -116,9 +127,19 @@ function triggerText(app, tr) {
 }
 
 const dayName = (app, d) => new Intl.DateTimeFormat(locale(app.lang), { weekday: "short" }).format(new Date(2024, 0, 1 + d));
+const actName = (app, a) => (a.group_id ? `${(scState(app).ext?.groups || []).find((g) => g.id === a.group_id)?.name || a.group_id} ⧉` : devName(app, a.entity_id));
+const isExtAction = (a) => !!a.group_id || a.op === "toggle";
+const extActive = (app) => !!(scState(app).ext?.enabled && scState(app).ext?.can_manage);
+const EXT_DOMAINS = ["light", "switch", "fan", "input_boolean"];
+/** Ops offered for a device: the server's table, plus "toggle" for the four domains the extension allows (not for devices marked excluded). */
+const opsFor = (app, eid) => {
+  const base = OPS[dom(eid)];
+  if (!extActive(app) || !EXT_DOMAINS.includes(dom(eid)) || (scState(app).ext.excluded || []).some((x) => x.entity_id === eid)) return base;
+  return [...base, "toggle"];
+};
 const actionText = (app, a) => {
   const { t } = app, v = a.value != null ? ` ${a.value}${a.op === "temperature" ? "°" : "%"}` : "";
-  return `${devName(app, a.entity_id)} → ${t(`scop_${a.op}`)}${v}`;
+  return `${actName(app, a)} → ${t(`scop_${a.op}`)}${v}`;
 };
 
 export const scenarioSummaryText = (app, d) => summary(app, d);
@@ -135,7 +156,7 @@ function summary(app, d) {
   if (d.days.length) when += ` · ${d.days.map((n) => dayName(app, n)).join(" ")}`;
   if (d.shabbat !== "any") when += ` · ${t(`sc_shabbat_${d.shabbat}`)}`;
   if (d.behavior === "notify") return `${when}. ${t("sc_sum_alert", { msg: d.message || d.name })}`;
-  const names = d.actions.slice(0, 4).map((a) => devName(app, a.entity_id)).join(", ");
+  const names = d.actions.slice(0, 4).map((a) => actName(app, a)).join(", ");
   const more = d.actions.length > 4 ? ` ${t("sc_sum_more", { n: d.actions.length - 4 })}` : "";
   return `${when}. ${t("sc_sum_do", { n: d.actions.length, list: names + more })}`;
 }
@@ -182,6 +203,7 @@ function builder(app, d) {
   const last = d.step === 3, busy = scState(app).busy;
   return `<div class="panel" id="sc-editor">${bar}${body}
     ${d.error ? `<p class="note" role="alert">${esc(d.error)}</p>` : ""}
+    ${d.actions.some(isExtAction) ? `<p class="muted small">${esc(t("sc_ext_note"))}</p>` : ""}
     <div class="row sc-nav"><button class="btn" data-act="${d.step === 1 ? "sc-cancel" : "sc-prev"}">${esc(d.step === 1 ? t("cancel") : t("back"))}</button>
       ${last ? `<button class="btn" data-act="sc-save" ${busy ? "disabled" : ""}>${esc(t("save"))}</button><button class="btn primary" data-act="sc-save-run" ${busy ? "disabled" : ""}>${esc(t("sc_save_run"))}</button>`
         : `<button class="btn primary" data-act="sc-next">${esc(t("sc_continue"))}</button>`}</div></div>`;
@@ -195,6 +217,7 @@ function stepWhat(app, d) {
     <p class="muted small">${esc(t("sc_beh_notify_d"))}</p>`;
   if (!groups.length) return `<h2 style="margin-block-start:0">${esc(t("sc_s1_h"))}</h2>${mode}<div class="empty">${esc(t("sc_no_devices"))}</div>`;
   return `<h2 style="margin-block-start:0">${esc(t("sc_s1_h"))}</h2>${mode}<p class="muted">${esc(t("sc_s1_hint"))} <b>${esc(t("sc_selected", { n: d.actions.length }))}</b></p>
+    ${groupRows(app, d)}
     ${groups.map((g) => {
       const n = g.items.filter((e) => pick(e.entity_id)).length;
       const open = d.open ? d.open.includes(g.room.id) || n > 0 : n > 0 || groups.length === 1;
@@ -204,8 +227,20 @@ function stepWhat(app, d) {
     <p class="muted small">${esc(t("sc_safety_note"))}</p>`;
 }
 
+function groupRows(app, d) {
+  if (!extActive(app)) return "";
+  const { t } = app, gs = scState(app).ext.groups || [];
+  if (!gs.length) return "";
+  const pick = (gid) => d.actions.find((a) => a.group_id === gid);
+  return `<div class="sc-room"><b>${esc(t("sc_grp_h"))}</b><p class="muted small">${esc(t("sc_grp_hint"))}</p>${gs.map((g) => {
+    const a = pick(g.id);
+    return `<div class="sc-grp" data-gid="${esc(g.id)}"><label class="row"><input type="checkbox" class="chk" data-act="sc-gpick" ${a ? "checked" : ""}><span class="sc-dn">${esc(g.icon || "💡")} ${esc(g.name)}</span> <small class="muted">${esc(t("grp_on_of", { on: g.on, total: g.total }))}</small></label>
+      ${a ? `<div class="sc-ops" role="group" aria-label="${esc(g.name)}">${["on", "off", "toggle"].map((o) => `<button class="chip" data-act="sc-gop" data-op="${o}" aria-pressed="${a.op === o}">${esc(t(`scop_${o}`))}</button>`).join("")}</div>` : ""}</div>`;
+  }).join("")}</div>`;
+}
+
 function deviceRow(app, e, a) {
-  const { t } = app, eid = e.entity_id, d = dom(eid), ops = OPS[d];
+  const { t } = app, eid = e.entity_id, d = dom(eid), ops = opsFor(app, eid);
   const name = esc(devName(app, eid));
   let extra = "";
   if (a && d === "light" && a.op === "on") extra = `<label class="sc-val"><span class="muted small">${esc(t("sc_brightness"))}</span><input class="input" type="number" min="1" max="100" step="1" inputmode="numeric" dir="ltr" data-sc-val="${esc(eid)}" value="${a.value ?? ""}" placeholder="—"></label>`;
@@ -298,11 +333,36 @@ function sync(app) {
 /** A scenario as the server stores it (no UI-only fields). */
 const clean = (d) => ({ id: d.id, name: d.name, enabled: d.enabled, trigger: d.trigger, days: d.days, shabbat: d.shabbat, actions: d.behavior === "notify" ? [] : d.actions, behavior: d.behavior || "run", message: d.message || "", condition: d.condition || null, dashboard: !!d.dashboard, icon: d.icon || "" });
 
+/** Save the whole list.  Scenarios that use toggle or a group go to the extended store (ids x-...); all others stay exactly as before.
+ *  An ordinary scenario that gains toggle/group MOVES (the server removes the original in the same request, after validating the copy);
+ *  one that loses them gets a new ordinary id.  Copy-first ordering means a failure never loses a scenario (at worst it shows twice). */
+export function splitForSave(list, newId = (p) => uid(p)) {
+  const plain = [], extra = [], replaces = [];
+  for (const x0 of list) {
+    const x = { ...x0 };
+    if (x.behavior !== "notify" && (x.actions || []).some(isExtAction)) {
+      if (!x.id.startsWith("x-")) { replaces.push(x.id); x.id = `x-${newId("s").slice(2)}`; }
+      extra.push(x);
+    } else { if (x.id.startsWith("x-")) x.id = newId("sc"); plain.push(x); }
+  }
+  return { plain, extra, replaces };
+}
+
 async function persist(app, list) {
   const s = scState(app);
   s.busy = true;
-  try { apply(s, await app.callWS({ type: "infinitix/scenarios/save", scenarios: list.map(clean) })); s.error = null; app._quick = null; return true; }
-  catch (err) { s.error = err?.message || String(err); return false; }
+  try {
+    if (!extActive(app)) {
+      await app.callWS({ type: "infinitix/scenarios/save", scenarios: list.filter((x) => !x.ext).map(clean) });
+    } else {
+      const { plain, extra, replaces } = splitForSave(list);
+      const saveExt = () => app.callWS({ type: "infinitix/scenario_ext/scenarios_save", scenarios: extra.map(clean), replaces });
+      const savePlain = () => app.callWS({ type: "infinitix/scenarios/save", scenarios: plain.map(clean) });
+      if (replaces.length) { await saveExt(); await savePlain(); } else { await savePlain(); await saveExt(); }
+    }
+    await fetchInto(app, s);
+    s.error = null; app._quick = null; return true;
+  } catch (err) { s.error = err?.message || String(err); return false; }
   finally { s.busy = false; }
 }
 
@@ -321,7 +381,7 @@ function validStep(app, d) {
 async function runScenario(app, sid) {
   const { t } = app;
   try {
-    const res = await app.callWS({ type: "infinitix/scenarios/run", scenario_id: sid });
+    const res = await app.callWS({ type: sid.startsWith("x-") ? "infinitix/scenario_ext/scenario_run" : "infinitix/scenarios/run", scenario_id: sid });
     app.toast(res.last_run.ok ? t("sc_ran") : `${t("failed")}: ${res.last_run.note}`, !res.last_run.ok);
   } catch (err) { app.toast(`${t("failed")}: ${err?.message || err}`, true); }
 }
@@ -370,6 +430,12 @@ export async function scenariosAct(app, act, el) {
       else d.actions = d.actions.filter((a) => a.entity_id !== eid);
       return app.render();
     }
+    case "sc-gpick": {
+      const gid = el.closest("[data-gid]").dataset.gid;
+      if (el.checked) d.actions.push({ group_id: gid, op: "toggle" }); else d.actions = d.actions.filter((a) => a.group_id !== gid);
+      return app.render();
+    }
+    case "sc-gop": { const a = d.actions.find((x) => x.group_id === el.closest("[data-gid]").dataset.gid); if (a) a.op = el.dataset.op; return app.render(); }
     case "sc-op": {
       const a = d.actions.find((x) => x.entity_id === el.closest("[data-eid]").dataset.eid);
       a.op = el.dataset.op;
@@ -479,7 +545,9 @@ export async function openAutoScenarios(app) {
 
 // ------------------------------------------------------------------ home-screen buttons
 /** Buttons for scenarios an admin flagged "show on the dashboard".  Visible to every user. */
-export function quickHTML(app) {
+export function quickHTML(app) { return quickScenesHTML(app) + groupsHTML(app); }
+
+function quickScenesHTML(app) {
   if (app._wiz || app._hass.__demo || !app._cfg) return "";
   const q = (app._quick ||= { loaded: false, loading: false, list: [], busy: null });
   const { t } = app;

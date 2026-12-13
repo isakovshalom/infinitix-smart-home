@@ -1143,6 +1143,15 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .em-health{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.em-health.good{border-color:#2ecc71}.em-health.bad{border-color:#ff6b6b}.em-health.warn{border-color:#f5c542}
 .eh-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.eh-date{font-size:1rem}
 
+/* groups (0.42.0) */
+.grp-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:8px 0 18px}
+.grp-tile{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--ix-border,#dde);border-radius:16px;background:var(--ix-surface,transparent)}
+.grp-tile.on{border-color:rgba(0,202,236,.6);background:rgba(0,202,236,.08)}.grp-tile.busy{opacity:.6}
+.grp-main{display:flex;flex-direction:column;gap:3px;align-items:flex-start;background:none;border:0;color:inherit;font:inherit;text-align:start;cursor:pointer;padding:2px;min-block-size:64px}
+.grp-ic{font-size:1.6em}.grp-nm{font-weight:700}.grp-btns{display:flex;gap:6px;flex-wrap:wrap}.grp-btns .btn{flex:1 1 70px;padding:6px 8px;font-size:.85em}
+.grp-picklist{max-block-size:260px;overflow:auto;border:1px solid var(--ix-border,#dde);border-radius:12px;padding:6px}
+.grp-pick{display:flex;gap:8px;align-items:center;padding:6px 4px;flex-wrap:wrap}.grp-pick small{margin-inline-start:auto}
+.sc-grp{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-block-end:1px solid var(--ix-border,#dde)}
 /* dashboards runtime (0.41.0) */
 .dmg-tabs{margin:10px 0 14px}
 .dmg-row.off{opacity:.62}

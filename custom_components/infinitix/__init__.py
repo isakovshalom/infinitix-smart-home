@@ -29,6 +29,7 @@ from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
 from .dashboards import DashboardStore
+from .scenario_ext import ExtStore
 from . import technician
 from . import permissions
 from .auditlog import AuditLog
@@ -73,6 +74,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     dstore = DashboardStore(hass)  # never raises: a failure leaves the old structure in charge
     await dstore.async_load(manager.data)
     domain_data["dashboards"] = dstore
+    xstore = ExtStore(hass)  # toggle + groups + extended scenarios, in their own file (older versions never read it)
+    await xstore.async_load()
+    domain_data["scenario_ext"] = xstore
     await technician.async_load_lockouts(hass)
     audit = AuditLog(hass)
     await audit.async_load()
@@ -121,6 +125,7 @@ def _async_start_scenarios(hass: HomeAssistant, entry: ConfigEntry, manager: Con
     """Arm scenarios once HA is fully started (time sources load late), and re-arm
     when the Jewish Calendar integration adds its entities."""
     runner = ScenarioRunner(hass, manager)
+    runner.ext = hass.data[DOMAIN].get("scenario_ext")
     hass.data[DOMAIN]["runner"] = runner
 
     @callback

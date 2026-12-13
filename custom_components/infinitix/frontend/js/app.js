@@ -18,6 +18,7 @@ import { renderScenariosPage, scenariosAct, resetScenarios } from "./scenarios.j
 import { renderPairingPage, pairingAct } from "./pairing.js";
 import { startGuard, guardAct } from "./energyguard.js";
 import { verifyOwner } from "./ownerverify.js";
+import { groupsPageHTML, groupsAct, loadGroups, resetGroups } from "./groups.js";
 import { dashMgrHTML, dashMgrAct, dashMgrOpen, dashMgrDirty, dashMgrInput } from "./dashmgr.js";
 import { overlayCfg, kioskLocked, isBlocked, startScreen, active as rtActive } from "./dashruntime.js";
 import { browserId, screenTraits } from "./deviceid.js";
@@ -438,6 +439,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (v === "energymgmt" && this._isAdmin) content = energyMgmtHTML(this);
     else if (v === "histhealth" && this._isAdmin) content = historyHealthHTML(this);
     else if (v === "dashmgr" && this._isAdmin) content = dashMgrHTML(this);
+    else if (v === "groups" && this._isAdmin) content = groupsPageHTML(this);
     else if (v === "search") content = renderSearch(this);
     else if (v === "prices") content = renderPricesPage(this);
     else if (v === "shopping" && this._shop) content = renderShoppingPage(this);
@@ -653,6 +655,8 @@ export class InfinitixPanel extends HTMLElement {
     if (act === "ss-q") return undefined;  // typing is handled by _onInput; the box keeps its focus
     if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
     if (act === "cc-open") return this._go({ name: "cameracenter" });
+    if (act === "s-groups") { resetGroups(this); return this._go({ name: "groups" }); }
+    if (act.startsWith("grp-")) return groupsAct(this, act, el);
     if (act === "s-dashmgr") { dashMgrOpen(this); return this._go({ name: "dashmgr" }); }
     if (act === "s-kiosk") { dashMgrOpen(this, "devices"); return this._go({ name: "dashmgr" }); }
     if (act.startsWith("dmg-") || act.startsWith("kx-")) return dashMgrAct(this, act, el);

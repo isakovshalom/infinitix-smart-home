@@ -35,7 +35,7 @@ from homeassistant.helpers import (
 
 from .camera_brands import async_add_brand, catalogue, detect_brand
 from .cameras import CameraError, async_add_camera, async_discover
-from . import dashboards_ws
+from . import dashboards_ws, scenario_ext_ws
 from . import images, permissions, prefs, receipts, voice_assistant
 from .const import DOMAIN
 from .discovery import (
@@ -259,6 +259,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     ):
         websocket_api.async_register_command(hass, command)
     dashboards_ws.async_register(hass)
+    scenario_ext_ws.async_register(hass)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/get_config"})
@@ -800,7 +801,7 @@ def ws_scenarios_quick_list(hass, connection, msg) -> None:
     """Scenarios an admin chose to show on the dashboard (name and last result only)."""
     items = [
         {"id": s["id"], "name": s["name"], "icon": s.get("icon", ""), "last_run": s.get("last_run")}
-        for s in _manager(hass).data.get("scenarios", [])
+        for s in [*_manager(hass).data.get("scenarios", []), *((_runner(hass).ext.active_scenarios()) if _runner(hass) and _runner(hass).ext else [])]
         if s.get("dashboard")
     ]
     connection.send_result(msg["id"], {"scenarios": items})
@@ -814,7 +815,7 @@ async def ws_scenarios_quick_run(hass, connection, msg) -> None:
     """Run a dashboard scenario from its button.  Allowed for any signed-in user, but only for
     scenarios an admin marked for the dashboard; an explicit press ignores day/Shabbat conditions."""
     runner = _runner(hass)
-    scenario = next((s for s in _manager(hass).data.get("scenarios", []) if s["id"] == msg["scenario_id"]), None)
+    scenario = next((s for s in (runner._all() if runner else []) if s["id"] == msg["scenario_id"]), None)
     if runner is None or scenario is None or not scenario.get("dashboard"):
         connection.send_error(msg["id"], "not_found", "no such dashboard scenario")
         return
