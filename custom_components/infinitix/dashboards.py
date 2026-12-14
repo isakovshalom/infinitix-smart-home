@@ -792,7 +792,7 @@ def op_restore(data, did, vid, user_id, current_assets, *, now=None, make_id=new
         data["drafts"].pop(did, None)
         draft_out = None
     else:
-        draft_out = data["drafts"][did] = {"content": content, "saved_at": now, "saved_by": user_id, "restored_from": vid}
+        draft_out = data["drafts"][did] = {"content": content, "saved_at": now, "saved_by": user_id}
     pruned = prune_versions(data, did)
     return {"draft": draft_out, "backups": [version_summary(v) for v in made], "pruned": pruned, "images_not_restored": assets_changed(target, current_assets),
             "same_as_live": draft_out is None}

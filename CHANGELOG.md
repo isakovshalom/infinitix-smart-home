@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.43.1
+- Technician screen: "ניהול דשבורדים" is the only entry for dashboards and kiosk reset (the separate kiosk tile is removed).
+- A restored draft has the same shape as before, so an older version saving it changes nothing.
+
 ## 0.43.0
 - Dashboards, stage D: version history inside the dashboard editor. Save a version by name, protect up to 3 versions (kept by clean-up, cannot be deleted), rename or add a note, delete a regular version, preview an older version.
 - Restore always goes through a draft: a restore point of what is live (and of an open draft) is saved first, the old version lands in the draft only, and nothing is published until you preview and publish separately. Replaced pictures are listed and are not restored.
