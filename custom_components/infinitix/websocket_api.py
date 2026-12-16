@@ -35,7 +35,7 @@ from homeassistant.helpers import (
 
 from .camera_brands import async_add_brand, catalogue, detect_brand
 from .cameras import CameraError, async_add_camera, async_discover
-from . import dashboards_ws, scenario_ext_ws
+from . import scenario_ext_ws
 from . import images, permissions, prefs, receipts, voice_assistant
 from .const import DOMAIN
 from .discovery import (
@@ -258,7 +258,6 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_chat_config,
     ):
         websocket_api.async_register_command(hass, command)
-    dashboards_ws.async_register(hass)
     scenario_ext_ws.async_register(hass)
 
 

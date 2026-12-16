@@ -27,9 +27,3 @@ test("a marked entity that is unavailable in Home Assistant is inactive; the new
   assert.deepEqual(filterInventory(inv, cfg, { view: "new" }, new Set(["light.b"])).map((e) => e.entity_id), ["light.b"]);
 });
 
-import { stateOf } from "../../custom_components/infinitix/frontend/js/dashmgr.js";
-test("dashboard state: never published / published / published with a draft", () => {
-  assert.equal(stateOf({ current_version_id: null }, true), "never");
-  assert.equal(stateOf({ current_version_id: "v" }, false), "published");
-  assert.equal(stateOf({ current_version_id: "v" }, true), "pending");
-});

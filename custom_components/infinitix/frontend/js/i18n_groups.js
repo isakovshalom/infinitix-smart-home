@@ -1,6 +1,12 @@
 // Groups and toggle strings (0.42.0).
 export const GROUP_STRINGS = {
  "he": {
+  "dmg_name": "שם",
+  "dmg_saved": "נשמר",
+  "dmg_locked": "נדרשת כניסת טכנאי והרשאת מנהל",
+  "dmg_rt_off": "כבוי",
+  "dmg_rt_on": "פעיל",
+  "dmg_rt_state": "מצב הפעלה",
   "grp_title": "קבוצות",
   "grp_page": "קבוצות מכשירים",
   "grp_groups": "קבוצות",
@@ -69,6 +75,12 @@ export const GROUP_STRINGS = {
   "sc_ext_note": "תרחיש עם החלפת מצב או קבוצה לא יפעל בגרסה ישנה של INFINITIX (הוא נשמר בנפרד ולא יימחק).",
  },
  "en": {
+  "dmg_name": "Name",
+  "dmg_saved": "Saved",
+  "dmg_locked": "Administrator and technician login required",
+  "dmg_rt_off": "Off",
+  "dmg_rt_on": "On",
+  "dmg_rt_state": "Activation",
   "grp_title": "Groups",
   "grp_page": "Device groups",
   "grp_groups": "Groups",
@@ -137,6 +149,12 @@ export const GROUP_STRINGS = {
   "sc_ext_note": "A scenario with toggle or a group will not run in an older INFINITIX version (it is stored separately and not deleted).",
  },
  "ru": {
+  "dmg_name": "Название",
+  "dmg_saved": "Сохранено",
+  "dmg_locked": "Нужны права администратора и вход техника",
+  "dmg_rt_off": "Выключено",
+  "dmg_rt_on": "Включено",
+  "dmg_rt_state": "Состояние",
   "grp_title": "Группы",
   "grp_page": "Группы устройств",
   "grp_groups": "Группы",

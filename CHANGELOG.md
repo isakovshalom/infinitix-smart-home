@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.44.0
+- Dashboard management is removed (screen, commands, runtime in the app). Saved dashboard data is left untouched on disk.
+- Device groups and toggle in scenarios are unchanged.
+
 ## 0.43.1
 - Technician screen: "ניהול דשבורדים" is the only entry for dashboards and kiosk reset (the separate kiosk tile is removed).
 - A restored draft has the same shape as before, so an older version saving it changes nothing.

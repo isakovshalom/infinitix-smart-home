@@ -1152,7 +1152,7 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .grp-picklist{max-block-size:260px;overflow:auto;border:1px solid var(--ix-border,#dde);border-radius:12px;padding:6px}
 .grp-pick{display:flex;gap:8px;align-items:center;padding:6px 4px;flex-wrap:wrap}.grp-pick small{margin-inline-start:auto}
 .sc-grp{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-block-end:1px solid var(--ix-border,#dde)}
-/* dashboards runtime (0.41.0) */
+/* shared list/badge styles (used by the groups page; the kiosk button and preview banner were removed in 0.44.0) */
 .dmg-tabs{margin:10px 0 14px}
 .dmg-row.off{opacity:.62}
 .dmg-rt{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0}

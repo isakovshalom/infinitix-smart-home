@@ -1,3 +1,11 @@
+## 0.44.0 — Dashboard management removed (owner's decision); focus on buttons and device groups
+
+**Changed:** the whole dashboard-management feature (stages A–D, 0.39.0–0.43.1) is removed from the product: the technician tile and screen, all `infinitix/dashboards/*` commands, the runtime overlay, kiosk button and device identity in the app, and the server store loader. The data already saved on an installation (`.storage/infinitix.dashboards` and its backups) is **not deleted or changed** by this version, so the feature can be brought back later without losing anything. Toggle and device groups (0.42.0) are unchanged; the few shared labels the groups page used were moved into its own strings.
+**Verified (automated):** 214 Python tests and 83 JS tests pass (the dashboard tests were removed with the feature). Every ES-module file passes a syntax check and every `import` points to an existing file.
+**Verified (real HA 2026.11.1, Chromium):** a clean Home Assistant with an existing `infinitix.dashboards` file in place: the integration sets up from its real config flow with no error, the file is byte-identical afterwards (same SHA-256), `infinitix/dashboards/list` answers `unknown_command`, the groups state command works, the panel renders, the technician screen shows "תרחישים" and "קבוצות מכשירים" and no dashboards or kiosk tile. The one browser console error ("Object") is the unhandled rejection from commands that do not exist on this test home (secretary/prices) that was already present before.
+**Not verified:** a phone or tablet; an upgrade of an installation that has the old browser cache (clear the cache after updating); that a later re-introduction of the feature reads the preserved file (it was designed to).
+**Environment note:** 2 Python tests (`test_alarms::test_alarm_flows`, `test_music::...relay_and_admin_only`) fail in the rebuilt test environment, identically on 0.43.1; not investigated.
+
 ## 0.43.1 — Technician menu: one entry; real rollback test 0.43.0 → 0.42.0 → 0.43.0
 
 **Changed:** the separate technician tile "שחזור מצב קיוסק מרחוק" is removed; "ניהול דשבורדים" is the only entry (the kiosk reset stays in its "מכשירים ושיוכים" tab). A restored draft no longer carries an extra `restored_from` field (nothing read it), so a draft has exactly the shape older versions write.

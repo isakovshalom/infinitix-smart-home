@@ -28,7 +28,6 @@ from .energy_guard import EnergyGuard
 from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
-from .dashboards import DashboardStore
 from .scenario_ext import ExtStore
 from . import technician
 from . import permissions
@@ -71,9 +70,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager = ConfigManager(hass)
     await manager.async_load()  # raises (entry fails to load) on a newer-than-known schema
     domain_data["manager"] = manager
-    dstore = DashboardStore(hass)  # never raises: a failure leaves the old structure in charge
-    await dstore.async_load(manager.data)
-    domain_data["dashboards"] = dstore
     xstore = ExtStore(hass)  # toggle + groups + extended scenarios, in their own file (older versions never read it)
     await xstore.async_load()
     domain_data["scenario_ext"] = xstore

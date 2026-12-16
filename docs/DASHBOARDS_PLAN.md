@@ -1,3 +1,5 @@
+> **Status (0.44.0): this feature was removed from the product at the owner's request. The plan is kept for history; saved data is untouched.**
+
 # תוכנית: ארכיטקטורת דשבורדים (INFINITIX Dashboard & Floorplan Manager)
 
 סטטוס: **ניתוח ותוכנית בלבד. לא שונה שום קוד ושום מבנה נתונים.** הבנייה תתחיל רק אחרי אישור תוכנית ה-Migration (סעיף 5).
