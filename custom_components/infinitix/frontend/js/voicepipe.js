@@ -53,7 +53,12 @@ export async function listenViaPipeline(app, cfg, ctl, { onLevel, onPartial } = 
           case "run-end": if (!finished) { cleanup(); resolve(""); } break;
         }
       }, { type: "assist_pipeline/run", start_stage: "stt", end_stage: "stt", input: { sample_rate: SAMPLE_RATE }, ...(cfg.pipeline_id ? { pipeline: cfg.pipeline_id } : {}), timeout: 20 });
-    } catch (e) { fail(toErr(e)); }
+    } catch (e) {
+      // Home Assistant refuses the run when the chosen pipeline has no speech-to-text engine ("validation-error: the pipeline does
+      // not support speech-to-text"): treat it like a missing engine so the browser recogniser can take over.
+      const er = toErr(e);
+      fail(/speech-to-text|stt/i.test(`${er.code} ${er.message}`) ? { code: "stt_unavailable", message: er.message } : er);
+    }
   });
 }
 

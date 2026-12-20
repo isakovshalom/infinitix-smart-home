@@ -1,3 +1,9 @@
+## 0.44.2 — Voice: a pipeline without speech-to-text falls back to the browser
+
+**Found from the owner's screen:** "משהו השתבש (validation-error: the pipeline does not support speech-to-text)". Home Assistant refused the run because the selected Assist pipeline has no speech-to-text engine; the app only recognised error codes starting with `stt`, so this one was shown as a generic failure instead of using the browser recogniser.
+**Changed:** an error whose code or message mentions speech-to-text is now treated as "no engine", so the browser recogniser takes over (needs HTTPS and a browser with speech recognition) and the panel says so.
+**Verified:** 83 JS tests pass; syntax check. **Not verified:** the fallback on a real device (not run); Hebrew quality of the browser recogniser; the real fix, which is adding a speech-to-text engine (Whisper) to the pipeline in Home Assistant.
+
 ## 0.44.1 — Voice panel: opaque background, visible error code
 
 **Changed:** the voice panel (`.vc-sheet`) now has a solid background (the theme surface laid over the theme background) and a thin border. In the glass and edge templates the surface colour is semi-transparent, so the home screen showed through the panel. When the voice request fails with a code that has no translation, the panel still says "משהו השתבש" and now adds the code and message in small text, so the cause can be read from the screen.

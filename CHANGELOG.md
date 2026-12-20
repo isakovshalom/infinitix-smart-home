@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.44.2
+- Voice: when the selected Assist pipeline has no speech-to-text, the browser recogniser is used instead of a generic error.
+
 ## 0.44.1
 - Voice panel: solid background (no see-through in glass templates).
 - Voice errors without a known text now show their code, to make diagnosis possible.
