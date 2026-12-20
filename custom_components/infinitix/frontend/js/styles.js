@@ -472,7 +472,7 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
   .vc-fab { width: 44px; height: 44px; font-size: 18px; box-shadow: 0 2px 8px rgba(2, 6, 24, .25); }
   .vc-sheet { inset-block-end: auto; inset-block-start: 52px; inset-inline-end: 8px; }
 }
-.vc-sheet { position: fixed; z-index: 31; inset-block-end: 90px; inset-inline-end: 20px; width: min(440px, calc(100vw - 32px)); background: var(--ix-surface); color: var(--ix-text); border-radius: var(--ix-radius-lg); box-shadow: var(--ix-shadow); padding: var(--ix-sp-4); }
+.vc-sheet { position: fixed; z-index: 31; inset-block-end: 90px; inset-inline-end: 20px; width: min(440px, calc(100vw - 32px)); background: linear-gradient(var(--ix-surface), var(--ix-surface)), var(--ix-bg); border: 1px solid var(--ix-border); color: var(--ix-text); border-radius: var(--ix-radius-lg); box-shadow: var(--ix-shadow); padding: var(--ix-sp-4); }
 .vc-state { font-weight: var(--ix-fw-bold); margin-block: 8px; }
 .vc-wave { display: flex; align-items: center; justify-content: center; gap: 5px; height: 56px; --lvl: 0.15; }
 .vc-wave span { width: 6px; border-radius: 3px; background: var(--ix-accent); height: calc(8px + 44px * var(--lvl) * var(--m, 0.7)); transition: height 0.08s linear; }

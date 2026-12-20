@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.44.1
+- Voice panel: solid background (no see-through in glass templates).
+- Voice errors without a known text now show their code, to make diagnosis possible.
+
 ## 0.44.0
 - Dashboard management is removed (screen, commands, runtime in the app). Saved dashboard data is left untouched on disk.
 - Device groups and toggle in scenarios are unchanged.

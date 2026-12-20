@@ -1,3 +1,8 @@
+## 0.44.1 — Voice panel: opaque background, visible error code
+
+**Changed:** the voice panel (`.vc-sheet`) now has a solid background (the theme surface laid over the theme background) and a thin border. In the glass and edge templates the surface colour is semi-transparent, so the home screen showed through the panel. When the voice request fails with a code that has no translation, the panel still says "משהו השתבש" and now adds the code and message in small text, so the cause can be read from the screen.
+**Verified:** 83 JS tests pass; the changed files pass a syntax check. **Not verified:** the panel in a real browser in the glass/edge templates (no screenshot taken); the cause of the owner's "משהו השתבש" on the voice button: not found, the code is not known yet. It is not the missing-microphone or HTTPS message (those have their own texts).
+
 ## 0.44.0 — Dashboard management removed (owner's decision); focus on buttons and device groups
 
 **Changed:** the whole dashboard-management feature (stages A–D, 0.39.0–0.43.1) is removed from the product: the technician tile and screen, all `infinitix/dashboards/*` commands, the runtime overlay, kiosk button and device identity in the app, and the server store loader. The data already saved on an installation (`.storage/infinitix.dashboards` and its backups) is **not deleted or changed** by this version, so the feature can be brought back later without losing anything. Toggle and device groups (0.42.0) are unchanged; the few shared labels the groups page used were moved into its own strings.

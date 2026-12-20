@@ -44,7 +44,7 @@ export function voiceHTML(app) {
   else if (phase === "response") body = `${s.heard ? `<p class="muted small">${esc(t("vc_heard"))}: <q>${esc(s.heard)}</q></p>` : ""}<p class="vc-reply" role="status"><b>${esc(name)}:</b> ${esc(s.reply)}</p>
     ${s.ttsErr ? `<p class="note small" role="alert">${esc(t(`vv_err_${s.ttsErr}`))}</p>` : ""}
     <div class="row"><button class="btn" data-act="vc-replay">▶ ${esc(t("vv_replay"))}</button><button class="btn primary" data-act="vc-again">🎤 ${esc(t("vv_again"))}</button></div>`;
-  else if (phase === "error") body = `<p class="note" role="alert">${esc(t(`vv_err_${s.err?.code}`) !== `vv_err_${s.err?.code}` ? t(`vv_err_${s.err?.code}`, { n: name }) : t("vv_err_error"))}${s.err?.message && s.err.code === "error" ? ` (${esc(s.err.message.slice(0, 120))})` : ""}</p>
+  else if (phase === "error") body = `<p class="note" role="alert">${esc(t(`vv_err_${s.err?.code}`) !== `vv_err_${s.err?.code}` ? t(`vv_err_${s.err?.code}`, { n: name }) : t("vv_err_error"))}${(() => { const known = t(`vv_err_${s.err?.code}`) !== `vv_err_${s.err?.code}`; const d = [!known && s.err?.code && s.err.code !== "error" ? s.err.code : "", s.err?.message && (!known || s.err.code === "error") ? s.err.message.slice(0, 120) : ""].filter(Boolean).join(": "); return d ? ` <small class="muted">(${esc(d)})</small>` : ""; })()}</p>
     <div class="row"><button class="btn primary" data-act="vc-again">🎤 ${esc(t("vv_again"))}</button></div>`;
   else body = `<div class="row"><button class="btn primary" data-act="vc-again">🎤 ${esc(t("vv_talk", { n: name }))}</button></div>`;
   return `${dock}<div class="vc-sheet" role="dialog" aria-label="${esc(name)}">
