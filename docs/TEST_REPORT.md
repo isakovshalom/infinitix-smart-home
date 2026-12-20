@@ -1,3 +1,9 @@
+## 0.44.6 — Voice: show why the spoken answer is unavailable
+
+**Found from the owner's report:** replaying the answer says "reading aloud is not available" with no reason, so a missing text-to-speech engine in the pipeline cannot be told apart from a failure.
+**Changed:** the note now ends with the pipeline's error code and a short message (for example `tts_unavailable` or the code Home Assistant returned). No other behaviour changed.
+**Verified:** syntax check; 83 JS tests pass. **Not verified:** which code the owner's pipeline returns; whether his pipeline has a text-to-speech engine for Hebrew.
+
 ## 0.44.5 — Voice: second playback route for the Home Assistant app (Android WebView)
 
 **Found from the owner's report:** inside the Home Assistant Android app the spoken answer was still reported as blocked after 0.44.4.

@@ -42,7 +42,7 @@ export function voiceHTML(app) {
   else if (phase === "thinking") body = `<div class="vc-think" aria-hidden="true"><span></span><span></span><span></span></div><p class="vc-state" role="status">${esc(t("vv_thinking", { n: name }))}</p>${s.heard ? `<p class="muted small">${esc(t("vc_heard"))}: <q>${esc(s.heard)}</q></p>` : ""}`;
   else if (phase === "confirm") body = `<p class="vc-state" role="alert">${esc(t("vv_confirm", { x: s.confirm.entities.join(", ") }))}</p><div class="row"><button class="btn primary" data-act="vc-yes">${esc(t("vv_yes"))}</button><button class="btn" data-act="vc-no">${esc(t("vv_no"))}</button></div>`;
   else if (phase === "response") body = `${s.heard ? `<p class="muted small">${esc(t("vc_heard"))}: <q>${esc(s.heard)}</q></p>` : ""}<p class="vc-reply" role="status"><b>${esc(name)}:</b> ${esc(s.reply)}</p>
-    ${s.ttsErr ? `<p class="note small" role="alert">${esc(t(`vv_err_${s.ttsErr}`))}</p>` : ""}
+    ${s.ttsErr ? `<p class="note small" role="alert">${esc(t(`vv_err_${s.ttsErr}`))}${s.ttsDetail ? ` (${esc(s.ttsDetail)})` : ""}</p>` : ""}
     <div class="row"><button class="btn" data-act="vc-replay">▶ ${esc(t("vv_replay"))}</button><button class="btn primary" data-act="vc-again">🎤 ${esc(t("vv_again"))}</button></div>`;
   else if (phase === "error") body = `<p class="note" role="alert">${esc(t(`vv_err_${s.err?.code}`) !== `vv_err_${s.err?.code}` ? t(`vv_err_${s.err?.code}`, { n: name }) : t("vv_err_error"))}${(() => { const known = t(`vv_err_${s.err?.code}`) !== `vv_err_${s.err?.code}`; const d = [!known && s.err?.code && s.err.code !== "error" ? s.err.code : "", s.err?.message && (!known || s.err.code === "error") ? s.err.message.slice(0, 120) : ""].filter(Boolean).join(": "); return d ? ` <small class="muted">(${esc(d)})</small>` : ""; })()}</p>
     <div class="row"><button class="btn primary" data-act="vc-again">🎤 ${esc(t("vv_again"))}</button></div>`;
@@ -61,7 +61,7 @@ async function activate(app) {
   const s = V(app), cfg = s.cfg;
   unlockAudio();
   stopAudio();
-  Object.assign(s, { viaBrowser: null, open: true, phase: "listening", heard: "", reply: "", err: null, partial: "", confirm: null, ttsErr: null, ctl: {} });
+  Object.assign(s, { viaBrowser: null, open: true, phase: "listening", heard: "", reply: "", err: null, partial: "", confirm: null, ttsErr: null, ttsDetail: "", ctl: {} });
   app.render();
   const onLevel = (lvl) => app._app.querySelector(".vc-wave")?.style.setProperty("--lvl", String(Math.min(1, lvl * 8)));
   let text = "";
@@ -119,7 +119,7 @@ async function speakQuiet(app, text) {
   const s = V(app);
   if (!s.cfg.tts_enabled) return;
   try { s.lastSpoken = text; await speak(app, s.cfg, text); }
-  catch (e) { const c = toErr(e).code; if (c !== "cancelled") { s.ttsErr = c === "tts_blocked" ? "tts_blocked" : "tts_unavailable"; app.render(); } }
+  catch (e) { const er = toErr(e), c = er.code; if (c !== "cancelled") { s.ttsErr = c === "tts_blocked" ? "tts_blocked" : "tts_unavailable"; s.ttsDetail = c === "tts_blocked" ? "" : `${c}${er.message ? `: ${String(er.message).slice(0, 80)}` : ""}`; app.render(); } }
 }
 
 export async function voiceAct(app, act, el) {
