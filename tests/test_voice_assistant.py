@@ -194,3 +194,14 @@ async def test_confirmation_gate_uses_the_same_language_as_the_command(hass, mon
     for cfg_lang, want in (("en", "en"), ("he", "he"), ("auto", None)):
         await va.command(hass, va.Voice(), va.validate_voice({"enabled": True, "language": cfg_lang}), U(), "open the shutter")
         assert seen["gate"] == want and seen["run"] == want
+
+
+def test_action_answer_without_speech_still_names_what_was_done():
+    """HA's own agent may answer an action with empty speech; the app must still be able to say what happened."""
+    r = va.parse_response({"response_type": "action_done", "speech": {"plain": {"speech": ""}},
+                           "data": {"success": [{"name": "אור מטבח", "type": "entity", "id": "light.k"}, {"name": "אור מטבח"}, {"type": "x"}]}}, "c1")
+    assert r["reply"] == "" and r["done"] == ["אור מטבח"] and r["conversation_id"] == "c1"
+    r = va.parse_response({"response_type": "action_done", "speech": {"plain": {"speech": "Turned on the light"}}, "data": {"success": []}}, None)
+    assert r["reply"] == "Turned on the light" and r["done"] == []
+    r = va.parse_response({"response_type": "error", "speech": {"plain": {"speech": "Sorry"}}, "data": {"code": "no_intent_match", "success": [{"name": "x"}]}}, None)
+    assert r["done"] == [] and r["error_code"] == "no_intent_match"  # an error never claims something was done

@@ -101,7 +101,8 @@ export async function process(app, text, confirmToken) {
       if (r.error === "confirmation_expired") throw { code: "confirm_expired" };
       if (r.error === "all_agents_failed") throw { code: r.primary_errors?.every((x) => x.error === "timeout") ? "timeout" : "provider_unavailable" };
       s.convId = r.conversation_id || s.convId; ok = r.ok;
-      reply = (r.fell_back ? app.t("vv_fallback_note", { a: r.agent_used }) + " " : "") + (r.reply || app.t("vv_no_answer"));
+      const said = r.reply || (r.response_type === "action_done" ? (r.done?.length ? app.t("vv_done", { x: r.done.join(", ") }) : app.t("vv_done_plain")) : app.t("vv_no_answer"));
+      reply = (r.fell_back ? app.t("vv_fallback_note", { a: r.agent_used }) + " " : "") + said;
     }
     report(app, "request", ok, performance.now() - t0);
     set(app, { phase: "response", reply, ttsErr: null });

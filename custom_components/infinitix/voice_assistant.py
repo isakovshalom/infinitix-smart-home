@@ -318,10 +318,22 @@ async def _converse(hass: HomeAssistant, agent: str, text: str, conv_id: str | N
 
     async with asyncio.timeout(timeout):
         res = await async_converse(hass, text, conv_id, Context(user_id=user_id), language=language, agent_id=agent)
-    resp = res.response.as_dict()
+    return parse_response(res.response.as_dict(), res.conversation_id)
+
+
+def parse_response(resp: dict[str, Any], conversation_id: str | None) -> dict[str, Any]:
+    """What the screen needs from a conversation answer.  Home Assistant's own agent often answers an action with no spoken text
+    (it depends on the language), so the names of what it actually changed are returned too: the app then says what was done."""
     speech = ((resp.get("speech") or {}).get("plain") or {}).get("speech") or ""
-    return {"reply": speech, "response_type": resp.get("response_type"), "conversation_id": res.conversation_id,
-            "error_code": (resp.get("data") or {}).get("code") if resp.get("response_type") == "error" else None}
+    data = resp.get("data") or {}
+    done = []
+    if resp.get("response_type") == "action_done":
+        for x in (data.get("success") or []):
+            n = x.get("name") if isinstance(x, dict) else None
+            if isinstance(n, str) and n.strip() and n.strip() not in done:
+                done.append(n.strip()[:60])
+    return {"reply": speech, "response_type": resp.get("response_type"), "conversation_id": conversation_id, "done": done[:10],
+            "error_code": data.get("code") if resp.get("response_type") == "error" else None}
 
 
 async def command(hass: HomeAssistant, voice: Voice, cfg: dict[str, Any], user, text: str, conversation_id: str | None = None,
@@ -364,7 +376,7 @@ async def command(hass: HomeAssistant, voice: Voice, cfg: dict[str, Any], user, 
             ms = int((time.monotonic() - t0) * 1000)
             diag_add(voice.diag, "command", r["response_type"] != "error", ms, None, agent=agent, fallback=i > 0)
             return {"ok": r["response_type"] != "error", "reply": r["reply"], "conversation_id": r["conversation_id"], "agent_used": used,
-                    "fell_back": i > 0, "primary_errors": errors, "response_type": r["response_type"], "ms": ms}
+                    "fell_back": i > 0, "primary_errors": errors, "response_type": r["response_type"], "done": r.get("done") or [], "ms": ms}
         except TimeoutError:
             errors.append({"agent": agent, "error": "timeout"})
         except Exception as err:  # noqa: BLE001 - provider down, key invalid, agent removed

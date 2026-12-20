@@ -1,3 +1,9 @@
+## 0.44.3 — Voice: the app says what was done after a command
+
+**Found from the owner's report:** "turn on the kitchen light" works, but nothing confirms it. Home Assistant's own conversation agent can answer an action with empty speech, so the app showed no answer.
+**Changed:** the conversation answer now also carries the names of what the agent changed (`done`, only when the response type is `action_done`, never on an error). When the agent gave no text, the app shows and speaks "בוצע: <name>." (he/en/ru), or "בוצע." when no names came back. When the agent does give text, that text is used unchanged. (0.44.2, the fallback to the browser recogniser when a pipeline has no speech-to-text, is part of this package; its release job was still queued at GitHub when this was built.)
+**Verified:** 215 Python tests pass (1 new: empty speech with names, de-duplication, a given speech text kept, an error never claims anything was done) and 83 JS tests pass; syntax check of the changed files; the same 2 environment-related Python failures as before. **Not verified:** on a real device with Hebrew speech and the owner's pipeline; what Home Assistant returns in `data.success` for each language and intent (the field is read defensively; if it is empty the generic "בוצע." is shown).
+
 ## 0.44.2 — Voice: a pipeline without speech-to-text falls back to the browser
 
 **Found from the owner's screen:** "משהו השתבש (validation-error: the pipeline does not support speech-to-text)". Home Assistant refused the run because the selected Assist pipeline has no speech-to-text engine; the app only recognised error codes starting with `stt`, so this one was shown as a generic failure instead of using the browser recogniser.

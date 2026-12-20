@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.44.3
+- Voice: after an action the app confirms what was done ("בוצע: אור מטבח"), also spoken, when Home Assistant's agent answers without text.
+
 ## 0.44.2
 - Voice: when the selected Assist pipeline has no speech-to-text, the browser recogniser is used instead of a generic error.
 
