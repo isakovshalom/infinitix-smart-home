@@ -38,7 +38,7 @@ export function weatherHTML(app, cfg) {
   if (!st) return "";
   const temp = st.attributes.temperature;
   const cond = translateState(app.t, st.state) ?? (app._hass.formatEntityState?.(st) ?? st.state);
-  return `<div class="weather" data-weather="${esc(eid)}">${icon("mdi:weather-partly-cloudy", "sensor")}<span>${temp != null ? esc(temp) + esc(st.attributes.temperature_unit || "°") : ""}</span><span class="muted small">${esc(cond)}</span></div>`;
+  return `<button type="button" class="weather" data-weather="${esc(eid)}" data-act="wx-open" aria-haspopup="dialog" aria-label="${esc(app.t("wx_title"))}">${icon("mdi:weather-partly-cloudy", "sensor")}<span>${temp != null ? esc(temp) + esc(st.attributes.temperature_unit || "°") : ""}</span><span class="muted small">${esc(cond)}</span></button>`;
 }
 
 export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {

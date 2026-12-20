@@ -1,3 +1,9 @@
+## 0.45.0 — Weekly weather forecast window
+
+**Requested by the owner:** tap the weather chip on the dashboard to open a floating window with a designed weekly forecast.
+**Changed:** the weather chip is now a button. It opens a window with the current conditions (temperature, condition, humidity, wind, pressure when the entity has them) and seven day rows: day and date (today highlighted), condition icon, chance of rain, low, a temperature-range bar and high. The data is Home Assistant's own daily forecast of the weather entity chosen in the setup (`weather/subscribe_forecast`), updated live while the window is open; entities without a daily forecast show a clear message. Hebrew, English and Russian; keyboard accessible.
+**Verified:** 87 JS tests pass (4 new: rows and today, no-forecast and loading messages, no crash without an entity, forecast text is escaped); syntax checks; the card was rendered in a headless browser with sample data at phone width and looked at (icons there are emoji because Home Assistant's icon element does not exist outside HA). **Not verified:** inside Home Assistant on a real phone and tablet; with the owner's real weather entity (whether it offers a daily forecast, and which fields such as rain probability it fills); dark and glass design templates.
+
 ## 0.44.9 — Uploaded pictures shown first in the picture gallery
 
 **Found from the owner's report:** the "INFINITIX gallery" button must show the pictures he uploaded.

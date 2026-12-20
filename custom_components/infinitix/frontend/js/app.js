@@ -9,6 +9,7 @@ import { makeT, LANGUAGES, RTL_LANGS } from "./i18n.js";
 export const DEVICES = ["mobile", "tablet", "desktop"];
 import { esc, clamp, clone, formatClock, formatDate, greetingKey, domainOf, renumber } from "./util.js";
 import { cardHTML, icon } from "./cards.js";
+import { openWeekly } from "./weekly.js";
 import { homeHTML, roomHTML, roomStateHTML, roomTempText, weatherHTML } from "./dashboard.js";
 import { UNASSIGNED, entitiesOfRoom, visibleRooms, roomName, GROUP_OF_CARD } from "./logic.js";
 import { CARD_TYPES_UI, ROOM_ICONS } from "./constants.js";
@@ -645,6 +646,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("vc-")) return voiceAct(this, act, el);
     if (act.startsWith("vs-")) return voiceSettingsAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);
+    if (act === "wx-open") return openWeekly(this);
     if (act === "wo-more") return whatsOnAct(this, act);
     if (act.startsWith("c-")) return camerasAct(this, act, el);
     if (act.startsWith("sc-")) return scenariosAct(this, act, el);
