@@ -49,7 +49,9 @@ const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 export function stopAudio() { if (current) { current.pause(); current = null; } }
 
 /** Call from a tap/click handler: lets the browser play the spoken answer later, when it arrives from the server. */
+let ctx = null;  // second route: Web Audio, unlocked by the same tap (some WebViews allow it when <audio> is refused)
 export function unlockAudio() {
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume().catch(() => {}); } catch { /* none */ }
   try {
     if (!shared) shared = new Audio();
     if (shared.dataset.unlocked) return;
@@ -65,5 +67,19 @@ export function playUrl(app, url) {
   const a = shared;
   a.src = app._hass.hassUrl ? app._hass.hassUrl(url) : url;
   current = a;
-  return new Promise((resolve, reject) => { a.onended = () => resolve(true); a.onerror = () => reject({ code: "tts_playback" }); a.play().catch((e) => reject({ code: e?.name === "NotAllowedError" ? "tts_blocked" : "tts_playback" })); });
+  return new Promise((resolve, reject) => { a.onended = () => resolve(true); a.onerror = () => reject({ code: "tts_playback" }); a.play().catch(async (e) => {
+    if (e?.name !== "NotAllowedError") return reject({ code: "tts_playback" });
+    try { await playViaContext(a.src, a); resolve(true); } catch { reject({ code: "tts_blocked" }); }
+  }); });
+}
+
+async function playViaContext(src, owner) {
+  if (!ctx || ctx.state !== "running") { try { await ctx?.resume(); } catch { /* blocked */ } }
+  if (!ctx || ctx.state !== "running") throw new Error("blocked");
+  const buf = await ctx.decodeAudioData(await (await fetch(src)).arrayBuffer());
+  await new Promise((done) => {
+    const n = ctx.createBufferSource(); n.buffer = buf; n.connect(ctx.destination); n.onended = () => { delete owner.pause; done(); };
+    owner.pause = () => { try { n.stop(); } catch { /* ended */ } };  // stopAudio() on this element now also stops the Web Audio source
+    n.start();
+  });
 }

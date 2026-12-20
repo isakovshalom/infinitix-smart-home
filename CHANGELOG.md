@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.44.5
+- Voice: spoken answers also play through Web Audio when the browser or the Home Assistant app refuses `<audio>`.
+
 ## 0.44.4
 - Voice: the spoken answer is no longer blocked by the browser's autoplay rule (audio unlocked by the tap that starts listening).
 

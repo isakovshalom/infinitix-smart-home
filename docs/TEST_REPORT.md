@@ -1,3 +1,9 @@
+## 0.44.5 — Voice: second playback route for the Home Assistant app (Android WebView)
+
+**Found from the owner's report:** inside the Home Assistant Android app the spoken answer was still reported as blocked after 0.44.4.
+**Changed:** the same tap also unlocks a Web Audio context; if `<audio>` playback is refused, the answer is fetched, decoded and played through Web Audio. Closing the panel stops either route. The ▶ button stays.
+**Verified:** syntax check; 83 JS tests pass. **Not verified:** on the owner's Android device and the HA app WebView (not reproducible here). It is also not known whether 0.44.4 had finished loading in his app (the app caches the frontend).
+
 ## 0.44.4 — Voice: spoken answer no longer blocked by the browser
 
 **Found from the owner's report:** the panel showed "the browser blocked playback, press ▶". The answer arrives from the server after the tap, and browsers refuse sound that starts outside a tap.
