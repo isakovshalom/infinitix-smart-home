@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.44.9
+- Picture gallery: the pictures you uploaded appear first.
+
 ## 0.44.8
 - Personal scenarios are edited from Settings → Design → My home editing (no ✎ on the dashboard).
 - Picture editor: reuse pictures you already uploaded.

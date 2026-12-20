@@ -190,6 +190,7 @@ export const CSS = `
 .ig-ths { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .ig-th { padding: 0; border: 2px solid var(--ix-border); border-radius: var(--ix-radius-md); overflow: hidden; background: var(--ix-surface); cursor: pointer; text-align: center; font-size: var(--ix-fs-sm); color: var(--ix-text); }
 .ig-th svg { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; } .ig-th.on { border-color: var(--ix-accent); }
+.ig-th .ix-bg { position: relative; display: block; aspect-ratio: 16 / 10; } .ig-th .ix-bg::after { display: none; } .ig-mine-h { margin: 8px 0 6px; font-size: var(--ix-fs-sm); }
 .ig-drop { border: 2px dashed var(--ix-border); border-radius: var(--ix-radius-md); padding: var(--ix-sp-5); text-align: center; }
 .ig-ranges { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 16px; margin-block-start: var(--ix-sp-3); }
 .ig-r { display: grid; gap: 2px; font-size: var(--ix-fs-sm); } .ig-r input { width: 100%; min-height: 32px; }

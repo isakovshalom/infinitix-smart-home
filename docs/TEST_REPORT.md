@@ -1,3 +1,9 @@
+## 0.44.9 — Uploaded pictures shown first in the picture gallery
+
+**Found from the owner's report:** the "INFINITIX gallery" button must show the pictures he uploaded.
+**Changed:** the gallery tab of the picture editor now starts with "My uploaded pictures" (thumbnails of every picture already uploaded for any room or scenario), followed by the built-in drawings. The same row was removed from the "My picture" tab so it is not shown twice. Thumbnail styling added.
+**Verified:** syntax check; 83 JS tests pass; the server side (reuse) is the one tested in 0.44.8. **Not verified:** the look of the thumbnail row on a real phone.
+
 ## 0.44.8 — Personal scenarios edited from Settings; reuse of uploaded pictures
 
 **Found from the owner's report:** (1) a ✎ button was still on personal-scenario tiles; he wants it in Settings under "My home editing" (עריכת הבית שלי); (2) the picture editor's "gallery" only shows the built-in drawings, never the pictures he uploaded.
