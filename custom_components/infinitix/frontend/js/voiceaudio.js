@@ -44,12 +44,26 @@ export async function startMic({ onChunk, onLevel }) {
 }
 
 let current = null;
+let shared = null;  // one element for all speech: once a tap has unlocked it, later answers may play without a new tap
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 export function stopAudio() { if (current) { current.pause(); current = null; } }
+
+/** Call from a tap/click handler: lets the browser play the spoken answer later, when it arrives from the server. */
+export function unlockAudio() {
+  try {
+    if (!shared) shared = new Audio();
+    if (shared.dataset.unlocked) return;
+    shared.src = SILENCE;
+    shared.play().then(() => { shared.dataset.unlocked = "1"; shared.pause(); }).catch(() => {});
+  } catch { /* the answer text is still shown, with a play button */ }
+}
 
 /** Play a Home Assistant TTS URL (relative paths are resolved against the HA base URL). */
 export function playUrl(app, url) {
   stopAudio();
-  const a = new Audio(app._hass.hassUrl ? app._hass.hassUrl(url) : url);
+  if (!shared) shared = new Audio();
+  const a = shared;
+  a.src = app._hass.hassUrl ? app._hass.hassUrl(url) : url;
   current = a;
   return new Promise((resolve, reject) => { a.onended = () => resolve(true); a.onerror = () => reject({ code: "tts_playback" }); a.play().catch((e) => reject({ code: e?.name === "NotAllowedError" ? "tts_blocked" : "tts_playback" })); });
 }

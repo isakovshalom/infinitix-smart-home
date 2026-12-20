@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.44.4
+- Voice: the spoken answer is no longer blocked by the browser's autoplay rule (audio unlocked by the tap that starts listening).
+
 ## 0.44.3
 - Voice: after an action the app confirms what was done ("בוצע: אור מטבח"), also spoken, when Home Assistant's agent answers without text.
 

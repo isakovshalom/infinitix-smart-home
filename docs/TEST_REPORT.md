@@ -1,3 +1,9 @@
+## 0.44.4 — Voice: spoken answer no longer blocked by the browser
+
+**Found from the owner's report:** the panel showed "the browser blocked playback, press ▶". The answer arrives from the server after the tap, and browsers refuse sound that starts outside a tap.
+**Changed:** the tap that starts listening (and the send button) now unlocks one shared audio element with a silent clip; the spoken answer is played on that same element. The ▶ replay button stays as the fallback.
+**Verified:** syntax check of the changed files; 83 JS tests pass. **Not verified:** on a real phone or tablet (Chrome, Safari, the HA app WebView). Some browsers may still block; in that case the ▶ button remains.
+
 ## 0.44.3 — Voice: the app says what was done after a command
 
 **Found from the owner's report:** "turn on the kitchen light" works, but nothing confirms it. Home Assistant's own conversation agent can answer an action with empty speech, so the app showed no answer.

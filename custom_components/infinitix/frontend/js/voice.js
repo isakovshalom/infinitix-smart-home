@@ -5,7 +5,7 @@
 import { esc } from "./util.js";
 import { listenViaPipeline, browserListen, speak, toErr, report } from "./voicepipe.js";
 import { voiceShopping } from "./shopimport.js";
-import { stopAudio } from "./voiceaudio.js";
+import { stopAudio, unlockAudio } from "./voiceaudio.js";
 
 const V = (app) => (app._vc ||= { cfg: null, loading: false, open: false, phase: "idle", heard: "", reply: "", err: null, convId: null, confirm: null, tts: "", ctl: {}, level: 0, typed: "" });
 export const voiceState = V;
@@ -59,6 +59,7 @@ const fail = (app, e) => set(app, { phase: "error", err: toErr(e), heard: V(app)
 
 async function activate(app) {
   const s = V(app), cfg = s.cfg;
+  unlockAudio();
   stopAudio();
   Object.assign(s, { viaBrowser: null, open: true, phase: "listening", heard: "", reply: "", err: null, partial: "", confirm: null, ttsErr: null, ctl: {} });
   app.render();
@@ -130,7 +131,7 @@ export async function voiceAct(app, act, el) {
     case "vc-cancel": return s.ctl.cancel?.();
     case "vc-stop": return s.ctl.stop?.();
     case "vc-replay": return speakQuiet(app, s.lastSpoken || s.reply);
-    case "vc-send": { const text = app._app.querySelector("#vc-in")?.value || ""; return text.trim() ? process(app, text.trim()) : undefined; }
+    case "vc-send": { unlockAudio(); const text = app._app.querySelector("#vc-in")?.value || ""; return text.trim() ? process(app, text.trim()) : undefined; }
     case "vc-yes": return process(app, s.confirm.text, s.confirm.token);
     case "vc-no": return set(app, { phase: "response", reply: app.t("vv_cancelled"), confirm: null });
   }
