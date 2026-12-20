@@ -1,3 +1,9 @@
+## 0.44.7 — Pencil buttons only in Settings; honest picture storage errors
+
+**Found from the owner's report:** (1) pencil buttons floated over every room, scenario and banner on the dashboard; (2) an uploaded picture was gone after a restart.
+**Changed:** (1) the pencil buttons are gone from the dashboard; the pictures are changed only from Settings → Design (room and scenario list, banner, splash), where they already existed. (2) After writing a picture the server now checks both files are on disk and answers with an explicit "storage failed" error (HTTP 507) when the folder is not writable or full, and logs the folder used; before, such a failure appeared as a generic error and the screen could keep showing the local preview.
+**Verified:** 216 Python tests pass (1 new: unwritable storage gives 507 and no entry is stored) plus the same 2 environment-related failures as before; 83 JS tests pass; existing tests cover upload, serving, replace, clear, and that a general settings save keeps the pictures. **Not verified:** the cause of the vanishing picture on the owner's system. The code path stores files in `<config>/infinitix_images` and the list in `.storage/infinitix`; no code path that deletes them on restart was found. It was not reproduced on real HA, and it is not known whether the upload really succeeded (a failed upload could have looked like a saved one).
+
 ## 0.44.6 — Voice: show why the spoken answer is unavailable
 
 **Found from the owner's report:** replaying the answer says "reading aloud is not available" with no reason, so a missing text-to-speech engine in the pipeline cannot be told apart from a failure.

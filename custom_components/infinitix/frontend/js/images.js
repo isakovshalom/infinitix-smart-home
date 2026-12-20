@@ -28,9 +28,10 @@ export function bgHTML(app, key, { kind = null, thumb = true } = {}) {
 
 export const canEdit = (app) => !!app.can?.("design");
 
-/** Pencil button, a sibling of the tile (a button cannot sit inside a button). */
-export function editBtn(app, key, name, kind) {
-  if (!canEdit(app)) return "";
+/** Pencil button, a sibling of the tile (a button cannot sit inside a button).  Only the design settings ask for it (`inSettings`);
+ *  the dashboard tiles stay clean, the pictures are changed from Settings → Design. */
+export function editBtn(app, key, name, kind, inSettings = false) {
+  if (!inSettings || !canEdit(app)) return "";
   return `<button class="ig-edit" data-act="ig-edit" data-ik="${esc(key)}" data-in="${esc(name)}" data-kind="${esc(kind || "")}" aria-label="${esc(app.t("ig_edit"))}" title="${esc(app.t("ig_edit"))}">${icon("mdi:pencil-outline", "generic")}</button>`;
 }
 

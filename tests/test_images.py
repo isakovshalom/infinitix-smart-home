@@ -129,3 +129,16 @@ async def test_subscribers_are_told_when_pictures_change(hass, hass_client, hass
     await c.post("/api/infinitix/image/upload", data=_form())
     ev = await user_ws.receive_json()
     assert ev["type"] == "event" and ev["event"] == {"changed": True}
+
+
+async def test_upload_reports_unwritable_storage_instead_of_pretending(hass, hass_client, tmp_path, monkeypatch):
+    await _setup(hass, tmp_path)
+
+    def boom(blob, dest):
+        raise OSError("read-only file system")
+
+    monkeypatch.setattr(images, "process", boom)
+    r = await (await hass_client()).post("/api/infinitix/image/upload", data=_form())
+    body = await r.json()
+    assert r.status == 507 and body["code"] == "storage_failed" and str(tmp_path) not in str(body)
+    assert "room:living" not in hass.data[DOMAIN]["manager"].data["images"]

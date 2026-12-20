@@ -7,6 +7,7 @@ Who may change them: administrators and users with the INFINITIX `design` permis
 from __future__ import annotations
 
 import io
+import logging
 import re
 import uuid
 from http import HTTPStatus
@@ -21,6 +22,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from . import permissions
 from .const import DOMAIN
 
+_LOGGER = logging.getLogger(__name__)
 SUBDIR = "infinitix_images"
 MAX_BYTES = 12 * 1024 * 1024
 MAX_SIDE, THUMB_SIDE = 1920, 480
@@ -188,9 +190,15 @@ class ImageUploadView(HomeAssistantView):
             return self.json_message("send a JPEG, PNG, WebP or HEIC picture", HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "bad_type")
         try:
             name = await hass.async_add_executor_job(process, blob, folder(hass))
+            if not await hass.async_add_executor_job(lambda: (folder(hass) / f"{name}.webp").is_file() and (folder(hass) / f"{name}_t.webp").is_file()):
+                raise OSError("the picture files are not on disk after writing")
             await set_entry(hass, key, {"file": name, **params})
         except ValueError as err:
             return self.json_message(str(err), HTTPStatus.UNPROCESSABLE_ENTITY, "bad_image")
+        except OSError as err:  # read-only or full storage: say so instead of showing a picture that will vanish
+            _LOGGER.error("INFINITIX could not store the picture for %s in %s: %s", key, folder(hass), err)
+            return self.json_message("the server could not store the picture (storage folder not writable or full); see the Home Assistant log", HTTPStatus.INSUFFICIENT_STORAGE, "storage_failed")
+        _LOGGER.info("INFINITIX stored the picture for %s as %s in %s", key, name, folder(hass))
         return self.json({"key": key, "file": name, **params})
 
 

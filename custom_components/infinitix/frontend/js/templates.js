@@ -35,7 +35,7 @@ function picRows(app) {
     ...((app._quick?.list || []).map((x) => ({ key: `scenario:${x.id}`, name: x.name, kind: null })))];
   return rows.map((x) => {
     const set = !!entryOf(app, x.key);
-    return `<div class="pic-row"><span class="pic-th">${bgHTML(app, x.key, { kind: x.kind || "living" }) || ""}</span><span class="pic-nm">${esc(x.name)}<small class="muted">${esc(t_(app, set))}</small></span>${editBtn(app, x.key, x.name, x.kind).replace("ig-edit", "ig-edit pic-pen")}</div>`;
+    return `<div class="pic-row"><span class="pic-th">${bgHTML(app, x.key, { kind: x.kind || "living" }) || ""}</span><span class="pic-nm">${esc(x.name)}<small class="muted">${esc(t_(app, set))}</small></span>${editBtn(app, x.key, x.name, x.kind, true).replace("ig-edit", "ig-edit pic-pen")}</div>`;
   }).join("");
 }
 const t_ = (app, set) => app.t(set ? "dz_pic_set" : "dz_pic_default");
