@@ -2,7 +2,7 @@
 // Rubik typeface are NOT part of a template - a template only changes surfaces, radius, density and depth.
 import { canEdit, bgHTML, editBtn, entryOf } from "./images.js";
 import { defaultKind } from "./scenes.js";
-import { canArrange, canEditHome, displayName } from "./prefs.js";
+import { canArrange, canEditHome, canScenes, displayName } from "./prefs.js";
 import { esc } from "./util.js";
 import { mapFloors } from "./propmap.js";
 
@@ -78,6 +78,7 @@ export function renderDesignPage(app) {
       <div class="field"><label class="label" for="dz-name">${esc(t("dz_name"))}</label><input id="dz-name" class="input" maxlength="30" value="${esc(app._prefs?.name || "")}" placeholder="${esc(displayName(app))}" data-act="ed-pref" data-k="name"></div>
       <div class="field"><label class="label">${esc(t("dz_mine_tpl"))}</label><select class="input" data-act="ed-pref" data-k="template"><option value="">${esc(t("dz_mine_same"))}</option>${TEMPLATES.map((k) => `<option value="${k}" ${app._prefs?.template === k ? "selected" : ""}>${esc(t(`dz_${k}`))}</option>`).join("")}</select></div>
       ${lookSection(app)}
+      ${canScenes(app) && (app._prefs?.scenes || []).length ? `<h3>${esc(t("dz_my_sc"))}</h3><div class="pic-list">${app._prefs.scenes.map((s) => `<div class="pic-row"><span class="pic-th" aria-hidden="true">${esc(s.icon || "✨")}</span><span class="pic-nm">${esc(s.name)}</span><button class="btn" data-act="ed-sc-edit" data-sid="${esc(s.id)}">${esc(t("ed_edit_sc"))}</button></div>`).join("")}</div>` : ""}
       <div class="row" style="justify-content:flex-start">${canEditHome(app) ? `<button class="btn" data-act="ed-toggle">${esc(t("ed_mode"))}</button>` : ""}<button class="btn" data-act="ed-reset-all">${esc(t("dz_reset"))}</button></div>` : ""}
     ${canEdit(app) ? `<h2>${esc(t("pmp_manage"))}</h2><p class="muted small">${esc(t("pmp_manage_note"))}</p>
       <div class="pic-list">${mapFloors(app).map((f) => `<div class="pic-row"><span class="pic-th">${bgHTML(app, "map:" + f.id, {}) || ""}</span><span class="pic-nm">${esc(f.name || t("pmp_title"))}<small class="muted">${esc(t(entryOf(app, "map:" + f.id) ? "dz_pic_set" : "pmp_auto"))}</small></span>${editBtn(app, "map:" + f.id, f.name || t("pmp_title"), "facade")}</div>`).join("")}</div>

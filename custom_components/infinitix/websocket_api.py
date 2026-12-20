@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import asyncio
+import re
 
 import voluptuous as vol
 
@@ -180,6 +181,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_template_set,
         ws_image_set_scene,
         ws_image_params,
+        ws_image_use_file,
         ws_image_clear,
         ws_image_subscribe,
         ws_prefs_get,
@@ -1671,6 +1673,24 @@ async def ws_image_set_scene(hass, connection, msg) -> None:
         key, scene, params = images.valid_key(msg["key"]), images.valid_scene(msg["scene"]), images.valid_params(msg.get("params"))
         await images.set_entry(hass, key, {"scene": scene, **params})
         _note(hass, connection, "config", "image/set_scene", f"key={key}")
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_image", str(err))
+        return
+    connection.send_result(msg["id"], {"key": key})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/image/use_file", vol.Required("key"): str, vol.Required("file"): str, vol.Optional("params"): dict})
+@_require_perm("design")
+@websocket_api.async_response
+async def ws_image_use_file(hass, connection, msg) -> None:
+    """Reuse a picture that was already uploaded for another room / scenario (no second upload; the file is shared)."""
+    try:
+        key, params = images.valid_key(msg["key"]), images.valid_params(msg.get("params"))
+        name = msg["file"].removesuffix(".webp")
+        if not re.fullmatch(r"[0-9a-f]{32}", name) or not any(isinstance(v, dict) and v.get("file") == name for v in _manager(hass).data.get("images", {}).values()):
+            raise ValueError("this picture is not one of the uploaded pictures")
+        await images.set_entry(hass, key, {"file": name, **params})
+        _note(hass, connection, "config", "image/use_file", f"key={key}")
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_image", str(err))
         return

@@ -86,10 +86,12 @@ function body(app) {
   const kinds = Object.keys(KINDS).map((k) => `<button class="chip ${s.gk === k ? "on" : ""}" data-ig-kind="${k}">${esc(sceneName(k, L))}</button>`).join("");
   const styles = Object.keys(STYLES).map((st) => `<button class="ig-th ${s.sel.scene?.kind === s.gk && s.sel.scene?.style === st ? "on" : ""}" data-ig-pick="${st}" aria-label="${esc(sceneName(st, L))}">${scene(s.gk, st)}<span>${esc(sceneName(st, L))}</span></button>`).join("");
   const gallery = `<div class="ig-kinds">${kinds}</div><div class="ig-ths">${styles}</div><p class="muted small">${esc(t("ig_gal_note"))}</p>`;
+  const mine = [...new Set(Object.values(app._cfg.images || {}).map((v) => v?.file).filter(Boolean))];
+  const mineHTML = mine.length ? `<h3 class="ig-mine-h">${esc(t("ig_mine"))}</h3><div class="ig-ths">${mine.map((f) => `<button class="ig-th ${s.sel.file === f && !s.sel.pending ? "on" : ""}" data-ig-use="${esc(f)}" aria-label="${esc(t("ig_mine"))}"><span class="ix-bg"><img data-img="${esc(f)}_t.webp" alt="" draggable="false"></span></button>`).join("")}</div>` : "";
   const photo = `<div class="ig-drop" data-ig-drop><p>${esc(t("ig_drop"))}</p>
       <div class="row"><label class="btn">${esc(t("ig_upload"))}<input type="file" accept="${ACCEPT}" data-ig-file hidden></label>
       <label class="btn">${esc(t("ig_camera"))}<input type="file" accept="image/*" capture="environment" data-ig-file hidden></label></div>
-      <p class="muted small">${esc(t("ig_limits"))}</p></div>`;
+      <p class="muted small">${esc(t("ig_limits"))}</p></div>${mineHTML}`;
   return `${previewHTML(app)}
     <div class="ig-tabs"><button class="chip ${s.tab === "gallery" ? "on" : ""}" data-ig-tab="gallery">${esc(t("ig_gallery"))}</button><button class="chip ${s.tab === "photo" ? "on" : ""}" data-ig-tab="photo">${esc(t("ig_photo"))}</button></div>
     ${s.tab === "gallery" ? gallery : photo}
@@ -122,6 +124,8 @@ async function save(app, id) {
       form.append("key", s.key); form.append("params", JSON.stringify(s.p)); form.append("file", s.sel.pending);
       const r = await app._hass.fetchWithAuth("/api/infinitix/image/upload", { method: "POST", body: form });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || `${app.t("ig_err")} (${r.status})`);
+    } else if (s.sel.file && s.sel.file !== entryOf(app, s.key)?.file) {
+      await app.callWS({ type: "infinitix/image/use_file", key: s.key, file: s.sel.file, params: s.p });
     } else if (s.sel.scene && (s.sel.scene.kind !== entryOf(app, s.key)?.scene?.kind || s.sel.scene.style !== entryOf(app, s.key)?.scene?.style || !entryOf(app, s.key)?.scene)) {
       await app.callWS({ type: "infinitix/image/set_scene", key: s.key, scene: s.sel.scene, params: s.p });
     } else if (entryOf(app, s.key)) await app.callWS({ type: "infinitix/image/params", key: s.key, params: s.p });
@@ -163,9 +167,10 @@ export function bindEditor(app) {
   o.addEventListener("click", (e) => {
     const s = S(app);
     if (!s || !app._modal) return;
-    const el = e.target.closest("[data-ig-tab],[data-ig-kind],[data-ig-pick]");
+    const el = e.target.closest("[data-ig-tab],[data-ig-kind],[data-ig-pick],[data-ig-use]");
     if (!el) return;
-    if (el.dataset.igTab) s.tab = el.dataset.igTab;
+    if (el.dataset.igUse) { if (s.sel.url) URL.revokeObjectURL(s.sel.url); s.sel = { file: el.dataset.igUse, pending: null, url: null, scene: null }; }
+    else if (el.dataset.igTab) s.tab = el.dataset.igTab;
     else if (el.dataset.igKind) s.gk = el.dataset.igKind;
     else if (el.dataset.igPick) { if (s.sel.url) URL.revokeObjectURL(s.sel.url); s.sel = { file: null, pending: null, url: null, scene: { kind: s.gk, style: el.dataset.igPick } }; }
     redraw(app);

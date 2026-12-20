@@ -142,3 +142,23 @@ async def test_upload_reports_unwritable_storage_instead_of_pretending(hass, has
     body = await r.json()
     assert r.status == 507 and body["code"] == "storage_failed" and str(tmp_path) not in str(body)
     assert "room:living" not in hass.data[DOMAIN]["manager"].data["images"]
+
+
+async def test_an_uploaded_picture_can_be_reused_for_another_room(hass, hass_client, hass_ws_client, tmp_path):
+    await _setup(hass, tmp_path)
+    c, ws = await hass_client(), await hass_ws_client(hass)
+    first = (await (await c.post("/api/infinitix/image/upload", data=_form(key="room:living"))).json())["file"]
+    folder = tmp_path / images.SUBDIR
+    assert (await _call(ws, 1, type="infinitix/image/use_file", key="room:kitchen", file=f"{first}.webp", params={"zoom": 1.2}))["success"]
+    imgs = hass.data[DOMAIN]["manager"].data["images"]
+    assert imgs["room:kitchen"]["file"] == first and imgs["room:kitchen"]["zoom"] == 1.2
+    # clearing one room keeps the file for the other; clearing the last one removes it
+    assert (await _call(ws, 2, type="infinitix/image/clear", key="room:living"))["success"]
+    assert (folder / f"{first}.webp").exists()
+    assert (await _call(ws, 3, type="infinitix/image/clear", key="room:kitchen"))["success"]
+    assert not (folder / f"{first}.webp").exists()
+    # only pictures that really were uploaded can be reused
+    bad = await _call(ws, 4, type="infinitix/image/use_file", key="room:kitchen", file="0" * 32 + ".webp")
+    assert bad["error"]["code"] == "invalid_image"
+    bad = await _call(ws, 5, type="infinitix/image/use_file", key="room:kitchen", file="../../x")
+    assert bad["error"]["code"] == "invalid_image"

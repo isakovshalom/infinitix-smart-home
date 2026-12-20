@@ -150,7 +150,8 @@ async def set_entry(hass: HomeAssistant, key: str, entry: dict[str, Any] | None)
         images[key] = {**entry, "v": int(old.get("v", 0)) + 1}
     await manager.async_save()
     async_dispatcher_send(hass, SIGNAL)  # other open panels re-read the pictures
-    if old.get("file") and (entry is None or entry.get("file") != old.get("file")):
+    still_used = any(isinstance(v, dict) and v.get("file") == old.get("file") for v in images.values())  # a picture may serve several rooms
+    if old.get("file") and not still_used:
         await hass.async_add_executor_job(remove_files, folder(hass), old["file"])
 
 

@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.44.8
+- Personal scenarios are edited from Settings → Design → My home editing (no ✎ on the dashboard).
+- Picture editor: reuse pictures you already uploaded.
+
 ## 0.44.7
 - Dashboard: the pencil buttons on tiles are removed; pictures are changed from Settings → Design.
 - Pictures: the server verifies the files after saving and reports an explicit error when the storage folder cannot be written.

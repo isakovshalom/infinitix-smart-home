@@ -1,3 +1,9 @@
+## 0.44.8 — Personal scenarios edited from Settings; reuse of uploaded pictures
+
+**Found from the owner's report:** (1) a ✎ button was still on personal-scenario tiles; he wants it in Settings under "My home editing" (עריכת הבית שלי); (2) the picture editor's "gallery" only shows the built-in drawings, never the pictures he uploaded.
+**Changed:** (1) the ✎ is gone from the tiles; Settings → Design → "My home editing" now lists the personal scenarios with an edit button each. (2) In the editor, the "My picture" tab now also shows the pictures already uploaded for any room or scenario; one tap uses it for this item (server command `infinitix/image/use_file`, no second upload, needs the design permission). A file can serve several rooms: it is deleted only when the last item using it is cleared or replaced.
+**Verified:** 217 Python tests pass (1 new: reuse, shared file kept until the last use is cleared, unknown or path-like file names refused) plus the same 2 environment-related failures; 83 JS tests pass; syntax check of the changed files. **Not verified:** the look of the new thumbnail row and the settings list on a real phone; the editor's save flow for a reused picture was exercised through the server command, not by tapping in the app.
+
 ## 0.44.7 — Pencil buttons only in Settings; honest picture storage errors
 
 **Found from the owner's report:** (1) pencil buttons floated over every room, scenario and banner on the dashboard; (2) an uploaded picture was gone after a restart.

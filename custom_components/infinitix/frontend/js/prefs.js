@@ -181,7 +181,7 @@ const actsFor = (dom) => (dom === "cover" ? ["open", "close"] : dom === "scene" 
 
 export function myScenesHTML(app) {
   const list = app._prefs?.scenes || [], { t } = app;
-  const tiles = list.map((s) => `<div class="rt-wrap sc-wrap"><button class="scn-tile mine" data-act="ed-sc-run" data-sid="${esc(s.id)}"><span class="scn-ic" aria-hidden="true">${esc(s.icon || "✨")}</span><span class="scn-nm">${esc(s.name)}</span></button>${canScenes(app) ? `<button class="ig-edit" data-act="ed-sc-edit" data-sid="${esc(s.id)}" aria-label="${esc(t("ed_edit_sc"))}">✎</button>` : ""}</div>`).join("");
+  const tiles = list.map((s) => `<div class="rt-wrap sc-wrap"><button class="scn-tile mine" data-act="ed-sc-run" data-sid="${esc(s.id)}"><span class="scn-ic" aria-hidden="true">${esc(s.icon || "✨")}</span><span class="scn-nm">${esc(s.name)}</span></button></div>`).join("");
   return tiles;  // 0.27.0: no "new personal scenario" tile any more; scenarios are added automatically or by the administrator
 }
 
