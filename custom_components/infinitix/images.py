@@ -58,7 +58,7 @@ def valid_scene(raw: Any) -> dict[str, str]:
     if not isinstance(raw, dict):
         raise ValueError("scene must be an object")
     kind, style = raw.get("kind"), raw.get("style")
-    if not isinstance(kind, str) or not re.fullmatch(r"[a-z]{3,12}", kind) or not isinstance(style, str) or not re.fullmatch(r"[a-z]{3,12}", style):
+    if not isinstance(kind, str) or not re.fullmatch(r"[a-z]{2,12}", kind) or not isinstance(style, str) or not re.fullmatch(r"[a-z]{2,12}", style):
         raise ValueError("scene needs a kind and a style")
     return {"kind": kind, "style": style}
 

@@ -166,3 +166,14 @@ async def test_an_uploaded_picture_can_be_reused_for_another_room(hass, hass_cli
     assert bad["error"]["code"] == "invalid_image"
     bad = await _call(ws, 9, type="infinitix/image/use_file", key="room:kitchen", file="../../x")
     assert bad["error"]["code"] == "invalid_image"
+
+
+def test_every_catalog_picture_id_is_accepted_by_the_server():
+    """The catalog ids live in the frontend (scenes.js); a too strict id check once rejected "tv" and the picture could not be saved."""
+    import pathlib
+    import re as _re
+    src = (pathlib.Path(images.__file__).parent / "frontend/js/scenes.js").read_text(encoding="utf-8")
+    ids = _re.findall(r'"(\w+)"', _re.search(r"PRESETS = \[(.*?)\]", src, _re.S).group(1))
+    assert len(ids) >= 19 and "tv" in ids
+    for i in ids:
+        assert images.valid_scene({"kind": "preset", "style": i}) == {"kind": "preset", "style": i}

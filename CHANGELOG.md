@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.53.3
+- Fix: choosing the TV picture from the catalog failed on save with "scene needs a kind and a style" (picture ids of 2 letters were refused).
+
 ## 0.53.2
 - Support for the INFINITIX Pro shell app: its native launch screen is released as soon as INFINITIX is on screen (no effect in browsers or the Home Assistant app).
 

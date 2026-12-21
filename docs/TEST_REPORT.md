@@ -1,3 +1,13 @@
+## 0.53.3 — fix: the TV catalog picture could not be saved
+
+**Found from the owner's screenshot:** saving the TV picture showed the red error "scene needs a kind and a style". Cause: the server accepted picture ids of 3 to 12 letters, and the catalog id "tv" has 2 (present since 0.52.1; my earlier note that all ids pass the check was wrong for "tv").
+
+**Verified**
+- The server now accepts 2 to 12 lowercase letters. A new test reads the catalog ids from `scenes.js` and checks that every one passes the server check (it fails on the old rule). Python: the image tests pass; JS suite unchanged; the same two known environment failures elsewhere.
+
+**Not verified**
+- On the owner's Home Assistant (a restart of Home Assistant is needed because this is a server change).
+
 ## 0.53.2 — lets the INFINITIX Pro app release its launch screen
 
 **Verified**
