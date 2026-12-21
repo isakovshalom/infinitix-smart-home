@@ -95,10 +95,10 @@ async def test_upload_permission_serving_replace_and_clear(hass, hass_client, ha
     pr = await _call(admin_ws, 1, type="infinitix/permissions/set", defaults={"scan": True, "finance": False, "voice": True, "design": True})
     assert pr["success"], pr
     second = (await (await user_c.post("/api/infinitix/image/upload", data=_form(data=_png(800, 600, (200, 50, 50))))).json())["file"]
-    assert second != first and not (folder / f"{first}.webp").exists() and (folder / f"{second}_t.webp").exists()
+    assert second != first and (folder / f"{first}.webp").exists() and (folder / f"{second}_t.webp").exists()  # a replaced picture stays in the library (0.46.2)
     # gallery scene replaces the upload and removes its files; params keep working; clear removes the entry
     assert (await _call(user_ws, 3, type="infinitix/image/set_scene", key="room:living", scene={"kind": "living", "style": "warm"}, params={"zoom": 2}))["success"]
-    assert not (folder / f"{second}.webp").exists()
+    assert (folder / f"{second}.webp").exists()  # clearing a room never destroys the upload
     assert (await _call(user_ws, 4, type="infinitix/image/params", key="room:living", params={"bright": 1.2}))["success"]
     assert (await _call(user_ws, 5, type="infinitix/image/params", key="room:none", params={}))["success"] is False
     cfg = (await _call(user_ws, 6, type="infinitix/get_config"))["result"]["config"]["images"]["room:living"]
@@ -152,13 +152,16 @@ async def test_an_uploaded_picture_can_be_reused_for_another_room(hass, hass_cli
     assert (await _call(ws, 1, type="infinitix/image/use_file", key="room:kitchen", file=f"{first}.webp", params={"zoom": 1.2}))["success"]
     imgs = hass.data[DOMAIN]["manager"].data["images"]
     assert imgs["room:kitchen"]["file"] == first and imgs["room:kitchen"]["zoom"] == 1.2
-    # clearing one room keeps the file for the other; clearing the last one removes it
+    # clearing a room keeps the file: the library still offers it, so it can be given to any room again
     assert (await _call(ws, 2, type="infinitix/image/clear", key="room:living"))["success"]
     assert (folder / f"{first}.webp").exists()
     assert (await _call(ws, 3, type="infinitix/image/clear", key="room:kitchen"))["success"]
-    assert not (folder / f"{first}.webp").exists()
+    assert (folder / f"{first}.webp").exists()
+    lib = await _call(ws, 6, type="infinitix/image/library")
+    assert first in [x["file"] for x in lib["result"]["files"]]
+    assert (await _call(ws, 7, type="infinitix/image/use_file", key="room:garden", file=f"{first}.webp"))["success"]  # nobody uses it now, it can still be assigned
     # only pictures that really were uploaded can be reused
-    bad = await _call(ws, 4, type="infinitix/image/use_file", key="room:kitchen", file="0" * 32 + ".webp")
+    bad = await _call(ws, 8, type="infinitix/image/use_file", key="room:kitchen", file="0" * 32 + ".webp")
     assert bad["error"]["code"] == "invalid_image"
-    bad = await _call(ws, 5, type="infinitix/image/use_file", key="room:kitchen", file="../../x")
+    bad = await _call(ws, 9, type="infinitix/image/use_file", key="room:kitchen", file="../../x")
     assert bad["error"]["code"] == "invalid_image"

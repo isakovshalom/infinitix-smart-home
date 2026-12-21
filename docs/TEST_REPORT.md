@@ -1,3 +1,9 @@
+## 0.46.2 — Uploaded pictures are a library on disk, never deleted silently
+
+**Reported by the owner:** a picture uploaded earlier worked, and after the latest update it is no longer there; asks where to give it to a room again.
+**Root cause: not found.** The code stores each picture as files in the `infinitix_images` folder and a record per room in the INFINITIX settings file; I could not reproduce the loss from the code, and I cannot see the owner's server. **Changed so that a lost record can no longer lose the picture, and so the cause can be seen:** the "My uploaded pictures" row now lists the files that are really on the server's disk (newest 60), not only those a room currently uses, so a picture whose room record is gone can be given to a room again; replacing or clearing a room's picture no longer deletes the file (before, the last room to drop a picture deleted its file); "use this uploaded picture" accepts any file in the library. New read-only command `infinitix/image/library`.
+**Verified:** 221 Python tests pass (images tests updated to the new rule and extended: the library lists the file after the room was cleared, and it can be assigned again) plus the same 2 environment-related failures; 92 JS tests pass; syntax check. **Not verified:** that the owner's earlier picture is still on his disk (it may already have been deleted by the old rule or lost with the settings file); the screen on a real phone. Disk use now only grows (each picture about 100-300 KB); there is no delete button for library pictures yet.
+
 ## 0.46.1 — Bell beside the microphone; "disconnected" wording
 
 **Reported by the owner (screenshot):** the bell was hidden under the microphone button; a device entry said "not responding" instead of "disconnected".

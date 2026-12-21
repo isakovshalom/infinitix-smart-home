@@ -74,7 +74,7 @@ def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = 
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "energy_guard/get", "energy/get",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get",
 })
 
 
@@ -180,6 +180,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_permissions_set,
         ws_template_set,
         ws_image_set_scene,
+        ws_image_library,
         ws_image_params,
         ws_image_use_file,
         ws_image_clear,
@@ -1687,7 +1688,7 @@ async def ws_image_use_file(hass, connection, msg) -> None:
     try:
         key, params = images.valid_key(msg["key"]), images.valid_params(msg.get("params"))
         name = msg["file"].removesuffix(".webp")
-        if not re.fullmatch(r"[0-9a-f]{32}", name) or not any(isinstance(v, dict) and v.get("file") == name for v in _manager(hass).data.get("images", {}).values()):
+        if not re.fullmatch(r"[0-9a-f]{32}", name) or name not in {x["file"] for x in await hass.async_add_executor_job(images.library, images.folder(hass), 500)}:
             raise ValueError("this picture is not one of the uploaded pictures")
         await images.set_entry(hass, key, {"file": name, **params})
         _note(hass, connection, "config", "image/use_file", f"key={key}")
@@ -1695,6 +1696,14 @@ async def ws_image_use_file(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "invalid_image", str(err))
         return
     connection.send_result(msg["id"], {"key": key})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/image/library"})
+@_require_perm("design")
+@websocket_api.async_response
+async def ws_image_library(hass, connection, msg) -> None:
+    """The pictures this home has uploaded (newest first), whichever room or scenario uses them now."""
+    connection.send_result(msg["id"], {"files": await hass.async_add_executor_job(images.library, images.folder(hass))})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/image/params", vol.Required("key"): str, vol.Required("params"): dict})

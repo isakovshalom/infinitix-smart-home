@@ -127,6 +127,21 @@ def remove_files(dest: Path, name: str | None) -> None:
             pass
 
 
+def library(dest: Path, limit: int = 60) -> list[dict[str, Any]]:
+    """Every uploaded picture that is really on disk, newest first.  This is the library the editor offers: it does not depend on
+    which room or scenario currently uses a picture, so an upload can always be given to another place (0.46.2)."""
+    found = []
+    try:
+        for p in dest.glob("*.webp"):
+            name = p.name.removesuffix(".webp")
+            if re.fullmatch(r"[0-9a-f]{32}", name) and (dest / f"{name}_t.webp").is_file():
+                found.append({"file": name, "ts": int(p.stat().st_mtime)})
+    except OSError:
+        return []
+    found.sort(key=lambda x: x["ts"], reverse=True)
+    return found[:limit]
+
+
 def read_file(dest: Path, fname: str) -> bytes | None:
     if not FILE_RE.match(fname):
         return None
@@ -150,9 +165,7 @@ async def set_entry(hass: HomeAssistant, key: str, entry: dict[str, Any] | None)
         images[key] = {**entry, "v": int(old.get("v", 0)) + 1}
     await manager.async_save()
     async_dispatcher_send(hass, SIGNAL)  # other open panels re-read the pictures
-    still_used = any(isinstance(v, dict) and v.get("file") == old.get("file") for v in images.values())  # a picture may serve several rooms
-    if old.get("file") and not still_used:
-        await hass.async_add_executor_job(remove_files, folder(hass), old["file"])
+    # The replaced file stays on disk and in the library (0.46.2): clearing or replacing a room's picture must never destroy an upload.
 
 
 class ImageUploadView(HomeAssistantView):
