@@ -228,6 +228,7 @@ export class InfinitixPanel extends HTMLElement {
     this.classList.toggle("compact", !!P.compact || P.dens === "dense");
     this.classList.toggle("roomy", P.dens === "roomy");
     this.classList.toggle("hc", !!P.hc);
+    this.classList.toggle("home2", P.home2 !== false);
     this.classList.toggle("tpl-soft", tpl === "soft");
     this.classList.toggle("tpl-glass", tpl === "glass");
     this.classList.toggle("tpl-obsidian", tpl === "obsidian" || tpl === "pro");   // PRO shares the obsidian structure, its colours come from tpl-pro

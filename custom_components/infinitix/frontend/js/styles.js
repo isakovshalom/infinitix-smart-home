@@ -1343,4 +1343,22 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 :host(.no-anim) .lt-glow, :host(.no-anim) .cv-blind, :host(.no-anim) .lt-img, :host(.no-anim) .cv-view { animation: none !important; transition: none !important; }
 :host(.reduce-anim) .cv-blind { transition-duration: .3s; animation: none !important; } :host(.reduce-anim) .lt-glow { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .lt-glow, .cv-blind { animation: none !important; transition-duration: .01s !important; } }
+
+/* ---- New home design (host class .home2, switch in the design page): large hero picture, room tiles with pictures, glowing active tab ---- */
+:host(.home2) .hero.hero-img { min-height: 250px; border-radius: 26px; align-items: flex-end; padding: 22px; overflow: hidden; position: relative; isolation: isolate; border: 1px solid var(--ix-border, rgba(103, 232, 249, .18)); }
+:host(.home2) .hero.hero-img::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(to top, rgba(7, 17, 31, .82) 0%, rgba(7, 17, 31, .25) 55%, rgba(7, 17, 31, .5) 100%); }
+:host(.home2) .hero.hero-img > * { position: relative; z-index: 1; }
+:host(.home2) .hero.hero-img > .ix-bg { position: absolute; z-index: 0; }
+:host(.home2) .hero .greet { font-size: clamp(26px, 6.5vw, 38px); letter-spacing: -.01em; }
+:host(.home2) .hero.hero-img .clock { font-weight: 300; }
+:host(.home2) .ix-photo::after { background: none; }
+:host(.home2) .room-tile.has-bg { min-height: 150px; border-radius: 22px; border: 1px solid var(--ix-border, rgba(103, 232, 249, .18)); overflow: hidden; isolation: isolate; box-shadow: 0 10px 26px rgba(2, 6, 24, .18); }
+:host(.home2) .room-tile.has-bg::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(to top, rgba(7, 17, 31, .78), transparent 60%); }
+:host(.home2) .room-tile.has-bg > :not(.ix-bg) { position: relative; z-index: 1; }
+:host(.home2) .room-tile.has-bg .rt-top svg, :host(.home2) .room-tile.has-bg .rt-ic, :host(.home2) .room-tile.has-bg .rt-ic * { color: var(--ix-accent, #00caec); }
+:host(.home2) .room-tile.has-bg .rt-name { font-size: 1.15em; font-weight: 600; }
+:host(.home2) .room-tile.has-bg.on { border-color: var(--ix-accent, #00caec); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ix-accent, #00caec) 55%, transparent), 0 10px 26px rgba(2, 6, 24, .25); }
+:host(.home2) .tab[aria-current="page"] { border-radius: 16px; border-color: var(--ix-accent, #00caec); box-shadow: 0 0 14px color-mix(in srgb, var(--ix-accent, #00caec) 30%, transparent); }
+:host(.home2) .ix-photo > img { transition: transform .6s cubic-bezier(.23, 1, .32, 1); }
+:host(.no-anim.home2) .ix-photo > img { transition: none; }
 `;

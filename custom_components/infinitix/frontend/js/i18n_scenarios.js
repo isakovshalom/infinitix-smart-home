@@ -3,6 +3,7 @@
 
 export const SCENARIO_STRINGS = {
   he: {
+    dz_home2: "עיצוב בית חדש", dz_home2_d: "מסך בית עם תמונה גדולה וחדרים עם תמונות. כבה כדי לחזור לתצוגה הקודמת.",
     dm_device: "תצוגה", dm_dev_auto: "אוטומטי", dm_device_now: "כרגע: {m}",
     dm_lang: "שפה",
     ph_title: "מחירים והיסטוריית קבלות", ph_where: "כאן נשמר כל מה שנסרק מקבלות או הוזן ידנית: המחיר האחרון לכל מוצר (מקובץ לפי מחלקות בסופר) וכל קבלה עם החנות, התאריך והסכום. המחיר מופיע גם ליד המוצר ברשימת הקניות.", ph_summary: "{p} מוצרים, {r} קבלות, סך הכול {total}", ph_tab_products: "מוצרים ומחירים", ph_tab_receipts: "קבלות", ph_search: "חיפוש מוצר", ph_no_match: "לא נמצא מוצר כזה.", ph_empty_products: "עדיין אין מוצרים שמורים. סרקו קבלה או הזינו מחיר ברשימת הקניות.", ph_empty_receipts: "עדיין אין קבלות. אחרי סריקת קבלה ושמירה היא תופיע כאן.", ph_before: "קודם:", ph_n_items: "{n} פריטים", ph_by: "נשמר על ידי {who}", ph_delete: "מחיקת הקבלה (המחירים שנשמרו נשארים)", ph_saved: "נשמרו {n} פריטים מ{store}, סך הכול {total}.", ph_show: "הצגת ההיסטוריה",
@@ -160,6 +161,7 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "הופעל: {name}", sc_quick_failed: "ההפעלה נכשלה",
   },
   en: {
+    dz_home2: "New home design", dz_home2_d: "A home screen with a large picture and rooms with pictures. Turn off to go back to the previous look.",
     dm_device: "Display", dm_dev_auto: "Automatic", dm_device_now: "Now: {m}",
     dm_lang: "Language",
     ph_title: "Prices and receipt history", ph_where: "Everything saved from scanned receipts or typed in: the last paid price of each product (grouped by supermarket section) and every receipt with its store, date and total. The price also shows next to the product on the shopping list.", ph_summary: "{p} products, {r} receipts, {total} in total", ph_tab_products: "Products and prices", ph_tab_receipts: "Receipts", ph_search: "Search a product", ph_no_match: "No such product.", ph_empty_products: "No saved products yet. Scan a receipt or enter a price on the shopping list.", ph_empty_receipts: "No receipts yet. After you scan and save one it appears here.", ph_before: "before:", ph_n_items: "{n} items", ph_by: "Saved by {who}", ph_delete: "Delete this receipt (saved prices stay)", ph_saved: "Saved {n} items from {store}, {total} in total.", ph_show: "Show history",
@@ -317,6 +319,7 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "Ran: {name}", sc_quick_failed: "Could not run it",
   },
   ru: {
+    dz_home2: "Новый дизайн главной", dz_home2_d: "Главный экран с большой картинкой и комнатами с фото. Выключите, чтобы вернуться к прежнему виду.",
     dm_device: "Вид", dm_dev_auto: "Автоматически", dm_device_now: "Сейчас: {m}",
     dm_lang: "Язык",
     ph_title: "Цены и история чеков", ph_where: "Здесь хранится всё, что сохранено из отсканированных чеков или введено вручную: последняя цена каждого товара (по отделам магазина) и каждый чек с магазином, датой и суммой. Цена также видна рядом с товаром в списке покупок.", ph_summary: "Товаров: {p}, чеков: {r}, всего {total}", ph_tab_products: "Товары и цены", ph_tab_receipts: "Чеки", ph_search: "Поиск товара", ph_no_match: "Такого товара нет.", ph_empty_products: "Сохранённых товаров пока нет. Отсканируйте чек или введите цену в списке покупок.", ph_empty_receipts: "Чеков пока нет. После сканирования и сохранения он появится здесь.", ph_before: "раньше:", ph_n_items: "позиций: {n}", ph_by: "Сохранил: {who}", ph_delete: "Удалить чек (сохранённые цены останутся)", ph_saved: "Сохранено позиций: {n}, магазин: {store}, всего {total}.", ph_show: "Показать историю",

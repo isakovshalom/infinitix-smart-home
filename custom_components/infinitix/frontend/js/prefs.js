@@ -158,7 +158,7 @@ export async function editAct(app, act, el) {
     const k = el.dataset.k, v = el.dataset.v ?? el.value;
     return savePrefs(app, (n) => { if (k === "template") n.template = v || null; else if (k === "name") n.name = (el.value || "").trim().slice(0, 30); else if (k === "anim") n.anim = ["full", "reduced", "off"].includes(v) ? v : (el.checked === false ? "off" : "full"); else if (k === "compact") n.compact = !!el.checked;
       else if (k === "csize") n.csize = v; else if (k === "dens") n.dens = v; else if (k === "radius") n.radius = Number(v); else if (k === "shadow") n.shadow = Number(v);
-      else if (k === "fs") n.fs = Number(v); else if (k === "hc") n.hc = !!el.checked; else if (k === "big") n.big = !!el.checked; });
+      else if (k === "fs") n.fs = Number(v); else if (k === "hc") n.hc = !!el.checked; else if (k === "home2") n.home2 = !!el.checked; else if (k === "big") n.big = !!el.checked; });
   }
 }
 

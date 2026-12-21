@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.50.0
+- New home design (design only): large hero picture with a readable overlay, room tiles with pictures and a glowing active room, glowing active tab. Default pictures for the hero, living room and bedroom; a picture set by the user replaces them.
+- Switch "New home design" in the design page (on by default) to go back to the previous look.
+
 ## 0.49.0
 - Design only: light cards show a lamp picture with a warm bloom when on (dimmed when off); shutter cards show a live window whose blind follows the position, with a percentage. Light/dark aware, respects the animation setting and reduced motion. No behaviour changes.
 

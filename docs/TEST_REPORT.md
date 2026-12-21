@@ -1,3 +1,15 @@
+## 0.50.0 — new home design (design only, with an off switch)
+
+**Verified**
+- Only CSS, default pictures and one preference (`home2`, default on) changed; no service call or state logic touched. JS suite passes; Python suite: same two known environment failures.
+- Rendered the hero and two room tiles in headless Chrome (light and dark) with the real stylesheet. All new files parse.
+
+**Not verified**
+- The real home screen inside Home Assistant on a phone/tablet (the check used the real CSS with sample markup, not the full app).
+- The switch in the design page was not exercised in a browser.
+- Default pictures are cropped from the owner's reference image (text and icons painted out); rooms other than living room and bedroom keep their previous look. A picture chosen by the user always wins.
+- The glass quick controls on the hero, home-status bar restyle and bottom navigation redesign are not part of this version.
+
 ## 0.49.0 — picture-led light and shutter cards (design only)
 
 **Verified**

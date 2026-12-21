@@ -59,7 +59,7 @@ function lookSection(app) {
     ${rangeRow(app, t("dz_fs"), "fs", 85, 140, 5, p.fs ?? 100, "%")}
     ${segRow(app, t("dz_anim"), "anim", [["full", t("dz_anim_full")], ["reduced", t("dz_anim_red")], ["off", t("dz_anim_off")]], p.anim || "full")}
     <p class="muted small">${esc(t("dz_anim_note"))}</p>
-    ${swRow(app, t("dz_hc"), t("dz_hc_d"), "hc", p.hc)}${swRow(app, t("dz_big"), t("dz_big_d"), "big", p.big)}
+    ${swRow(app, t("dz_home2"), t("dz_home2_d"), "home2", p.home2 !== false)}${swRow(app, t("dz_hc"), t("dz_hc_d"), "hc", p.hc)}${swRow(app, t("dz_big"), t("dz_big_d"), "big", p.big)}
     <h3>${esc(t("dz_sample"))}</h3>
     <div class="grid lk-sample">${sample(true, "light", t("dz_sample_light"), t("st_on_f") + " · 70%", `<button class="pwr" tabindex="-1"><span>${esc(t("ed_a_off"))}</span></button>`)}${sample(false, "cover", t("dz_sample_blind"), t("close"), "")}</div>`;
 }
