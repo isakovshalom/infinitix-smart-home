@@ -31,10 +31,11 @@ function preview(k) {
 }
 
 function lightRows(app) {
-  return Object.entries(app._cfg.entities || {}).filter(([eid, p]) => eid.startsWith("light.") && !p.hidden).map(([eid, p]) => {
+  const rows = Object.entries(app._cfg.entities || {}).filter(([eid, p]) => (p.card === "light" || (!p.card && eid.startsWith("light."))) && !p.hidden).map(([eid, p]) => {
     const name = p.name || app._hass?.states?.[eid]?.attributes?.friendly_name || eid, key = `light:${eid}`, set = !!entryOf(app, key);
     return `<div class="pic-row"><span class="pic-th">${bgHTML(app, key, { plain: true }) || ""}</span><span class="pic-nm">${esc(name)}<small class="muted">${esc(t_(app, set))}</small></span>${editBtn(app, key, name, "living", true).replace("ig-edit", "ig-edit pic-pen")}</div>`;
   }).join("");
+  return rows || `<p class="muted small">${esc(app.t("dz_lights_none"))}</p>`;
 }
 function picRows(app) {
   const rows = [...(app._cfg.rooms || []).filter((r) => r.id !== "__unassigned__").map((r) => ({ key: `room:${r.id}`, name: r.name || r.id, kind: defaultKind(r.name || "") })),

@@ -1,3 +1,11 @@
+## 0.51.2 — light card pictures list finds every light card
+
+**Verified**
+- Cause found from the owner's screenshot: the list was empty because it filtered by entity name (`light.`) while cards take their type from the card setting (a switch shown as a light was missed). Now it follows the card type; an explanatory line shows when there are none. JS suite passes; Python: same two known environment failures.
+
+**Not verified**
+- Not exercised on the owner's real Home Assistant after the fix.
+
 ## 0.51.1 — splash back to the plain screen; light card pictures editable
 
 **Verified**
