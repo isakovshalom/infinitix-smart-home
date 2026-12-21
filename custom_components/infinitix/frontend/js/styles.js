@@ -1222,4 +1222,7 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 .vc-fab:not(.on) .vc-ring { opacity: 0; }
 :host(.tpl-signature) .topbar .bell, :host(.tpl-signature) .vc-fab { background: linear-gradient(135deg, #00caec, #00b6fe); color: #022; border-color: transparent; }
 :host(.tpl-signature) .vc-fab.on { color: #022; }
+.sheet-x { position: absolute; inset-block-start: 10px; right: 12px; } /* top right corner (physical right, in every language) */
+@media (min-width: 641px) { .sheet-x + div { padding-right: 56px; } }
+@media (max-width: 640px) { .sheet-x { inset-block-start: calc(env(safe-area-inset-top, 0px) + 8px); } }
 `;

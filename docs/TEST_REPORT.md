@@ -1,3 +1,9 @@
+## 0.47.9 — close button of the "lit now" and log sheets at the top right
+
+**Verified (automated):** JS suite 96 passing; syntax of `sheets.js` and `styles.js`.
+
+**Not verified:** the position on a real phone and on a wide screen (the title may sit close to the button there); behaviour when a long log is scrolled (the button scrolls with the content). The picker redesign discussed with the user is not part of this version.
+
 ## 0.47.8 — full-screen sheets on a phone start below the microphone
 
 **Verified (automated):** JS suite 96 passing; syntax of `styles.js`.

@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.47.9
+- The close button of the "lit now" and log sheets sits in the top right corner (beside the microphone row on a phone) instead of dropping below the text.
+
 ## 0.47.8
 - The "lit now" and log sheets on a phone now start below the microphone row, so the title and text are no longer covered by it.
 

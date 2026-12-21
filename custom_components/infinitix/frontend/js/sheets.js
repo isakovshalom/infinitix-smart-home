@@ -99,8 +99,8 @@ export function sheetHTML(app) {
   const { t } = app, log = app._sheet === "log";
   return `<div class="dm-back" data-act="sx-close"></div>
   <section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(t(log ? "lg_title" : "wo_sheet_title"))}">
-    <div class="row spread"><div><h2 style="margin:0">${esc(t(log ? "lg_title" : "wo_sheet_title"))}</h2><p class="muted small" style="margin:2px 0 0">${esc(t(log ? "lg_sub" : "wo_sheet_hint"))}</p></div>
-      <button class="iconbtn" data-act="sx-close" aria-label="${esc(t("close"))}">✕</button></div>
+    <button class="iconbtn sheet-x" data-act="sx-close" aria-label="${esc(t("close"))}">✕</button>
+    <div><h2 style="margin:0">${esc(t(log ? "lg_title" : "wo_sheet_title"))}</h2><p class="muted small" style="margin:2px 0 0">${esc(t(log ? "lg_sub" : "wo_sheet_hint"))}</p></div>
     <div class="sheet-body">${log ? logBody(app) : onBody(app)}</div>
   </section>`;
 }
