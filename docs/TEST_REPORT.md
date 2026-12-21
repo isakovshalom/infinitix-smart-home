@@ -1,3 +1,10 @@
+## 0.45.3 — The screens say INFINITIX, not Home Assistant
+
+**Requested by the owner:** for commercial and licensing reasons the product must not present itself as "Home Assistant".
+**Changed:** in all Hebrew, English and Russian screen texts (about 190 strings, 8 files) "Home Assistant" and "HA" now read INFINITIX; the set-up text shown when adding the integration (strings.json, he, en) and one server error message were changed the same way. Where a plain replacement would have made a privacy or security statement false or empty (for example "the password goes to INFINITIX and is not stored by INFINITIX"), the text now says what is true: the password goes to the system server and is not stored by the app (about 24 such strings were rewritten by hand in the three languages). "Home Assistant OS" became "the system". Technical identifiers (code, API names, the integration domain, file names) and code comments were not changed.
+**Kept on purpose:** the About screen credit ("INFINITIX runs on Home Assistant, a project of the Open Home Foundation; Home Assistant is a trademark of the Open Home Foundation") and `THIRD_PARTY_NOTICES.md`, because they are the licence and trademark attribution. README and docs on GitHub were not changed.
+**Verified:** 89 JS tests pass (1 new: no screen string names Home Assistant or HA, except the About credit); 217 Python tests pass plus the same 2 environment-related failures; syntax and JSON checks. **Not verified:** a read-through of every changed sentence on screen. In technician instructions that point to screens or files that belong to the platform (for example the configuration file, the Energy dashboard, Settings → Dashboards) the text now says INFINITIX or "the system", which is the product's name but not what a technician will see in those places. **Legal:** whether the product may keep the About credit, and whether naming Home Assistant in the README or on GitHub is acceptable, is a question for an open-source lawyer; this report does not decide it.
+
 ## 0.45.2 — "N unavailable": tap to see which devices
 
 **Question from the owner:** what does "4 unavailable" mean.

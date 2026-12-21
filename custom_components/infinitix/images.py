@@ -1,6 +1,6 @@
 """Room / scenario / home pictures (0.14.0, INFINITIX SIGNATURE).
 
-Pictures are stored on the Home Assistant server (not in the browser), optimised to WebP with a thumbnail, and attached to the
+Pictures are stored on the INFINITIX server (not in the browser), optimised to WebP with a thumbnail, and attached to the
 STABLE id of a room or scenario, so they appear on every signed-in device of the household and survive a rename.
 Who may change them: administrators and users with the INFINITIX `design` permission.  Anyone signed in may view them."""
 
@@ -88,7 +88,7 @@ def process(blob: bytes, dest: Path) -> str:
     """Decode, fix orientation, shrink, and write `<id>.webp` + `<id>_t.webp`.  Returns the id.  Raises ValueError for bad pictures."""
     try:
         from PIL import Image, ImageOps, UnidentifiedImageError
-    except ImportError as err:  # pragma: no cover - Home Assistant ships Pillow
+    except ImportError as err:  # pragma: no cover - INFINITIX ships Pillow
         raise ValueError("image support (Pillow) is not available") from err
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS
     try:
@@ -198,7 +198,7 @@ class ImageUploadView(HomeAssistantView):
             return self.json_message(str(err), HTTPStatus.UNPROCESSABLE_ENTITY, "bad_image")
         except OSError as err:  # read-only or full storage: say so instead of showing a picture that will vanish
             _LOGGER.error("INFINITIX could not store the picture for %s in %s: %s", key, folder(hass), err)
-            return self.json_message("the server could not store the picture (storage folder not writable or full); see the Home Assistant log", HTTPStatus.INSUFFICIENT_STORAGE, "storage_failed")
+            return self.json_message("the server could not store the picture (storage folder not writable or full); see the system log", HTTPStatus.INSUFFICIENT_STORAGE, "storage_failed")
         _LOGGER.info("INFINITIX stored the picture for %s as %s in %s", key, name, folder(hass))
         return self.json({"key": key, "file": name, **params})
 

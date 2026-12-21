@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "INFINITIX Smart Home",
-        "description": "This adds the INFINITIX dashboard to Home Assistant.\n\nAfter you finish, open **INFINITIX** in the sidebar. The setup wizard starts automatically and builds the dashboard from your areas and entities. No YAML needed."
+        "description": "This adds the INFINITIX dashboard to your sidebar.\n\nAfter you finish, open **INFINITIX** in the sidebar. The setup wizard starts automatically and builds the dashboard from your areas and entities. No YAML needed."
       }
     },
     "abort": {

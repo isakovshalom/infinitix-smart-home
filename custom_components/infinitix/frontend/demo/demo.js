@@ -1,6 +1,6 @@
 // DEMO MODE: a fake `hass` object so the panel can be opened in a plain browser.
 // Everything here is simulated and clearly marked in the UI (orange banner).
-// It does NOT talk to Home Assistant; real behaviour is verified separately.
+// It does NOT talk to INFINITIX; real behaviour is verified separately.
 import "../infinitix-panel.js";
 
 const fx = await (await fetch(new URL("./fixture.json", import.meta.url))).json();
