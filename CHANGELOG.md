@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.45.1
+- Home: the status chips are a wrapping grid on phones (no sideways swipe, nothing cut off).
+
 ## 0.45.0
 - Dashboard: tap the weather chip for a weekly forecast window.
 

@@ -1,3 +1,9 @@
+## 0.45.1 — "A few things to check": all chips visible without swiping
+
+**Found from the owner's report:** on the phone the status chips (alarm, locks, unavailable devices…) were one sideways-scrolling row and the last ones were cut off.
+**Changed:** on phones the chips are now a two-column grid of equal tiles that wrap; every chip is visible at once, long texts wrap inside their tile, and a lone last chip spans the full width. Tablet and desktop layouts are unchanged.
+**Verified:** syntax check, 87 JS tests; the layout was rendered in a headless browser at 390 px with five chips (including a long text): all visible, two columns, wrapping. **Not verified:** on the owner's phone with his real chips and in the dark / glass templates (the test page had no theme colours).
+
 ## 0.45.0 — Weekly weather forecast window
 
 **Requested by the owner:** tap the weather chip on the dashboard to open a floating window with a designed weekly forecast.

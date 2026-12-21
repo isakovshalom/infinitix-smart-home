@@ -768,11 +768,12 @@ button.st-chip:hover, button.st-chip:focus-visible { border-color: var(--ix-acce
 .mode-mobile .home-main > h2, .mode-tablet .home-main > h2, .mode-desktop .home-main > h2 { font-size: var(--ix-fs-md); color: var(--ix-muted); font-weight: var(--ix-fw-medium); margin-block: var(--ix-sp-5) var(--ix-sp-2); }
 .mode-mobile .home-main > h2.first { margin-block-start: var(--ix-sp-2); }
 
-/* phone: the chips are one swipeable row instead of a tall stack */
+/* phone: every chip is visible at once, in a grid of equal tiles (no sideways swiping) */
 @media (max-width: 899px) {
-  .st-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--ix-sp-5) * -1); padding-inline: var(--ix-sp-5); }
-  .st-chips::-webkit-scrollbar { display: none; }
-  .st-chip { flex: none; }
+  .st-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ix-sp-2); }
+  .st-chip { min-width: 0; justify-content: flex-start; padding-block: 8px; line-height: 1.25; }
+  .st-chip:only-child { grid-column: 1 / -1; }
+  .st-chip:nth-child(odd):last-child { grid-column: 1 / -1; }
   .st-verdict { font-size: 1.6rem; }
 }
 @media (min-width: 900px) { .st-chips { max-width: 760px; } }
