@@ -20,8 +20,8 @@ test("a switch without a chosen picture shows no picture; a light keeps its defa
   const lt = mk("on", {}, "light");
   assert.match(cardHTML(lt.ctx, lt.eid, lt.pref), /lamp-light\.jpg/);
 });
-test("TV picture has no on version: the off picture is used", () => {
+test("TV picture has both versions", () => {
   const images = { "light:switch.spot": { scene: { kind: "preset", style: "tv" } } };
   const on = mk("on", images);
-  assert.match(cardHTML(on.ctx, on.eid, on.pref), /tv_off\.jpg/);
+  assert.match(cardHTML(on.ctx, on.eid, on.pref), /tv_on\.jpg/);
 });

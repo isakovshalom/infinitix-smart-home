@@ -1,3 +1,11 @@
+## 0.53.1 — 7 more catalog pictures, TV now has an on picture
+
+**Verified**
+- 8 off/on pairs added to the INFINITIX catalog (640px JPEG, ~0.9 MB): TV (replaces the earlier off-only picture), Shabbat candles and challah, covered parking, garden path, display cabinet, LED strip, bathroom mirror, guest toilet (19 pictures in total). Names in he/en/ru. The preset ids pass the server's scene-id check (3-12 lowercase letters). JS suite passes (TV test now expects the on picture); Python: same two known environment failures.
+
+**Not verified**
+- Not seen on the owner's Home Assistant; the English and Russian picture names were not reviewed by a native speaker.
+
 ## 0.53.0 — room filter for the light and switch picture list
 
 **Verified**
