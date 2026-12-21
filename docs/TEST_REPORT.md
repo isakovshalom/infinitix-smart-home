@@ -1,3 +1,9 @@
+## 0.45.4 — Notification bell; "unavailable devices" removed from the dashboard
+
+**Requested by the owner:** remove the "N unavailable" chip from the dashboard; add a bell (top bar, at the end side; top of the side rail on wide screens) with a notification centre, a dot on the bell when something new arrives, and no dot once the list has been opened.
+**Changed:** new `bell.js`. Entries are written when a condition starts (alarm triggered, lock jammed, door/window left open, device not answering for over a minute, or unknown 20 s after start) and not repeated while it lasts. The log (last 50) is kept in this device's browser storage only. Opening the list marks all read (the dot disappears) and the list can be cleared. The unavailable chip was removed from the status band and no longer changes the "a few things to check" verdict; unavailable devices now appear as bell entries instead. Texts in he/en/ru.
+**Verified:** 92 JS tests pass (3 new: which conditions become alerts, the one-minute / start-up grace, texts in all languages); syntax check of the changed modules. **Not verified:** how the bell looks and sits on a real phone, tablet and wide screen; behaviour on a real home with real events; that the log survives the Android app's storage clearing. The bell only sees events while the app is open (no server-side history); the log is per device, not shared.
+
 ## 0.45.3 — The screens say INFINITIX, not Home Assistant
 
 **Requested by the owner:** for commercial and licensing reasons the product must not present itself as "Home Assistant".

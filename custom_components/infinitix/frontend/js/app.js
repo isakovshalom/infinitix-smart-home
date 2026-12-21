@@ -10,7 +10,6 @@ export const DEVICES = ["mobile", "tablet", "desktop"];
 import { esc, clamp, clone, formatClock, formatDate, greetingKey, domainOf, renumber } from "./util.js";
 import { cardHTML, icon } from "./cards.js";
 import { openWeekly } from "./weekly.js";
-import { openUnavailable } from "./status.js";
 import { homeHTML, roomHTML, roomStateHTML, roomTempText, weatherHTML } from "./dashboard.js";
 import { UNASSIGNED, entitiesOfRoom, visibleRooms, roomName, GROUP_OF_CARD } from "./logic.js";
 import { CARD_TYPES_UI, ROOM_ICONS } from "./constants.js";
@@ -39,6 +38,7 @@ import { voiceSettingsAct } from "./voicesettings.js";
 import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { refreshStatus } from "./status.js";
+import { bellHTML, openBell, trackAlerts, refreshBell } from "./bell.js";
 import { renderSecretary, secretaryAct } from "./secretary.js";
 import { renderSearch, searchInput } from "./search.js";
 import { loadFloors } from "./floors.js";
@@ -428,7 +428,7 @@ export class InfinitixPanel extends HTMLElement {
     const deskTabs = mode === "desktop" && !rail && !stage;
     const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "energymgmt" || v === "histhealth" || v === "dashmgr" || v === "propmap" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
-    const admin = "";
+    const admin = bellHTML(this);
     const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
     const floating = hideNav ? `<button class="iconbtn floating-nav" data-act="tablet-menu" aria-label="menu">⋯</button>` : "";
     this._app.className = `app lay-${layout} mode-${mode}`;
@@ -439,12 +439,12 @@ export class InfinitixPanel extends HTMLElement {
         <div class="rail-clock" data-clock aria-live="off">${esc(formatClock(now, this.lang))}</div>
         <div class="rail-date" data-date>${esc(formatDate(now, this.lang))}${cfg.home.name ? ` · ${esc(cfg.home.name)}` : ""}</div>
         ${weatherHTML(this, cfg)}
-        <nav class="rail-nav">${homeTab}${roomTabs}</nav><div class="rail-admin">${menu}</div></aside>
+        <nav class="rail-nav">${homeTab}${roomTabs}</nav><div class="rail-admin">${bellHTML(this)}${menu}</div></aside>
         <main class="content layout-rail">${content}</main></div>${floating}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
     }
     if (bar5) { // phone / tablet: slim top bar, navigation at the thumb at the bottom
       const bar = v === "wizard" ? "" : phoneBarHTML(this);
-      return `${banner}<header class="topbar">${brand}</header><main class="content layout-${esc(layout)}">${content}</main>${bar}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
+      return `${banner}<header class="topbar">${brand}${bellHTML(this)}</header><main class="content layout-${esc(layout)}">${content}</main>${bar}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
     }
     const top = hideNav ? "" : `<header class="topbar">${menu}${brand}${nav}${admin}</header>`;
     return `${banner}${top}<main class="content layout-${esc(layout)}">${content}</main>${floating}${drawerHTML(this)}${sheetHTML(this)}${voiceHTML(this)}`;
@@ -521,6 +521,7 @@ export class InfinitixPanel extends HTMLElement {
     }
     refreshWhatsOn(this, this._viewCfg() || this._cfg);
     refreshStatus(this, this._viewCfg() || this._cfg);
+    trackAlerts(this, this._viewCfg() || this._cfg); refreshBell(this);
     if (this._view.name === "energy") refreshEnergy(this);
     refreshShopWidget(this);
     refreshPropMap(this);
@@ -648,7 +649,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("vs-")) return voiceSettingsAct(this, act, el);
     if (act.startsWith("tl-")) return techAct(this, act);
     if (act === "wx-open") return openWeekly(this);
-    if (act === "st-unavail") return openUnavailable(this);
+    if (act === "bell-open") return openBell(this);
     if (act === "wo-more") return whatsOnAct(this, act);
     if (act.startsWith("c-")) return camerasAct(this, act, el);
     if (act.startsWith("sc-")) return scenariosAct(this, act, el);

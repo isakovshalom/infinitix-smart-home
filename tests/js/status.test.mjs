@@ -12,7 +12,7 @@ test("status and room-tile strings exist in he, en and ru", () => {
 
 import { homeStatus } from "../../custom_components/infinitix/frontend/js/status.js";
 
-test("the unavailable chip lists which devices and why", () => {
+test("homeStatus lists which devices are unavailable and why", () => {
   const cfg = { entities: { "light.a": { order: 1, name: "אור סלון", room: "r1" }, "switch.b": { order: 2 }, "sensor.gone": { order: 3 }, "light.ok": { order: 4 } }, rooms: [], _personal: {} };
   const app = { _hass: { states: { "light.a": { state: "unavailable", attributes: {} }, "switch.b": { state: "unavailable", attributes: { friendly_name: "מתג B" } }, "light.ok": { state: "on", attributes: {} } } } };
   const s = homeStatus(app, cfg);

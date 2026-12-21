@@ -36,7 +36,7 @@ export function homeStatus(app, cfg) {
       else if (p.kind === "media") s.media++;
     }
   }
-  s.level = s.alarm === "triggered" || s.jammed ? "alert" : s.locksOpen || s.doorsOpen || s.unavailable ? "notice" : "ok";
+  s.level = s.alarm === "triggered" || s.jammed ? "alert" : s.locksOpen || s.doorsOpen ? "notice" : "ok";
   return s;
 }
 
@@ -57,7 +57,6 @@ export function statusHTML(app, cfg) {
   else if (s.locksOpen) chips.push(chip("warn", "mdi:lock-open", "lock", t("st_locks_open", { n: s.locksOpen }), "nav-security"));
   else if (s.locks) chips.push(chip("", "mdi:lock", "lock", t("st_locks_ok"), "nav-security"));
   if (s.doorsOpen) chips.push(chip("warn", "mdi:door-open", "generic", t("st_doors_open", { n: s.doorsOpen }), "nav-security"));
-  if (s.unavailable) chips.push(chip("warn", "mdi:alert-circle-outline", "generic", t("st_unavail", { n: s.unavailable }), "st-unavail"));
   if (s.lights) chips.push(chip("on", "mdi:lightbulb", "light", t("st_lights_on", { n: s.lights }), "sx-on"));
   else if (s.hasLights) chips.push(chip("", "mdi:lightbulb-outline", "light", t("st_lights_off"), "sx-on"));
   if (s.climate.length) chips.push(chip("on", "mdi:thermostat", "climate", s.climate[0] || t("st_climate"), "sx-on"));

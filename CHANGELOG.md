@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.45.4
+- Notification bell with a log of home alerts; the "unavailable devices" chip removed from the dashboard.
+
 ## 0.45.3
 - Branding: screen texts say INFINITIX instead of Home Assistant / HA (legal credit on the About screen kept).
 
