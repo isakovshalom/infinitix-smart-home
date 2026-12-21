@@ -3,6 +3,7 @@
 // Cards are strings; the panel handles events through data-act attributes.
 
 import { esc, clamp } from "./util.js";
+import { climateBody } from "./climatecard.js";
 
 export const DEFAULT_ICON = {
   light: "mdi:lightbulb", switch: "mdi:toggle-switch-outline", outlet: "mdi:power-socket-eu", cover: "mdi:blinds",
@@ -114,24 +115,8 @@ const BODY = {
     return { body, state: pos != null ? `${stateLabel(ctx, st)} · ${pos}%` : null };
   },
   climate(ctx, eid, st, caps) {
-    const a = st.attributes;
-    const cur = num(a.current_temperature), tgt = num(a.temperature);
     const unit = ctx.hass.config?.unit_system?.temperature || "°C";
-    let body = "";
-    if (caps.includes("target_temperature") && tgt != null) {
-      body += `<div class="stepper"><button class="btn" data-act="temp" data-dir="-1" aria-label="-">−</button>
-        <span class="val" aria-label="${esc(ctx.t("target_temp"))}">${tgt}${esc(unit)}</span>
-        <button class="btn" data-act="temp" data-dir="1" aria-label="+">+</button></div>`;
-    } else if (caps.includes("target_temperature_range") && !caps.includes("target_temperature")) {
-      body += `<div class="card-state">${esc(ctx.t("range_readonly"))}: ${num(a.target_temp_low, "–")}–${num(a.target_temp_high, "–")}${esc(unit)}</div>`;
-    }
-    if (caps.includes("hvac_mode") && Array.isArray(a.hvac_modes)) {
-      body += modePicker(ctx, "hvac_mode", ctx.t("hvac_mode"), a.hvac_modes.map((m) => [m, translateState(ctx.t, m) ?? m]), st.state);
-    }
-    if (caps.includes("fan_mode") && Array.isArray(a.fan_modes)) {
-      body += modePicker(ctx, "fan_mode", ctx.t("fan_mode"), a.fan_modes.map((m) => [m, m]), a.fan_mode);
-    }
-    return { body, state: cur != null ? `${ctx.t("current_temp")}: ${cur}${unit} · ${stateLabel(ctx, st)}` : null };
+    return climateBody(ctx, eid, st, unit, !!ctx.acAdv?.has(eid));
   },
   sensor(ctx, eid, st) {
     const unit = st.attributes.unit_of_measurement;

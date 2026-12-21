@@ -1,7 +1,7 @@
 {
   "domain": "infinitix",
   "name": "INFINITIX Smart Home",
-  "version": "0.47.9",
+  "version": "0.48.0",
   "documentation": "https://github.com/isakovshalom/infinitix-smart-home",
   "issue_tracker": "https://github.com/isakovshalom/infinitix-smart-home/issues",
   "codeowners": [],

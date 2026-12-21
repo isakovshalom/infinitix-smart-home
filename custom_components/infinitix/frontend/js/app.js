@@ -39,6 +39,7 @@ import { techAct, techLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { refreshStatus } from "./status.js";
 import { bellHTML, openBell, trackAlerts, refreshBell } from "./bell.js";
+import { bindClimate, climateAct, acPending } from "./climateact.js";
 import { renderSecretary, secretaryAct } from "./secretary.js";
 import { renderSearch, searchInput } from "./search.js";
 import { loadFloors } from "./floors.js";
@@ -87,7 +88,7 @@ export class InfinitixPanel extends HTMLElement {
     this._app.addEventListener("change", (e) => this._onChange(e));
     this._app.addEventListener("input", (e) => this._onInput(e));
     this._overlay.addEventListener("click", (e) => this._onOverlay(e));
-    bindEditor(this); bindPrefs(this); bindPropMap(this); bindDrag(this); this._prefs = null; this._pedit = false;
+    bindEditor(this); bindPrefs(this); bindPropMap(this); bindDrag(this); bindClimate(this); this._prefs = null; this._pedit = false;
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); }
       else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
@@ -470,7 +471,7 @@ export class InfinitixPanel extends HTMLElement {
   }
 
   _ctx() {
-    return { hass: this._hass, t: this.t, invMap: this._invMap, edit: this._edit && this._view.name === "room" && !this._wiz, inert: this._view.name === "wizard" };
+    return { hass: this._hass, t: this.t, invMap: this._invMap, acAdv: (this._acAdv ||= new Set()), edit: this._edit && this._view.name === "room" && !this._wiz, inert: this._view.name === "wizard" };
   }
 
   _afterRender() {
@@ -516,7 +517,7 @@ export class InfinitixPanel extends HTMLElement {
     const active = this.shadowRoot.activeElement;
     for (const el of this._app.querySelectorAll(".ix-card[data-eid]")) {
       const eid = el.dataset.eid, st = this._hass.states[eid];
-      if (el._st === st || this._drag === eid) continue;
+      if (el._st === st || this._drag === eid || acPending(this, eid, st)) continue;
       // Skip only while a value is being typed or dragged (input/select); a tapped button keeps focus but must still refresh.
       if (active && el.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)) continue;
       this._refreshCard(el, st);
@@ -700,6 +701,7 @@ export class InfinitixPanel extends HTMLElement {
     const eid = card.dataset.eid, domain = domainOf(eid), st = this._hass.states[eid];
     const caps = this._invMap.get(eid)?.capabilities ?? [];
     if (act.startsWith("e-")) return this._editAct(act, eid, card);
+    if (act === "ac-retry") return this.render?.();
     if (!st || st.state === "unavailable") return;
     const a = st.attributes;
     const call = (d, s, data = {}) => this._call(eid, d, s, { entity_id: eid, ...data });
@@ -736,6 +738,7 @@ export class InfinitixPanel extends HTMLElement {
       }
       case "select":
         return el.dataset.kind === "hvac_mode" ? call("climate", "set_hvac_mode", { hvac_mode: el.value }) : call("climate", "set_fan_mode", { fan_mode: el.value });
+      case "ac-power": case "ac-mode": case "ac-fan": case "ac-sel": case "ac-adv": case "ac-step": return climateAct(this, act, el, card, eid, st, call);
       case "activate": return call("scene", "turn_on");
       case "run": return call("script", "turn_on");
       case "media": return call("media_player", el.dataset.svc);

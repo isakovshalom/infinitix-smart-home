@@ -1,3 +1,17 @@
+## 0.48.0 — animated A/C (climate) card, light and dark
+
+**Verified**
+- JS unit tests (`tests/js/climate.test.mjs`): state-to-model mapping, off/unavailable/unknown, Fahrenheit defaults, range-only entities, animation family from real hvac_action, status keys, snap/step/limits, fan-name mapping, dial geometry round trip, turn-on mode choice, debounce, i18n key parity he/en/ru, markup per state. Full JS suite passes.
+- Rendered the card in headless Chrome (light, dark, heat, compact size S, unavailable): layout and colours as designed, no console errors apart from one missing optional resource.
+- Python suite: same two known environment failures as before (`test_alarm_flows`, `test_music_assistant_flow_relay_and_admin_only`).
+
+**Not verified**
+- On a real A/C through Home Assistant (power on/off goes through `set_hvac_mode` when "off" is a listed mode, otherwise `turn_on`/`turn_off`; not tested on real devices).
+- On a real phone or tablet; touch dragging of the dial; animation smoothness on weak devices.
+- Reduced-motion and pause-when-off-screen were written but only checked by reading the code.
+- The unit pictures are the owner's own images (INFINITIX logo only).
+- Technician options (custom background, accent, long press) are not part of this version.
+
 ## 0.47.9 — close button of the "lit now" and log sheets at the top right
 
 **Verified (automated):** JS suite 96 passing; syntax of `sheets.js` and `styles.js`.

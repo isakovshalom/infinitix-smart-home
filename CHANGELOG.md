@@ -3,6 +3,11 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.48.0
+- New animated A/C card: light and dark design, temperature dial with +/- and keyboard, power, modes, fan speeds, collapsible advanced options (swing/preset), banner with status, compact tile for size S.
+- Animations follow the real activity (cooling, heating, drying, fan, auto, off, unavailable); respect the animation setting (full/reduced/off) and the system reduced-motion preference; paused when the card is off screen.
+- Home Assistant stays the source of truth: changes are debounced and reverted with a message if HA does not confirm.
+
 ## 0.47.9
 - The close button of the "lit now" and log sheets sits in the top right corner (beside the microphone row on a phone) instead of dropping below the text.
 
