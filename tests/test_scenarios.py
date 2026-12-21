@@ -340,3 +340,16 @@ def test_alarm_verify_settings_default_on_and_are_validated():
     h = validate_config({"home": {"alarm_verify": False, "alarm_verify_fallback": "block"}})["home"]
     assert h["alarm_verify"] is False and h["alarm_verify_fallback"] == "block"
     assert validate_config({"home": {"alarm_verify_fallback": "nonsense"}})["home"]["alarm_verify_fallback"] == "allow"
+
+
+def test_any_change_trigger_catches_every_press_in_both_directions():
+    """0.47.1: one scenario can react to a button that flips on/off at every press (the free button of a wall switch)."""
+    from custom_components.infinitix.validation import ConfigError, _scenario_trigger
+
+    trig = _scenario_trigger({"type": "state", "entity_id": "switch.free_button", "mode": "changes"})
+    assert trig == {"type": "state", "entity_id": "switch.free_button", "mode": "changes", "value": ""}
+    assert state_crossed(trig, "off", "on") and state_crossed(trig, "on", "off")
+    assert not state_crossed(trig, "on", "on")
+    assert not state_crossed(trig, "unavailable", "on") and not state_crossed(trig, "on", "unavailable") and not state_crossed(trig, None, "on")
+    with pytest.raises(ConfigError):
+        _scenario_trigger({"type": "state", "entity_id": "switch.x", "mode": "sometimes", "value": "on"})

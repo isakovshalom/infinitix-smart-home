@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.47.1
+- Scenarios: clearer state wording and a new "any change" trigger mode (one scenario toggles a group on every button press).
+
 ## 0.47.0
 - Voice: conversation mode, add reminders/tasks/appointments to the secretary, more shopping phrases; three switches in the voice settings.
 

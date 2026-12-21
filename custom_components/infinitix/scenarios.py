@@ -100,6 +100,8 @@ def state_holds(spec: dict[str, Any], raw: str | None) -> bool:
 
 def state_crossed(trigger: dict[str, Any], old: str | None, new: str | None) -> bool:
     """Edge detection for state triggers: fire only when the condition becomes true."""
+    if trigger.get("mode") == "changes":  # any real change; coming back from unavailable / unknown is not a press
+        return old not in UNKNOWN_STATES and new not in UNKNOWN_STATES and old != new
     return state_holds(trigger, new) and not state_holds(trigger, old)
 
 

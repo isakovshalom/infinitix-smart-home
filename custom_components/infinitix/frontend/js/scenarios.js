@@ -114,12 +114,16 @@ function applyRules(app, rules) {
 }
 
 // ------------------------------------------------------------------ text helpers
+/** Plain words for the state picker ("open" and "unlocked" must not both read "open"; "home" is shown in the user's language). */
+const VALUE_KEYS = new Set(["on", "off", "open", "closed", "locked", "unlocked", "home", "not_home"]);
+const valueLabel = (t, v) => (VALUE_KEYS.has(v) ? t(`sc_val_${v}`) : translateState(t, v) ?? v);
 function triggerText(app, tr) {
   const { t } = app;
   if (tr.type === "manual") return t("sc_ev_manual");
   if (tr.type === "time") return t("sc_at_time", { at: tr.at });
   if (tr.type === "state") {
-    const mode = t(`sc_st_${tr.mode}`), val = tr.mode === "equals" ? (translateState(t, tr.value) ?? tr.value) : tr.value;
+    if (tr.mode === "changes") return t("sc_ev_change_text", { dev: devName(app, tr.entity_id) });
+    const mode = t(`sc_st_${tr.mode}`), val = tr.mode === "equals" ? valueLabel(t, tr.value) : tr.value;
     return t("sc_ev_state_text", { dev: devName(app, tr.entity_id), mode, value: val });
   }
   const off = tr.offset_min ? (tr.offset_min > 0 ? t("sc_after", { n: tr.offset_min }) : t("sc_before", { n: -tr.offset_min })) : "";
@@ -145,7 +149,7 @@ const actionText = (app, a) => {
 export const scenarioSummaryText = (app, d) => summary(app, d);
 
 const stateText = (app, spec) => {
-  const { t } = app, val = spec.mode === "equals" ? (translateState(t, spec.value) ?? spec.value) : spec.value;
+  const { t } = app, val = spec.mode === "equals" ? valueLabel(t, spec.value) : spec.value;
   return `${devName(app, spec.entity_id)} ${t(`sc_st_${spec.mode}`)} ${val}`;
 };
 
@@ -262,7 +266,7 @@ function stepWhen(app, d) {
     detail = `<div class="field"><span class="label">${esc(t("sc_off_label"))}</span><div class="row">${[-30, -15, 0, 15, 30].map((n) => `<button class="chip" data-act="sc-offp" data-n="${n}" aria-pressed="${o === n}">${esc(n === 0 ? t("sc_exact") : n > 0 ? t("sc_after", { n }) : t("sc_before", { n: -n }))}</button>`).join("")}
       <input id="sc-off" class="input" type="number" min="-360" max="360" step="1" value="${o}" dir="ltr" style="max-width:100px" aria-label="${esc(t("sc_offset"))}"></div><p class="muted small">${esc(t("sc_offset_hint"))}</p></div>`;
   } else if (kind === "state") {
-    detail = stateEditor(app, tr, "sc-s", t("sc_st_becomes"));
+    detail = stateEditor(app, tr, "sc-s", t("sc_st_becomes"), true);
   }
   const dayChips = [6, 0, 1, 2, 3, 4, 5].map((n) => `<button class="chip" data-act="sc-day" data-n="${n}" aria-pressed="${d.days.includes(n)}">${esc(dayName(app, n))}</button>`).join("");
   const cond = `<div class="field"><span class="label">${esc(t("sc_cond"))}</span>
@@ -278,15 +282,15 @@ function stepWhen(app, d) {
 }
 
 /** Device + comparison + value picker, used for the state trigger and for the extra condition. */
-function stateEditor(app, spec, pre, label) {
+function stateEditor(app, spec, pre, label, allowChange = false) {
   const { t } = app, cfg = cfgOf(app);
   const ents = app._inv.entities.filter((e) => !e.default_hidden && (!cfg || !Object.keys(cfg.entities || {}).length || isIncluded(cfg, e.entity_id)))
     .sort((a, b) => devName(app, a.entity_id).localeCompare(devName(app, b.entity_id)));
   const vals = ["on", "off", "open", "closed", "locked", "unlocked", "home", "not_home"];
   return `<div class="field"><label class="label" for="${pre}ent">${esc(label)}</label><select id="${pre}ent"><option value="">${esc(t("sc_st_pick"))}</option>${ents.map((e) => `<option value="${esc(e.entity_id)}" ${spec.entity_id === e.entity_id ? "selected" : ""}>${esc(devName(app, e.entity_id))}</option>`).join("")}</select></div>
-    <div class="row"><select id="${pre}mode" data-act="sc-smode" data-pre="${pre}" aria-label="${esc(t("sc_st_becomes"))}">${["equals", "above", "below"].map((m) => `<option value="${m}" ${spec.mode === m ? "selected" : ""}>${esc(t(`sc_st_${m}`))}</option>`).join("")}</select>
-    ${spec.mode === "equals" ? `<select id="${pre}val" aria-label="${esc(t("sc_st_value"))}">${vals.map((v) => `<option value="${v}" ${spec.value === v ? "selected" : ""}>${esc(translateState(t, v) ?? v)}</option>`).join("")}</select>`
-      : `<input id="${pre}val" class="input" type="number" step="any" dir="ltr" value="${esc(spec.value)}" aria-label="${esc(t("sc_st_value"))}" style="max-width:120px">`}</div>`;
+    <div class="row"><select id="${pre}mode" data-act="sc-smode" data-pre="${pre}" aria-label="${esc(t("sc_st_becomes"))}">${(allowChange ? ["changes", "equals", "above", "below"] : ["equals", "above", "below"]).map((m) => `<option value="${m}" ${spec.mode === m ? "selected" : ""}>${esc(t(`sc_st_${m}`))}</option>`).join("")}</select>
+    ${spec.mode === "changes" ? "" : spec.mode === "equals" ? `<select id="${pre}val" aria-label="${esc(t("sc_st_value"))}">${vals.map((v) => `<option value="${v}" ${spec.value === v ? "selected" : ""}>${esc(valueLabel(t, v))}</option>`).join("")}</select>`
+      : `<input id="${pre}val" class="input" type="number" step="any" dir="ltr" value="${esc(spec.value)}" aria-label="${esc(t("sc_st_value"))}" style="max-width:120px">`}</div>${spec.mode === "changes" ? `<p class="muted small">${esc(t("sc_st_changes_hint"))}</p>` : ""}`;
 }
 
 function stepFinish(app, d) {
@@ -373,7 +377,7 @@ function validStep(app, d) {
   if (d.step === 1 && d.behavior === "notify") return "";
   if (d.step === 1 && !d.actions.length) return t("sc_need_action");
   if (d.step === 1 && d.actions.some((a) => a.op === "temperature" && a.value == null)) return t("sc_need_action");
-  const bad = (x) => !x.entity_id || x.value === "" || x.value == null;
+  const bad = (x) => !x.entity_id || (x.mode !== "changes" && (x.value === "" || x.value == null));
   if (d.step === 2 && ((d.trigger.type === "state" && bad(d.trigger)) || (d.condition && bad(d.condition)))) return t("sc_need_state");
   return "";
 }

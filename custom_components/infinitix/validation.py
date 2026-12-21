@@ -66,7 +66,7 @@ def _icon(value: Any) -> str | None:
     return text
 
 
-_STATE_MODES = ("equals", "above", "below")
+_STATE_MODES = ("equals", "above", "below", "changes")  # "changes" = any change of the state (a button press, a switch flipped either way); triggers only
 
 
 def _scenario_trigger(raw: Any) -> dict[str, Any]:
@@ -78,6 +78,8 @@ def _scenario_trigger(raw: Any) -> dict[str, Any]:
     if kind == "state":
         mode = raw.get("mode")
         value = str(raw.get("value") if raw.get("value") is not None else "").strip()[:80]
+        if mode == "changes":
+            return {"type": "state", "entity_id": _entity_id(raw.get("entity_id")), "mode": "changes", "value": ""}
         if mode not in _STATE_MODES or not value:
             raise ConfigError("state trigger needs a mode and a value")
         if mode != "equals":
