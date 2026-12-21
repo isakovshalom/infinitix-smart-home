@@ -1192,4 +1192,8 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 .wx-bar i { position: absolute; inset-block: 0; border-radius: 3px; background: linear-gradient(90deg, #00caec, #ffb020); }
 @media (max-width: 420px) { .wx-day { grid-template-columns: minmax(78px, 1.3fr) 28px 54px 26px minmax(36px, 1.4fr) 26px; gap: 6px; padding: 8px; } }
 @media (prefers-reduced-motion: no-preference) { button.weather { transition: transform .15s ease; } button.weather:active { transform: scale(.97); } }
+
+.ua-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-block-size: 55vh; overflow-y: auto; }
+.ua-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: var(--ix-radius-md); background: var(--ix-surface-2); border-inline-start: 4px solid #d98f00; }
+.ua-row code { color: var(--ix-muted); word-break: break-all; }
 `;

@@ -1,3 +1,10 @@
+## 0.45.2 — "N unavailable": tap to see which devices
+
+**Question from the owner:** what does "4 unavailable" mean.
+**Explanation given:** the count is of devices shown in INFINITIX whose state in Home Assistant is "unavailable" (off, no power, no WiFi, empty battery, integration not running), or that Home Assistant no longer knows at all.
+**Changed:** the chip is now a button; it opens a list of those devices (name, room, reason, entity id) with a short explanation in he/en/ru.
+**Verified:** 88 JS tests pass (1 new: the list and the two reasons); syntax checks. **Not verified:** on the owner's phone with his four devices; which four they are.
+
 ## 0.45.1 — "A few things to check": all chips visible without swiping
 
 **Found from the owner's report:** on the phone the status chips (alarm, locks, unavailable devices…) were one sideways-scrolling row and the last ones were cut off.
