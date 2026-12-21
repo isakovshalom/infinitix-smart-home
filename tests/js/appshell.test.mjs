@@ -17,3 +17,12 @@ test("no splash plugin or a failing one never breaks the page", () => {
   assert.equal(hideAppSplash(win("INFINITIXPro/0.1", null)), false);
   assert.equal(hideAppSplash(win("INFINITIXPro/0.1", () => { throw new Error("x"); })), false);
 });
+
+import { isProApp, changeAddressUrl } from "../../custom_components/infinitix/frontend/js/appshell.js";
+test("the Pro app is recognised and knows where its own address screen is", () => {
+  assert.equal(isProApp({ navigator: { userAgent: "x INFINITIXPro/0.1" } }), true);
+  assert.equal(isProApp({ navigator: { userAgent: "Chrome" } }), false);
+  assert.equal(changeAddressUrl({ Capacitor: { getPlatform: () => "ios" } }), "capacitor://localhost/index.html?change=1");
+  assert.equal(changeAddressUrl({ Capacitor: { getPlatform: () => "android" } }), "http://localhost/index.html?change=1");
+  assert.equal(changeAddressUrl({}), "http://localhost/index.html?change=1");
+});

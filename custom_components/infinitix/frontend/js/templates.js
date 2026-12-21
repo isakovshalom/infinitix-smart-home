@@ -5,6 +5,7 @@ import { defaultKind } from "./scenes.js";
 import { canArrange, canEditHome, canScenes, displayName } from "./prefs.js";
 import { esc } from "./util.js";
 import { mapFloors } from "./propmap.js";
+import { isProApp } from "./appshell.js";
 
 export const TEMPLATES = ["classic", "night", "hotel", "signature", "edge", "soft", "glass", "obsidian", "pro"];
 export const templateOf = (cfg) => (TEMPLATES.includes(cfg?.template) ? cfg.template : "classic");
@@ -131,6 +132,7 @@ export function renderDesignPage(app) {
       <button class="btn" data-act="ig-edit" data-ik="home:splash" data-in="${esc(t("dz_splash"))}" data-kind="facade">${esc(t("dz_splash"))}</button></div>
       <h3>${esc(t("dz_rooms_pics"))}</h3><div class="pic-list">${picRows(app)}</div>
       <h3>${esc(t("dz_lights_pics"))}</h3>${lightRows(app)}` : ""}
+    ${isProApp() ? `<h2>${esc(t("pro_app"))}</h2><p class="muted small">${esc(t("pro_addr_note"))}</p><div class="row"><button class="btn" data-act="pro-change">${esc(t("pro_addr"))}</button></div>` : ""}
     <p class="muted small">${esc(t("dz_core_note"))}</p>
     <p class="muted small">${esc(t("dz_fixed"))}</p>
     ${cur === "night" || cur === "edge" || cur === "obsidian" || cur === "pro" ? `<p class="muted small">${esc(t("dz_night_dark"))}</p>` : ""}

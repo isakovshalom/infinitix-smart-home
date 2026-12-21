@@ -5,6 +5,7 @@ export const SCENARIO_STRINGS = {
   he: {
     ig_catalog: "קטלוג INFINITIX", ig_cat_note: "כל תמונה כוללת מצב כבוי ומצב דלוק. כרטיס תאורה מציג את התמונה שמתאימה למצב שלו.",
     dz_lights_none: "אין עדיין כרטיסי תאורה להצגה. מוסיפים כרטיס מסוג תאורה בחדר, והוא יופיע כאן.",
+    pro_app: "אפליקציית INFINITIX Pro", pro_addr: "שינוי כתובת הבית", pro_addr_note: "אפשר להחליף את הכתובת הביתית או החיצונית שהאפליקציה מתחברת אליה.",
     dz_room_none: "ללא חלל", dz_pic_count: "מוצגים {n} מתוך {t}", dz_pic_search: "חיפוש לפי שם", dz_pic_status: "סטטוס תמונה", dz_pic_all: "כל הסטטוסים", dz_pic_none: "בלי תמונה", dz_pic_rooms: "חללים", dz_pic_all_rooms: "הכל", dz_pic_nomatch: "אין התאמות. נקו את החיפוש או בחרו חלל אחר.",
     dz_lights_pics: "תמונות כרטיסי תאורה ומתגים",
     dz_home2: "עיצוב בית חדש", dz_home2_d: "מסך בית עם תמונה גדולה וחדרים עם תמונות. כבה כדי לחזור לתצוגה הקודמת.",
@@ -167,6 +168,7 @@ export const SCENARIO_STRINGS = {
   en: {
     ig_catalog: "INFINITIX catalog", ig_cat_note: "Each picture has an off and an on version. A light card shows the one that matches its state.",
     dz_lights_none: "No light cards yet. Add a card of type light to a room and it will appear here.",
+    pro_app: "INFINITIX Pro app", pro_addr: "Change home address", pro_addr_note: "Change the home-network or outside address the app connects to.",
     dz_room_none: "No room", dz_pic_count: "Showing {n} of {t}", dz_pic_search: "Search by name", dz_pic_status: "Picture status", dz_pic_all: "All statuses", dz_pic_none: "No picture", dz_pic_rooms: "Rooms", dz_pic_all_rooms: "All", dz_pic_nomatch: "No matches. Clear the search or pick another room.",
     dz_lights_pics: "Light and switch card pictures",
     dz_home2: "New home design", dz_home2_d: "A home screen with a large picture and rooms with pictures. Turn off to go back to the previous look.",
@@ -329,6 +331,7 @@ export const SCENARIO_STRINGS = {
   ru: {
     ig_catalog: "Каталог INFINITIX", ig_cat_note: "У каждой картинки есть выключенная и включённая версия. Карточка освещения показывает подходящую.",
     dz_lights_none: "Пока нет карточек освещения. Добавьте карточку типа освещение в комнату, и она появится здесь.",
+    pro_app: "Приложение INFINITIX Pro", pro_addr: "Изменить адрес дома", pro_addr_note: "Можно изменить домашний или внешний адрес, к которому подключается приложение.",
     dz_room_none: "Без комнаты", dz_pic_count: "Показано {n} из {t}", dz_pic_search: "Поиск по названию", dz_pic_status: "Статус картинки", dz_pic_all: "Все статусы", dz_pic_none: "Без картинки", dz_pic_rooms: "Комнаты", dz_pic_all_rooms: "Все", dz_pic_nomatch: "Ничего не найдено. Очистите поиск или выберите другую комнату.",
     dz_lights_pics: "Картинки карточек освещения и выключателей",
     dz_home2: "Новый дизайн главной", dz_home2_d: "Главный экран с большой картинкой и комнатами с фото. Выключите, чтобы вернуться к прежнему виду.",

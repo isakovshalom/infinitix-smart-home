@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.54.0
+- INFINITIX Pro app only: a "Change home address" button in Settings > Design opens the app's address screen.
+
 ## 0.53.4
 - Start-up: the loading placeholder is now the dark branded screen instead of a light blank page (no white flash).
 

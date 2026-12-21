@@ -11,3 +11,11 @@ export function hideAppSplash(win = globalThis) {
   } catch { return false; }
 }
 export const _reset = () => { done = false; };
+
+/** True inside the INFINITIX Pro shell app. */
+export const isProApp = (win = globalThis) => /INFINITIXPro/.test(win.navigator?.userAgent || "");
+/** The app's own address screen (it lives inside the app, not on the home server). */
+export function changeAddressUrl(win = globalThis) {
+  const p = win.Capacitor?.getPlatform?.();
+  return p === "ios" ? "capacitor://localhost/index.html?change=1" : "http://localhost/index.html?change=1";
+}

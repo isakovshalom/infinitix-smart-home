@@ -1,3 +1,11 @@
+## 0.54.0 — "Change home address" button inside the INFINITIX Pro app
+
+**Verified**
+- Settings > Design shows a "Change home address" button only inside the INFINITIX Pro shell app (user agent contains "INFINITIXPro"). It opens the app's own address screen (`http://localhost/index.html?change=1` on Android, `capacitor://localhost/index.html?change=1` on iOS). Texts in he/en/ru. 1 new JS test (app detection and the two address-screen URLs); syntax checks pass; full JS suite passes (118); Python: same two known environment failures. The app side (version 0.2.0 of the INFINITIX Pro app) passed its 4 tests and its Android and iOS CI builds.
+
+**Not verified**
+- On a real phone: that the button brings the owner back to the address screen (navigation from the home page to the app's own page). Nothing changes outside the app.
+
 ## 0.53.4 — no white flash while INFINITIX loads
 
 **Found from the owner's screenshots:** on start a light screen with "…" appeared, then the dark INFINITIX opening screen. Cause: until the configuration arrives INFINITIX drew a light placeholder page.
