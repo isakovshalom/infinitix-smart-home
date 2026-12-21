@@ -136,6 +136,9 @@ export function renderVoiceSettings(app) {
     ${field(t("vv_tts"), sel("tts_entity", c.tts_entity, ttsOpts))}${!s.d.tts.length ? `<p class="muted small">${esc(t("vv_no_tts"))}</p>` : ""}
     ${tts?.voices?.length ? field(t("vv_voice"), sel("tts_voice", c.tts_voice, opt("", c.tts_voice, t("vv_pl_default")) + tts.voices.map((v) => opt(v.id, c.tts_voice, v.name)).join(""))) : ""}
     <label class="row"><input type="checkbox" class="chk" data-act="vs-f" data-path="tts_enabled" ${c.tts_enabled ? "checked" : ""}> ${esc(t("vv_speak"))}</label>
+    <label class="row"><input type="checkbox" class="chk" data-act="vs-f" data-path="continuous" ${c.continuous !== false ? "checked" : ""}> ${esc(t("vv_continuous"))}</label><p class="muted small">${esc(t("vv_continuous_d"))}</p>
+    <label class="row"><input type="checkbox" class="chk" data-act="vs-f" data-path="voice_shopping" ${c.voice_shopping !== false ? "checked" : ""}> ${esc(t("vv_opt_shop"))}</label>
+    <label class="row"><input type="checkbox" class="chk" data-act="vs-f" data-path="voice_secretary" ${c.voice_secretary !== false ? "checked" : ""}> ${esc(t("vv_opt_sec"))}</label><p class="muted small">${esc(t("vv_opt_d"))}</p>
     <h3>${esc(t("vv_pl_title"))}</h3>
     ${field(t("vv_pipeline"), sel("pipeline_id", c.pipeline_id, opt("", c.pipeline_id, t("vv_pl_preferred")) + s.d.pipelines.map((p) => opt(p.id, c.pipeline_id, `${p.name}${p.stt_engine ? "" : ` (${t("vv_pl_nostt")})`}`)).join("")))}
     <div class="row"><button class="btn" data-act="vs-pl-create" ${s.busy ? "disabled" : ""}>+ ${esc(t("vv_pl_create"))}</button></div><p class="muted small">${esc(t("vv_pl_note"))}</p>

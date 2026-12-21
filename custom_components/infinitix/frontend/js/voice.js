@@ -5,6 +5,8 @@
 import { esc } from "./util.js";
 import { listenViaPipeline, browserListen, speak, toErr, report } from "./voicepipe.js";
 import { voiceShopping } from "./shopimport.js";
+import { voiceSecretary } from "./voicesecretary.js";
+import { normalize } from "./shoptext.js";
 import { stopAudio, unlockAudio } from "./voiceaudio.js";
 
 const V = (app) => (app._vc ||= { cfg: null, loading: false, open: false, phase: "idle", heard: "", reply: "", err: null, convId: null, confirm: null, tts: "", ctl: {}, level: 0, typed: "" });
@@ -57,8 +59,20 @@ export function voiceHTML(app) {
 function set(app, patch) { Object.assign(V(app), patch); app.render(); }
 const fail = (app, e) => set(app, { phase: "error", err: toErr(e), heard: V(app).heard });
 
-async function activate(app) {
+const END_WORDS = new Set(["תודה", "תודה רבה", "סיימנו", "סיימתי", "זהו", "די", "עצור", "להתראות", "ביי", "לא תודה", "לא צריך", "thanks", "thank you", "stop", "bye"]);
+const MAX_TURNS = 8; // a conversation without a tap ends by itself after this many answers
+
+/** Conversation mode: after the answer has been spoken, listen again without a tap (see `continuous` in the voice settings). */
+function maybeFollow(app) {
+  const s = V(app), c = s.cfg;
+  if (c?.continuous === false || !c?.tts_enabled || !s.open || s.phase !== "response" || s.ttsErr || (s.turns || 0) >= MAX_TURNS) return;
+  const id = s.reqId;
+  setTimeout(() => { const n = V(app); if (n.open && n.phase === "response" && n.reqId === id) activate(app, true); }, 600);
+}
+
+async function activate(app, follow = false) {
   const s = V(app), cfg = s.cfg;
+  s.turns = follow ? (s.turns || 0) + 1 : 0;
   unlockAudio();
   stopAudio();
   Object.assign(s, { viaBrowser: null, open: true, phase: "listening", heard: "", reply: "", err: null, partial: "", confirm: null, ttsErr: null, ttsDetail: "", ctl: {} });
@@ -77,8 +91,13 @@ async function activate(app) {
         catch (e2) { if (e2.code === "stt_unavailable") throw e; throw e2; }
       } else throw e;
     }
-  } catch (e) { if (e.code === "cancelled") return set(app, { open: false, phase: "idle" }); return fail(app, e); }
-  if (!text.trim()) return fail(app, { code: "nothing_heard" });
+  } catch (e) {
+    if (e.code === "cancelled") return set(app, { open: false, phase: "idle" });
+    if (follow && e.code === "nothing_heard") return set(app, { open: false, phase: "idle" }); // silence ends a conversation quietly
+    return fail(app, e);
+  }
+  if (!text.trim()) return follow ? set(app, { open: false, phase: "idle" }) : fail(app, { code: "nothing_heard" });
+  if (follow && END_WORDS.has(normalize(text))) return set(app, { open: false, phase: "idle" });
   return process(app, text);
 }
 
@@ -88,9 +107,10 @@ export async function process(app, text, confirmToken) {
   set(app, { phase: "thinking", open: true });
   const t0 = performance.now();
   try {
-    const shop = confirmToken ? null : await voiceShopping(app, text, s.reqId, [cfg.name, cfg.wake_phrase]);
+    const shop = confirmToken || cfg.voice_shopping === false ? null : await voiceShopping(app, text, s.reqId, [cfg.name, cfg.wake_phrase]);
+    const sec = shop || confirmToken || cfg.voice_secretary === false ? null : await voiceSecretary(app, text, s.reqId, [cfg.name, cfg.wake_phrase]);
     let reply, ok = true;
-    if (shop) { reply = shop.reply; ok = shop.ok; }
+    if (shop || sec) { const x = shop || sec; reply = x.reply; ok = x.ok; }
     else {
       const limit = ((cfg.conversation?.timeout || 20) * 3 + 8) * 1000;
       const r = await Promise.race([
@@ -107,7 +127,8 @@ export async function process(app, text, confirmToken) {
     }
     report(app, "request", ok, performance.now() - t0);
     set(app, { phase: "response", reply, ttsErr: null });
-    return speakQuiet(app, reply);
+    await speakQuiet(app, reply);
+    return maybeFollow(app);
   } catch (e) {
     const er = toErr(e);
     report(app, "request", false, performance.now() - t0, er.code);

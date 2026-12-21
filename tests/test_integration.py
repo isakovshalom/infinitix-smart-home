@@ -131,3 +131,13 @@ async def test_inventory_filters_by_user_permission(hass, hass_ws_client, hass_r
     msg = await client.receive_json()
     assert msg["success"]  # read-only user can read states, so it sees the entity
     assert "light.visible" in [e["entity_id"] for e in msg["result"]["entities"]]
+
+
+def test_voice_options_default_on_and_can_be_turned_off():
+    from custom_components.infinitix.voice_assistant import public, validate_voice
+
+    cfg = validate_voice({})
+    assert cfg["continuous"] and cfg["voice_shopping"] and cfg["voice_secretary"]
+    off = validate_voice({"continuous": False, "voice_shopping": False, "voice_secretary": False})
+    pub = public(off)
+    assert not pub["continuous"] and not pub["voice_shopping"] and not pub["voice_secretary"]

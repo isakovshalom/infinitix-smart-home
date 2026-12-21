@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.47.0
+- Voice: conversation mode, add reminders/tasks/appointments to the secretary, more shopping phrases; three switches in the voice settings.
+
 ## 0.46.2
 - Picture library: the uploaded pictures are listed from the server disk and are never deleted when a room's picture is replaced or cleared.
 

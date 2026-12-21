@@ -223,8 +223,8 @@ export function validateProposed(it) {
 }
 
 // ---------------------------------------------------------------- spoken "add to the shopping list" detection (shopping only – never used to control devices)
-const SHOP_TARGETS = ["לרשימת הקניות", "לרשימת קניות", "לקניות", "to the shopping list", "to shopping list", "в список покупок"].map(normalize);
-const ADD_VERBS = ["תוסיף", "תוסיפי", "הוסף", "הוסיפי", "תכניס", "תכניסי", "תשים", "שים", "add", "put", "добавь"].map(normalize);
+const SHOP_TARGETS = ["לרשימת הקניות", "לרשימת קניות", "לקניות", "ברשימת הקניות", "ברשימת קניות", "בקניות", "לרשימה של הקניות", "לרשימת הקניות שלי", "to my shopping list", "to the grocery list", "to the shopping list", "to shopping list", "в список покупок"].map(normalize);
+const ADD_VERBS = ["תוסיף", "תוסיפי", "הוסף", "הוסיפי", "תכניס", "תכניסי", "תשים", "שים", "תרשום", "רשום", "תרשמי", "רשמי", "תכתוב", "כתוב", "תכתבי", "כתבי", "תוסיף לי", "תוסיפי לי", "add", "put", "добавь"].map(normalize);
 
 /** The sentence without the assistant's name/wake phrase when it is an "add … to the shopping list" request, else null. */
 export function shoppingVoiceIntent(text, names = []) {
