@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.47.2
+- Fix: the voice assistant button disappeared after 0.47.0 on homes with a voice configuration saved by an older version.
+
 ## 0.47.1
 - Scenarios: clearer state wording and a new "any change" trigger mode (one scenario toggles a group on every button press).
 

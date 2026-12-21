@@ -1,3 +1,9 @@
+## 0.47.2 — The microphone button came back (bug in 0.47.0)
+
+**Reported by the owner (screenshot):** the voice assistant button disappeared from the home screen.
+**Root cause (found in the code, reproduced by a new test):** 0.47.0 added three voice options (`continuous`, `voice_shopping`, `voice_secretary`) and the function that answers "voice settings" for every signed-in user read them with `cfg[...]`. A voice configuration saved by an older version does not contain them, so the call failed with a KeyError, the app received no voice settings and showed no microphone. My 0.47.0 test only used a freshly created configuration, so it did not catch this.
+**Fixed:** missing options now default to on (`cfg.get(...)`). **Verified:** 224 Python tests pass (new: the public voice settings are built from a configuration saved by an older version) plus the same 2 environment-related failures; 96 JS tests pass. **Not verified on the owner's server:** that this is the only reason the button vanished (it matches the symptom and the code path, but his logs were not seen).
+
 ## 0.47.1 — Scenario trigger wording, and "any change" (one button, one scenario)
 
 **Reported by the owner (two screenshots of the "when" step):** the state list read "פתוח" twice (open and unlocked), showed the raw words "home" and "not_home", and "הופך למצב / עולה מעל / יורד מתחת ל" were not clear; wants one free button of a wall switch to toggle a group on every press.

@@ -141,3 +141,14 @@ def test_voice_options_default_on_and_can_be_turned_off():
     off = validate_voice({"continuous": False, "voice_shopping": False, "voice_secretary": False})
     pub = public(off)
     assert not pub["continuous"] and not pub["voice_shopping"] and not pub["voice_secretary"]
+
+
+def test_voice_public_works_on_a_config_saved_by_an_older_version():
+    """0.47.2: a stored config without the 0.47.0 options must not break loading the voice settings (the microphone vanished)."""
+    from custom_components.infinitix.voice_assistant import public, validate_voice
+
+    old = validate_voice({})
+    for k in ("continuous", "voice_shopping", "voice_secretary"):
+        old.pop(k)
+    pub = public(old)
+    assert pub["continuous"] and pub["voice_shopping"] and pub["voice_secretary"]

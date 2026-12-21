@@ -117,7 +117,8 @@ def validate_voice(raw: Any) -> dict[str, Any]:
 
 def public(cfg: dict[str, Any]) -> dict[str, Any]:
     """What every signed-in user may know (no entity lists, no provider internals)."""
-    return {k: cfg[k] for k in ("enabled", "name", "activation", "language", "tts_enabled", "continuous", "voice_shopping", "voice_secretary")} | {
+    # settings added in later versions are missing from a config saved by an older one: they default to on (never a KeyError)
+    return {k: cfg[k] for k in ("enabled", "name", "activation", "language", "tts_enabled")} | {k: bool(cfg.get(k, True)) for k in ("continuous", "voice_shopping", "voice_secretary")} | {
         "pipeline_id": cfg.get("pipeline_id"), "has_wake": bool(cfg["wake_model"]["entity_id"]), "tts_voice": cfg.get("tts_voice")}
 
 
