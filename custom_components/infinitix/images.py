@@ -29,7 +29,7 @@ MAX_SIDE, THUMB_SIDE = 1920, 480
 MAX_PIXELS = 60_000_000  # refuses decompression bombs
 TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 KINDS = ("room", "scenario", "home")
-KEY_RE = re.compile(r"^(room|scenario|home|map):[A-Za-z0-9_.\-]{1,64}$")
+KEY_RE = re.compile(r"^(room|scenario|home|map|light):[A-Za-z0-9_.\-]{1,64}$")
 FILE_RE = re.compile(r"^[0-9a-f]{32}(_t)?\.webp$")
 MAX_ENTRIES = 300
 SIGNAL = "infinitix_images_changed"
@@ -37,7 +37,7 @@ SIGNAL = "infinitix_images_changed"
 
 def valid_key(key: Any) -> str:
     if not isinstance(key, str) or not KEY_RE.match(key):
-        raise ValueError("key must look like room:<id>, scenario:<id>, map:<floor> or home:main")
+        raise ValueError("key must look like room:<id>, scenario:<id>, light:<entity>, map:<floor> or home:main")
     return key
 
 

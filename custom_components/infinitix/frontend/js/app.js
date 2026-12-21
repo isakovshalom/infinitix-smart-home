@@ -472,7 +472,7 @@ export class InfinitixPanel extends HTMLElement {
   }
 
   _ctx() {
-    return { hass: this._hass, t: this.t, invMap: this._invMap, acAdv: (this._acAdv ||= new Set()), edit: this._edit && this._view.name === "room" && !this._wiz, inert: this._view.name === "wizard" };
+    return { hass: this._hass, images: this._cfg?.images, t: this.t, invMap: this._invMap, acAdv: (this._acAdv ||= new Set()), edit: this._edit && this._view.name === "room" && !this._wiz, inert: this._view.name === "wizard" };
   }
 
   _afterRender() {
@@ -558,6 +558,7 @@ export class InfinitixPanel extends HTMLElement {
     const act = this.shadowRoot.activeElement;
     const idx = act && el.contains(act) ? [...el.querySelectorAll("button,[tabindex]")].indexOf(act) : -1;
     el.replaceWith(n);
+    hydrateImages(this, n);
     if (idx >= 0) n.querySelectorAll("button,[tabindex]")[idx]?.focus({ preventScroll: true }); // keep keyboard focus
   }
 

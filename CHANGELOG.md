@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.51.1
+- The opening (splash) screen is back to the plain dark screen with the logo; it no longer shows the new default photo. A picture chosen for it in Settings still works.
+- Settings → Design → "Light card pictures": every light can get its own picture from the existing catalog or an upload, with the same editor as rooms. Without one the default lamp is shown.
+
 ## 0.51.0
 - New home design, part 2 (CSS only): glass bottom bar with a glowing active tab, glass weather pill. Off with the "New home design" switch.
 

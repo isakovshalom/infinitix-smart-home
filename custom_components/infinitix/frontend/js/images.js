@@ -17,9 +17,9 @@ const vars = (p) => `--z:${num(p.zoom, 1)};--x:${num(p.x, 0)};--y:${num(p.y, 0)}
 /** The picture layer of a tile / header.  "" when nothing should be drawn (so the old look is untouched). */
 const PH = (n) => new URL(`../brand/${n}`, import.meta.url).href;
 const DEFAULT_PHOTO = { facade: PH("home-hero.jpg"), living: PH("room-living.jpg"), bedroom: PH("room-bedroom.jpg") };
-export function bgHTML(app, key, { kind = null, thumb = true } = {}) {
+export function bgHTML(app, key, { kind = null, thumb = true, plain = false } = {}) {
   const e = entryOf(app, key);
-  const photo = !e && app._prefs?.home2 !== false ? DEFAULT_PHOTO[kind] : null;   // the new home design ships three pictures (hero, living room, bedroom)
+  const photo = !e && !plain && app._prefs?.home2 !== false ? DEFAULT_PHOTO[kind] : null;   // the new home design ships three pictures (hero, living room, bedroom)
   if (photo) return `<span class="ix-bg ix-photo" aria-hidden="true"><img src="${photo}" alt="" decoding="async" draggable="false"></span>`;
   if (!e && !(kind && app._tpl() === "signature")) return "";
   const p = e || {};

@@ -9,7 +9,7 @@ const LOGO = new URL("../brand/infinitix-logo-dark.png", import.meta.url).href;
 export function showSplash(app) {
   try { if (sessionStorage.getItem("ix_splash") || app._hass.__demo_nosplash) return; sessionStorage.setItem("ix_splash", "1"); } catch { /* storage blocked: show it, it fades by itself */ }
   if (app._wiz) return;
-  const bg = bgHTML(app, "home:splash", { kind: "facade", thumb: false });
+  const bg = bgHTML(app, "home:splash", { kind: "facade", thumb: false, plain: true });
   const el = document.createElement("div");
   el.className = "splash";
   el.setAttribute("role", "presentation");

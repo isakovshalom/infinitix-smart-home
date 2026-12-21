@@ -2,6 +2,7 @@
 // (capabilities come from the backend classification, values from the live state).
 // Cards are strings; the panel handles events through data-act attributes.
 
+import { scene as sceneSvg } from "./scenes.js";
 import { esc, clamp } from "./util.js";
 import { climateBody } from "./climatecard.js";
 
@@ -26,7 +27,15 @@ export function icon(name, type = "generic", cls = "") {
 
 const ASSET = (n) => new URL(`../brand/${n}`, import.meta.url).href;
 /** Decorative lamp picture for light cards (hidden in size S); the glow follows the real state. */
-const lampScene = () => `<div class="lt-scene" aria-hidden="true"><div class="lt-glow"></div><img class="lt-img lt-l" src="${ASSET("lamp-light.jpg")}" alt="" loading="lazy" draggable="false"><img class="lt-img lt-d" src="${ASSET("lamp-dark.jpg")}" alt="" loading="lazy" draggable="false"></div>`;
+const lampScene = (ctx, eid) => {
+  const e = ctx.images?.[`light:${eid}`];   // a picture chosen in Settings > Design (catalog or own upload) replaces the default lamp
+  if (e && (e.file || e.scene)) {
+    const media = e.file ? `<img data-img="${esc(e.file)}_t.webp" alt="" decoding="async" draggable="false">` : sceneSvg(e.scene.kind, e.scene.style);
+    const n = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+    return `<div class="lt-scene lt-custom" aria-hidden="true"><span class="ix-bg" style="--z:${n(e.zoom, 1)};--x:${n(e.x, 0)};--y:${n(e.y, 0)};--b:${n(e.bright, 1)};--o:${n(e.overlay, .35)}">${media}</span><div class="lt-glow"></div></div>`;
+  }
+  return `<div class="lt-scene" aria-hidden="true"><div class="lt-glow"></div><img class="lt-img lt-l" src="${ASSET("lamp-light.jpg")}" alt="" loading="lazy" draggable="false"><img class="lt-img lt-d" src="${ASSET("lamp-dark.jpg")}" alt="" loading="lazy" draggable="false"></div>`;
+};
 /** Live window: the blind comes down over the view as the position drops (100 = open, 0 = closed). */
 const blindScene = (pos, moving) => `<div class="cv-scene" data-move="${moving}" aria-hidden="true"><div class="cv-view" style="background-image:url('${ASSET("shutter-view.jpg")}')"></div><div class="cv-blind"></div><div class="cv-pct" dir="ltr">${Math.round(pos)}<small>%</small></div></div>`;
 
@@ -99,7 +108,7 @@ const BODY = {
         html += slider(ctx, ctx.t("color"), "hue", 0, 360, num(a.hs_color?.[0], 0), 1, "°");
       }
     }
-    return { right: switchBtn(on, "on/off"), body: lampScene() + html };
+    return { right: switchBtn(on, "on/off"), body: lampScene(ctx, eid) + html };
   },
   switch(ctx, eid, st) { return { right: switchBtn(st.state === "on", "on/off"), body: "" }; },
   outlet(ctx, eid, st) { return { right: switchBtn(st.state === "on", "on/off"), body: "" }; },

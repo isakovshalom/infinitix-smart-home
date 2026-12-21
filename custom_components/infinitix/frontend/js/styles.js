@@ -1371,4 +1371,8 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 :host(.home2) .hero-img .weather { background: rgba(7, 17, 31, .42); border-color: rgba(255, 255, 255, .28); }
 :host(.no-anim.home2) .bottombar .tab { transition: none; }
 @media (prefers-reduced-motion: reduce) { :host(.home2) .bottombar .tab { transition: none; } :host(.home2) .bottombar .tab:active { transform: none; } }
+
+.lt-custom { height: 112px; } .lt-custom .ix-bg { border-radius: inherit; transition: filter .5s, opacity .5s; } .lt-custom .ix-bg::after { background: linear-gradient(to top, rgba(2, 6, 24, calc(var(--o, .35) * .6)), transparent); }
+.ix-card[data-card="light"]:not(.is-on) .lt-custom .ix-bg { filter: grayscale(.8) brightness(.6); opacity: .75; }
+.lt-custom .lt-glow { mix-blend-mode: screen; z-index: 1; }
 `;

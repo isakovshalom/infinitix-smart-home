@@ -1,3 +1,13 @@
+## 0.51.1 — splash back to the plain screen; light card pictures editable
+
+**Verified**
+- Python: `light:<entity>` is accepted as a picture key (test extended). JS suite passes; Python suite: same two known environment failures.
+- All changed JS files parse.
+
+**Not verified**
+- Not exercised on a real Home Assistant: choosing a catalog picture or an upload for a light, the refresh of a light card after the picture changes, and the reset to the default lamp.
+- No browser screenshot of the new "Light card pictures" list in Settings → Design.
+
 ## 0.51.0 — new home design, part 2 (CSS only)
 
 **Verified**

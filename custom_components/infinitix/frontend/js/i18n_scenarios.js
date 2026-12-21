@@ -3,6 +3,7 @@
 
 export const SCENARIO_STRINGS = {
   he: {
+    dz_lights_pics: "תמונות כרטיסי תאורה",
     dz_home2: "עיצוב בית חדש", dz_home2_d: "מסך בית עם תמונה גדולה וחדרים עם תמונות. כבה כדי לחזור לתצוגה הקודמת.",
     dm_device: "תצוגה", dm_dev_auto: "אוטומטי", dm_device_now: "כרגע: {m}",
     dm_lang: "שפה",
@@ -161,6 +162,7 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "הופעל: {name}", sc_quick_failed: "ההפעלה נכשלה",
   },
   en: {
+    dz_lights_pics: "Light card pictures",
     dz_home2: "New home design", dz_home2_d: "A home screen with a large picture and rooms with pictures. Turn off to go back to the previous look.",
     dm_device: "Display", dm_dev_auto: "Automatic", dm_device_now: "Now: {m}",
     dm_lang: "Language",
@@ -319,6 +321,7 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "Ran: {name}", sc_quick_failed: "Could not run it",
   },
   ru: {
+    dz_lights_pics: "Картинки карточек освещения",
     dz_home2: "Новый дизайн главной", dz_home2_d: "Главный экран с большой картинкой и комнатами с фото. Выключите, чтобы вернуться к прежнему виду.",
     dm_device: "Вид", dm_dev_auto: "Автоматически", dm_device_now: "Сейчас: {m}",
     dm_lang: "Язык",

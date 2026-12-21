@@ -53,7 +53,7 @@ def test_process_resizes_makes_thumbnail_and_rejects_garbage(tmp_path):
 
 
 def test_key_scene_and_param_validation():
-    assert images.valid_key("room:living") == "room:living" and images.valid_key("scenario:abc-1") == "scenario:abc-1"
+    assert images.valid_key("room:living") == "room:living" and images.valid_key("scenario:abc-1") == "scenario:abc-1" and images.valid_key("light:light.salon") == "light:light.salon"
     for bad in ("room:", "x:1", "room:../etc", "room:a b", 5, None, "room:" + "a" * 65):
         try:
             images.valid_key(bad)

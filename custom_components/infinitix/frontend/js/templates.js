@@ -30,6 +30,12 @@ function preview(k) {
     <span class="tpl-prev-body">${k === "hotel" ? card("100%") + card("100%") : k === "signature" || k === "edge" || k === "soft" || k === "glass" || k === "obsidian" || k === "pro" ? card("100%") + card("48%") + card("48%") : card("48%") + card("48%")}<span style="display:block;height:8px;width:38%;background:#00caec;border-radius:${p.radius}px"></span></span></div>`;
 }
 
+function lightRows(app) {
+  return Object.entries(app._cfg.entities || {}).filter(([eid, p]) => eid.startsWith("light.") && !p.hidden).map(([eid, p]) => {
+    const name = p.name || app._hass?.states?.[eid]?.attributes?.friendly_name || eid, key = `light:${eid}`, set = !!entryOf(app, key);
+    return `<div class="pic-row"><span class="pic-th">${bgHTML(app, key, { plain: true }) || ""}</span><span class="pic-nm">${esc(name)}<small class="muted">${esc(t_(app, set))}</small></span>${editBtn(app, key, name, "living", true).replace("ig-edit", "ig-edit pic-pen")}</div>`;
+  }).join("");
+}
 function picRows(app) {
   const rows = [...(app._cfg.rooms || []).filter((r) => r.id !== "__unassigned__").map((r) => ({ key: `room:${r.id}`, name: r.name || r.id, kind: defaultKind(r.name || "") })),
     ...((app._quick?.list || []).map((x) => ({ key: `scenario:${x.id}`, name: x.name, kind: null })))];
@@ -86,7 +92,8 @@ export function renderDesignPage(app) {
     ${canEdit(app) ? `<h2>${esc(t("dz_pics"))}</h2><div class="row">
       <button class="btn" data-act="ig-edit" data-ik="home:main" data-in="${esc(t("dz_banner"))}" data-kind="facade">${esc(t("dz_banner"))}</button>
       <button class="btn" data-act="ig-edit" data-ik="home:splash" data-in="${esc(t("dz_splash"))}" data-kind="facade">${esc(t("dz_splash"))}</button></div>
-      <h3>${esc(t("dz_rooms_pics"))}</h3><div class="pic-list">${picRows(app)}</div>` : ""}
+      <h3>${esc(t("dz_rooms_pics"))}</h3><div class="pic-list">${picRows(app)}</div>
+      <h3>${esc(t("dz_lights_pics"))}</h3><div class="pic-list">${lightRows(app)}</div>` : ""}
     <p class="muted small">${esc(t("dz_core_note"))}</p>
     <p class="muted small">${esc(t("dz_fixed"))}</p>
     ${cur === "night" || cur === "edge" || cur === "obsidian" || cur === "pro" ? `<p class="muted small">${esc(t("dz_night_dark"))}</p>` : ""}
