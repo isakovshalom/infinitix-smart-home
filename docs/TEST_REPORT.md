@@ -1,3 +1,12 @@
+## 0.52.1 — 7 more catalog pictures
+
+**Verified**
+- Pictures converted and the code parses; JS suite passes; Python suite: same two known environment failures. Style ids fit the server's validation (same mechanism as 0.52.0).
+
+**Not verified**
+- The catalog tab with 12 items was not opened in a browser or on a real Home Assistant.
+- TV: the owner sent only the "off" picture, so the card shows it in both states.
+
 ## 0.52.0 — INFINITIX photo catalog (5 off/on pairs) in the picture editor
 
 **Verified**

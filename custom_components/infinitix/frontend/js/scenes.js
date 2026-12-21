@@ -13,12 +13,13 @@ export const KINDS = {
   balcony: "מרפסת", garden: "גינה", pool: "בריכה", cinema: "חדר קולנוע", entrance: "כניסה", facade: "חזית הבית",
 };
 /** INFINITIX catalog photos: each has an "off" and an "on" picture (a light card shows the one that matches its state). */
-export const PRESETS = ["island", "spots", "outdoor", "stairs", "track"];
-const PRESET_NAME = { he: { island: "אי מטבח", spots: "ספוטים", outdoor: "קיר חיצוני", stairs: "מדרגות", track: "פס מגנטי" },
-  en: { island: "Kitchen island", spots: "Spotlights", outdoor: "Outdoor wall light", stairs: "Stairs", track: "Magnetic track" },
-  ru: { island: "Кухонный остров", spots: "Споты", outdoor: "Уличный светильник", stairs: "Лестница", track: "Магнитный трек" } };
+export const PRESETS = ["island", "spots", "outdoor", "stairs", "track", "pergola", "balcony", "fan", "tv", "lamp", "suite", "laundry"];
+const NO_ON = new Set(["tv"]);   // only an "off" picture exists: the card shows it in both states
+const PRESET_NAME = { he: { island: "אי מטבח", spots: "ספוטים", outdoor: "קיר חיצוני", stairs: "מדרגות", track: "פס מגנטי", pergola: "פרגולה", balcony: "מרפסת", fan: "מאוורר תקרה", tv: "טלוויזיה", lamp: "מנורת לילה", suite: "חדר שינה הורים", laundry: "חדר כביסה" },
+  en: { island: "Kitchen island", spots: "Spotlights", outdoor: "Outdoor wall light", stairs: "Stairs", track: "Magnetic track", pergola: "Pergola", balcony: "Balcony", fan: "Ceiling fan", tv: "TV", lamp: "Bedside lamp", suite: "Primary bedroom", laundry: "Laundry room" },
+  ru: { island: "Кухонный остров", spots: "Споты", outdoor: "Уличный светильник", stairs: "Лестница", track: "Магнитный трек", pergola: "Пергола", balcony: "Балкон", fan: "Потолочный вентилятор", tv: "Телевизор", lamp: "Прикроватная лампа", suite: "Главная спальня", laundry: "Прачечная" } };
 export const presetName = (id, lang) => (PRESET_NAME[lang] || PRESET_NAME.he)[id] || id;
-export const presetUrl = (id, on) => new URL(`../brand/catalog/${PRESETS.includes(id) ? id : "island"}_${on ? "on" : "off"}.jpg`, import.meta.url).href;
+export const presetUrl = (id, on) => new URL(`../brand/catalog/${PRESETS.includes(id) ? id : "island"}_${on && !NO_ON.has(id) ? "on" : "off"}.jpg`, import.meta.url).href;
 let _sid = 0;
 export function scene(kind, style = "modern", opts = {}) {
   if (kind === "preset") return `<img class="scene-photo" src="${presetUrl(style, opts.on !== false)}" alt="" decoding="async" draggable="false">`;
