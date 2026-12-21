@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.47.7
+- The top bar and the side rail show the real INFINITIX logo (dark-surface variant where needed) instead of text with the infinity sign.
+- The microphone and the bell are the same size and use the same colours, taken from the active template (signature: cyan gradient).
+
 ## 0.47.6
 - Voice: if the audio element fails for any reason the answer is retried through Web Audio, and the screen shows the real reason of the failure.
 

@@ -1214,4 +1214,12 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 .ua-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-block-size: 55vh; overflow-y: auto; }
 .ua-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: var(--ix-radius-md); background: var(--ix-surface-2); border-inline-start: 4px solid #d98f00; }
 .ua-row code { color: var(--ix-muted); word-break: break-all; }
+
+/* logo and the two round buttons (microphone, bell): same size and the same colours, taken from the active template */
+.brand-img { display: block; height: 22px; width: auto; max-width: 52vw; }
+.topbar .bell, .vc-fab { background: var(--ix-surface); color: var(--ix-accent); border: 1.5px solid var(--ix-accent); box-shadow: 0 2px 8px rgba(2, 6, 24, .14); }
+.topbar .bell .ico, .vc-fab .vc-mic { color: inherit; }
+.vc-fab:not(.on) .vc-ring { opacity: 0; }
+:host(.tpl-signature) .topbar .bell, :host(.tpl-signature) .vc-fab { background: linear-gradient(135deg, #00caec, #00b6fe); color: #022; border-color: transparent; }
+:host(.tpl-signature) .vc-fab.on { color: #022; }
 `;

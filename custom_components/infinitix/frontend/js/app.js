@@ -429,7 +429,9 @@ export class InfinitixPanel extends HTMLElement {
     const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "energymgmt" || v === "histhealth" || v === "dashmgr" || v === "propmap" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = bellHTML(this);
-    const brand = `<div class="brand"><span class="mark">∞</span><span class="word">INFINITIX</span></div>`;
+    // the real INFINITIX logo (the light-letters file on dark surfaces); plain text only if the image cannot load
+    const logoDark = !!(rail && !hideNav) || this.classList.contains("dark");
+    const brand = `<div class="brand"><img class="brand-img" src="${new URL(`../brand/infinitix-logo${logoDark ? "-dark" : ""}.png`, import.meta.url).href}" alt="INFINITIX" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'INFINITIX'}))"></div>`;
     const floating = hideNav ? `<button class="iconbtn floating-nav" data-act="tablet-menu" aria-label="menu">⋯</button>` : "";
     this._app.className = `app lay-${layout} mode-${mode}`;
 

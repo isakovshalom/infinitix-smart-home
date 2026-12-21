@@ -1,3 +1,9 @@
+## 0.47.7 — real logo in the top bar, microphone and bell in matching colours
+
+**Verified (automated):** JS suite 96 passing; ES-module syntax of `app.js` and `styles.js`; the two logo files used (`brand/infinitix-logo.png`, `-dark.png`) exist in the package.
+
+**Not verified:** how the logo and the two buttons look on a real phone, in each template (light, night, hotel, pro, signature, edge) and in dark mode; the logo height (22 px) on small screens; the fallback text if the image fails to load.
+
 ## 0.47.6 — voice playback: fallback and real error reason
 
 **Verified (automated):** JS suite 96 passing; ES-module syntax. Python: same 2 known environment failures as before, nothing new.
