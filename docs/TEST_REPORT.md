@@ -1,3 +1,13 @@
+## 0.53.4 — no white flash while INFINITIX loads
+
+**Found from the owner's screenshots:** on start a light screen with "…" appeared, then the dark INFINITIX opening screen. Cause: until the configuration arrives INFINITIX drew a light placeholder page.
+
+**Verified**
+- While loading, INFINITIX now draws the same dark branded screen as the opening screen (logo and thin bar), so the two blend into one. In the INFINITIX Pro app the native launch screen is released as soon as this screen is up. A headless Chrome render of the dark loading screen looks right; syntax check passes; full JS suite passes (117); Python: same two known environment failures.
+
+**Not verified**
+- On the owner's phone. The very first moment, before INFINITIX has started at all, belongs to Home Assistant (its own page) and cannot be changed from INFINITIX; in the Home Assistant app a short light frame there may remain. In the INFINITIX Pro app the native launch screen covers it.
+
 ## 0.53.3 — fix: the TV catalog picture could not be saved
 
 **Found from the owner's screenshot:** saving the TV picture showed the red error "scene needs a kind and a style". Cause: the server accepted picture ids of 3 to 12 letters, and the catalog id "tv" has 2 (present since 0.52.1; my earlier note that all ids pass the check was wrong for "tv").

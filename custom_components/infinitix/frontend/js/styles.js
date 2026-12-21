@@ -169,6 +169,7 @@ export const CSS = `
 .splash-logo { width: min(280px, 62vw); height: auto; }
 .splash-t { color: #9fb4cc; letter-spacing: .08em; font-size: var(--ix-fs-sm); }
 .splash-bar { width: 140px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .15); overflow: hidden; } .splash-bar i { display: block; height: 100%; width: 100%; background: #00caec; transform-origin: left; }
+.splash.boot { cursor: default; }
 .splash.out { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .splash { transition: opacity .5s; } .splash-logo { animation: spIn .9s cubic-bezier(.2, .7, .2, 1) both; } .splash-bar i { animation: spBar 1.6s ease-out both; } }
 @keyframes spIn { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: none; } }
