@@ -138,6 +138,7 @@ def test_voice_options_default_on_and_can_be_turned_off():
 
     cfg = validate_voice({})
     assert cfg["continuous"] and cfg["voice_shopping"] and cfg["voice_secretary"]
+    assert cfg["speaker_boost"] and public(validate_voice({"speaker_boost": False}))["speaker_boost"] is False
     off = validate_voice({"continuous": False, "voice_shopping": False, "voice_secretary": False})
     pub = public(off)
     assert not pub["continuous"] and not pub["voice_shopping"] and not pub["voice_secretary"]

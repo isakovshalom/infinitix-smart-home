@@ -36,7 +36,7 @@ def default_voice() -> dict[str, Any]:
         "enabled": False, "name": "INFINITIX", "activation": "button", "wake_phrase": "",
         "wake_model": {"entity_id": None, "wake_word_id": None}, "language": "he",
         "conversation": {"agent_id": None, "secondary_agent_id": None, "native_fallback": True, "timeout": 20},
-        "pipeline_id": None, "stt_entity": None, "tts_entity": None, "tts_voice": None, "tts_enabled": True, "continuous": True, "voice_shopping": True, "voice_secretary": True,
+        "pipeline_id": None, "stt_entity": None, "tts_entity": None, "tts_voice": None, "tts_enabled": True, "continuous": True, "voice_shopping": True, "voice_secretary": True, "speaker_boost": True,
         "satellites": [], "test_entity": None, "confirm": dict(DEFAULT_POLICY),
     }
 
@@ -102,6 +102,7 @@ def validate_voice(raw: Any) -> dict[str, Any]:
     out["tts_enabled"] = bool(raw.get("tts_enabled", True))
     out["voice_shopping"] = bool(raw.get("voice_shopping", True))  # "add X to the shopping list" by voice
     out["voice_secretary"] = bool(raw.get("voice_secretary", True))  # reminders / tasks / appointments by voice
+    out["speaker_boost"] = bool(raw.get("speaker_boost", True))  # phone loudspeaker fix: no echo cancellation + short pause before the answer
     out["continuous"] = bool(raw.get("continuous", True))  # conversation mode: listen again after a spoken answer
     sats = raw.get("satellites", [])
     if not isinstance(sats, list) or len(sats) > 20 or any(not isinstance(s, str) or not _ENTITY.match(s) for s in sats):
@@ -118,7 +119,7 @@ def validate_voice(raw: Any) -> dict[str, Any]:
 def public(cfg: dict[str, Any]) -> dict[str, Any]:
     """What every signed-in user may know (no entity lists, no provider internals)."""
     # settings added in later versions are missing from a config saved by an older one: they default to on (never a KeyError)
-    return {k: cfg[k] for k in ("enabled", "name", "activation", "language", "tts_enabled")} | {k: bool(cfg.get(k, True)) for k in ("continuous", "voice_shopping", "voice_secretary")} | {
+    return {k: cfg[k] for k in ("enabled", "name", "activation", "language", "tts_enabled")} | {k: bool(cfg.get(k, True)) for k in ("continuous", "voice_shopping", "voice_secretary", "speaker_boost")} | {
         "pipeline_id": cfg.get("pipeline_id"), "has_wake": bool(cfg["wake_model"]["entity_id"]), "tts_voice": cfg.get("tts_voice")}
 
 

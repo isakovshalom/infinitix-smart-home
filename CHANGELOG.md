@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.47.5
+- Voice: new switch "better playback on the phone loudspeaker" (technician: voice assistant, on by default). Experimental fix for answers that are silent on the phone speaker but audible over Bluetooth.
+
 ## 0.47.4
 - Scenarios: the trigger type is chosen with four cards (title + meaning) instead of a dropdown.
 - The voice assistant button (and the bell next to it) now appears on every screen, not only on the home screen.

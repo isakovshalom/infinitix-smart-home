@@ -7,7 +7,7 @@ import { listenViaPipeline, browserListen, speak, toErr, report } from "./voicep
 import { voiceShopping } from "./shopimport.js";
 import { voiceSecretary } from "./voicesecretary.js";
 import { normalize } from "./shoptext.js";
-import { stopAudio, unlockAudio } from "./voiceaudio.js";
+import { stopAudio, unlockAudio, setSpeakerBoost } from "./voiceaudio.js";
 
 const V = (app) => (app._vc ||= { cfg: null, loading: false, open: false, phase: "idle", heard: "", reply: "", err: null, convId: null, confirm: null, tts: "", ctl: {}, level: 0, typed: "" });
 export const voiceState = V;
@@ -73,6 +73,7 @@ function maybeFollow(app) {
 async function activate(app, follow = false) {
   const s = V(app), cfg = s.cfg;
   s.turns = follow ? (s.turns || 0) + 1 : 0;
+  setSpeakerBoost(cfg?.speaker_boost);
   unlockAudio();
   stopAudio();
   Object.assign(s, { viaBrowser: null, open: true, phase: "listening", heard: "", reply: "", err: null, partial: "", confirm: null, ttsErr: null, ttsDetail: "", ctl: {} });

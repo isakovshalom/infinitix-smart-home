@@ -1,3 +1,10 @@
+## 0.47.5 — voice answer on the phone loudspeaker (experimental)
+
+**Verified (automated):** JS suite 96 passing; ES-module syntax; Python option test for `speaker_boost` (default on, can be turned off, present in the public config).
+- New voice setting `speaker_boost` (default on): the microphone is requested without echo cancellation and the spoken answer waits up to 600 ms after the microphone closes.
+
+**Not verified:** that this fixes the silent answer on the phone loudspeaker in the Home Assistant app (Android). It is a hypothesis (call-mode audio routing); it works with Bluetooth. Needs a test on the user's phone. Not verified: effect on recording quality or on echo with a loud speaker.
+
 ## 0.47.4 — scenario trigger cards, voice assistant on every screen
 
 **Verified (automated):** JS suite 96 passing; ES-module syntax of the changed files.

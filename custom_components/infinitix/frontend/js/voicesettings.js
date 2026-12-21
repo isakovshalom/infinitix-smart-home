@@ -137,6 +137,7 @@ export function renderVoiceSettings(app) {
     ${tts?.voices?.length ? field(t("vv_voice"), sel("tts_voice", c.tts_voice, opt("", c.tts_voice, t("vv_pl_default")) + tts.voices.map((v) => opt(v.id, c.tts_voice, v.name)).join(""))) : ""}
     <label class="row"><input type="checkbox" class="chk" data-act="vs-f" data-path="tts_enabled" ${c.tts_enabled ? "checked" : ""}> ${esc(t("vv_speak"))}</label>
     <label class="row"><input type="checkbox" class="chk" data-act="vs-f" data-path="continuous" ${c.continuous !== false ? "checked" : ""}> ${esc(t("vv_continuous"))}</label><p class="muted small">${esc(t("vv_continuous_d"))}</p>
+    <label class="row"><input type="checkbox" class="chk" data-act="vs-f" data-path="speaker_boost" ${c.speaker_boost !== false ? "checked" : ""}> ${esc(t("vv_boost"))}</label><p class="muted small">${esc(t("vv_boost_d"))}</p>
     <label class="row"><input type="checkbox" class="chk" data-act="vs-f" data-path="voice_shopping" ${c.voice_shopping !== false ? "checked" : ""}> ${esc(t("vv_opt_shop"))}</label>
     <label class="row"><input type="checkbox" class="chk" data-act="vs-f" data-path="voice_secretary" ${c.voice_secretary !== false ? "checked" : ""}> ${esc(t("vv_opt_sec"))}</label><p class="muted small">${esc(t("vv_opt_d"))}</p>
     <h3>${esc(t("vv_pl_title"))}</h3>

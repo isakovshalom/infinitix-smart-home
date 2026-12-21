@@ -6,10 +6,14 @@ export const SAMPLE_RATE = 16000;
 const errCode = (e) => (e && (e.name === "NotAllowedError" || e.name === "SecurityError") ? "mic_denied" : e && (e.name === "NotFoundError" || e.name === "OverconstrainedError") ? "mic_missing" : "mic_error");
 
 /** Start the microphone.  Returns {stop(), level()}; rejects with {code}. onChunk receives Int16Array at 16 kHz. */
+let boost = true, micEnded = 0;
+/** Phone loudspeaker fix (voice setting `speaker_boost`): echo cancellation puts Android into "call" mode, which routes the answer to the quiet earpiece. */
+export function setSpeakerBoost(on) { boost = on !== false; }
+
 export async function startMic({ onChunk, onLevel }) {
   if (!navigator.mediaDevices?.getUserMedia) throw { code: "mic_unsupported" };
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: !boost, noiseSuppression: true } }); }
   catch (e) { throw { code: errCode(e), message: e?.message }; }
   const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
   if (ctx.state === "suspended") await ctx.resume().catch(() => {});
@@ -39,6 +43,7 @@ export async function startMic({ onChunk, onLevel }) {
       try { proc.disconnect(); src.disconnect(); } catch { /* already gone */ }
       stream.getTracks().forEach((t) => t.stop());
       ctx.close().catch(() => {});
+      micEnded = Date.now();
     },
   };
 }
@@ -61,8 +66,9 @@ export function unlockAudio() {
 }
 
 /** Play a Home Assistant TTS URL (relative paths are resolved against the HA base URL). */
-export function playUrl(app, url) {
+export async function playUrl(app, url) {
   stopAudio();
+  if (boost && micEnded) { const wait = 600 - (Date.now() - micEnded); if (wait > 0) await new Promise((r) => setTimeout(r, wait)); } // let the phone leave call mode first
   if (!shared) shared = new Audio();
   const a = shared;
   a.src = app._hass.hassUrl ? app._hass.hassUrl(url) : url;
