@@ -1387,6 +1387,8 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 .lt-custom[data-preset] .ix-bg::after { background: none; }
 .ix-card:is([data-card="light"], [data-card="switch"], [data-card="outlet"]):not(.is-on) .lt-custom[data-preset] .ix-bg { filter: none; opacity: 1; }
 .lt-custom[data-preset] { height: 150px; }
+.layout-rows .lt-scene.lt-custom { flex: 0 0 auto; width: 168px; height: 112px; margin: 0; order: 1; }   /* Rows layout: the card is a flex row, so the picture needs its own width (its content is absolutely positioned) */
+.layout-rows .size-s .lt-scene.lt-custom, .layout-rows .size-xs .lt-scene.lt-custom { width: 120px; height: 84px; }
 
 /* Phone / tablet bar: the logo and the microphone + bell share one row that starts below the system status bar, so the two round buttons never float over the page content */
 .mode-mobile .topbar, .mode-tablet .topbar { padding-block-start: calc(env(safe-area-inset-top, 0px) + 6px); min-height: calc(env(safe-area-inset-top, 0px) + 56px); box-sizing: border-box; }

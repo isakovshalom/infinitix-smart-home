@@ -1,3 +1,11 @@
+## 0.52.5 — chosen card pictures in the Rows layout
+
+**Verified**
+- Root cause reproduced in headless Chrome: in the Rows layout the card is a flex row and the chosen picture's box had width 0 (height 150), so the card grew tall and the picture was invisible. With the fix the picture shows at the card's side (168x112; 120x84 in compact cards), light theme, off and on. JS suite passes; Python: same two known environment failures.
+
+**Not verified**
+- Not seen on the owner's Home Assistant (owner screenshot of the blank tall card matches the reproduction).
+
 ## 0.52.4 — pictures for switch and outlet cards
 
 **Verified**
