@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.52.0
+- INFINITIX catalog in the picture editor: 5 photos (kitchen island, spotlights, outdoor wall light, stairs, magnetic track), each with an off and an on version. A light card shows the version that matches its state. Choose it from Settings → Design → "Light card pictures" (or any room/scenario picture) → "INFINITIX catalog".
+
 ## 0.51.2
 - Settings → Design → "Light card pictures" now lists every card shown as a light (including switches used as lights) and shows a note when there are none.
 

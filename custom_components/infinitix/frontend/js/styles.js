@@ -1375,4 +1375,14 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 .lt-custom { height: 112px; } .lt-custom .ix-bg { border-radius: inherit; transition: filter .5s, opacity .5s; } .lt-custom .ix-bg::after { background: linear-gradient(to top, rgba(2, 6, 24, calc(var(--o, .35) * .6)), transparent); }
 .ix-card[data-card="light"]:not(.is-on) .lt-custom .ix-bg { filter: grayscale(.8) brightness(.6); opacity: .75; }
 .lt-custom .lt-glow { mix-blend-mode: screen; z-index: 1; }
+
+/* INFINITIX catalog photos (off/on pairs) */
+.ig-pre { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-block: 10px; }
+.ig-pr { display: grid; gap: 6px; padding: 6px; border-radius: 14px; border: 1px solid var(--ix-border); background: var(--ix-surface); cursor: pointer; text-align: center; min-height: 44px; }
+.ig-pr.on { border-color: var(--ix-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ix-accent) 35%, transparent); }
+.ig-pr-i { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; } .ig-pr-i img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
+.scene-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lt-custom[data-preset] .ix-bg::after { background: none; }
+.ix-card[data-card="light"]:not(.is-on) .lt-custom[data-preset] .ix-bg { filter: none; opacity: 1; }
+.lt-custom[data-preset] { height: 150px; }
 `;

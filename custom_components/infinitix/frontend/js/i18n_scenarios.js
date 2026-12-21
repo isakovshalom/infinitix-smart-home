@@ -3,6 +3,7 @@
 
 export const SCENARIO_STRINGS = {
   he: {
+    ig_catalog: "קטלוג INFINITIX", ig_cat_note: "כל תמונה כוללת מצב כבוי ומצב דלוק. כרטיס תאורה מציג את התמונה שמתאימה למצב שלו.",
     dz_lights_none: "אין עדיין כרטיסי תאורה להצגה. מוסיפים כרטיס מסוג תאורה בחדר, והוא יופיע כאן.",
     dz_lights_pics: "תמונות כרטיסי תאורה",
     dz_home2: "עיצוב בית חדש", dz_home2_d: "מסך בית עם תמונה גדולה וחדרים עם תמונות. כבה כדי לחזור לתצוגה הקודמת.",
@@ -163,6 +164,7 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "הופעל: {name}", sc_quick_failed: "ההפעלה נכשלה",
   },
   en: {
+    ig_catalog: "INFINITIX catalog", ig_cat_note: "Each picture has an off and an on version. A light card shows the one that matches its state.",
     dz_lights_none: "No light cards yet. Add a card of type light to a room and it will appear here.",
     dz_lights_pics: "Light card pictures",
     dz_home2: "New home design", dz_home2_d: "A home screen with a large picture and rooms with pictures. Turn off to go back to the previous look.",
@@ -323,6 +325,7 @@ export const SCENARIO_STRINGS = {
     sc_quick_ran: "Ran: {name}", sc_quick_failed: "Could not run it",
   },
   ru: {
+    ig_catalog: "Каталог INFINITIX", ig_cat_note: "У каждой картинки есть выключенная и включённая версия. Карточка освещения показывает подходящую.",
     dz_lights_none: "Пока нет карточек освещения. Добавьте карточку типа освещение в комнату, и она появится здесь.",
     dz_lights_pics: "Картинки карточек освещения",
     dz_home2: "Новый дизайн главной", dz_home2_d: "Главный экран с большой картинкой и комнатами с фото. Выключите, чтобы вернуться к прежнему виду.",

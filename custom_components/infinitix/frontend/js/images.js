@@ -4,7 +4,7 @@
 
 import { esc } from "./util.js";
 import { icon } from "./cards.js";
-import { scene, KINDS, STYLES, sceneName, defaultKind } from "./scenes.js";
+import { scene, KINDS, STYLES, sceneName, defaultKind, PRESETS, presetName, presetUrl } from "./scenes.js";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 const MAX = 12 * 1024 * 1024;
@@ -92,13 +92,14 @@ function body(app) {
   const mine = [...new Set([...(s.lib || []), ...Object.values(app._cfg.images || {}).map((v) => v?.file).filter(Boolean)])]; // the library = what is on the server disk, not only what a room uses now
   const mineHTML = mine.length ? `<h3 class="ig-mine-h">${esc(t("ig_mine"))}</h3><div class="ig-ths">${mine.map((f) => `<button class="ig-th ${s.sel.file === f && !s.sel.pending ? "on" : ""}" data-ig-use="${esc(f)}" aria-label="${esc(t("ig_mine"))}"><span class="ix-bg"><img data-img="${esc(f)}_t.webp" alt="" draggable="false"></span></button>`).join("")}</div>` : "";
   const gallery = `${mineHTML}<div class="ig-kinds">${kinds}</div><div class="ig-ths">${styles}</div><p class="muted small">${esc(t("ig_gal_note"))}</p>`;
+  const catalog = `<div class="ig-pre">${PRESETS.map((id) => `<button class="ig-pr ${s.sel.scene?.kind === "preset" && s.sel.scene?.style === id ? "on" : ""}" data-ig-preset="${id}" aria-label="${esc(presetName(id, L))}"><span class="ig-pr-i"><img src="${presetUrl(id, false)}" alt="" loading="lazy"><img src="${presetUrl(id, true)}" alt="" loading="lazy"></span><span>${esc(presetName(id, L))}</span></button>`).join("")}</div><p class="muted small">${esc(t("ig_cat_note"))}</p>`;
   const photo = `<div class="ig-drop" data-ig-drop><p>${esc(t("ig_drop"))}</p>
       <div class="row"><label class="btn">${esc(t("ig_upload"))}<input type="file" accept="${ACCEPT}" data-ig-file hidden></label>
       <label class="btn">${esc(t("ig_camera"))}<input type="file" accept="image/*" capture="environment" data-ig-file hidden></label></div>
       <p class="muted small">${esc(t("ig_limits"))}</p></div>`;
   return `${previewHTML(app)}
-    <div class="ig-tabs"><button class="chip ${s.tab === "gallery" ? "on" : ""}" data-ig-tab="gallery">${esc(t("ig_gallery"))}</button><button class="chip ${s.tab === "photo" ? "on" : ""}" data-ig-tab="photo">${esc(t("ig_photo"))}</button></div>
-    ${s.tab === "gallery" ? gallery : photo}
+    <div class="ig-tabs"><button class="chip ${s.tab === "gallery" ? "on" : ""}" data-ig-tab="gallery">${esc(t("ig_gallery"))}</button><button class="chip ${s.tab === "catalog" ? "on" : ""}" data-ig-tab="catalog">${esc(t("ig_catalog"))}</button><button class="chip ${s.tab === "photo" ? "on" : ""}" data-ig-tab="photo">${esc(t("ig_photo"))}</button></div>
+    ${s.tab === "gallery" ? gallery : s.tab === "catalog" ? catalog : photo}
     <div class="ig-ranges">${range("zoom", 1, 3, 0.05)}${range("x", -1, 1, 0.02)}${range("y", -1, 1, 0.02)}${range("bright", 0.5, 1.5, 0.02)}${range("overlay", 0, 0.9, 0.05)}</div>`;
 }
 
@@ -107,7 +108,7 @@ const redraw = (app) => { app._modal.body = body(app); app._renderModal(); hydra
 export function openEditor(app, key, name, kind) {
   const e = entryOf(app, key);
   const k = kind || defaultKind(name);
-  app._ig = { key, name, kind: k, tab: e?.file ? "photo" : "gallery", gk: e?.scene?.kind || k, busy: false,
+  app._ig = { key, name, kind: k, tab: e?.file ? "photo" : e?.scene?.kind === "preset" ? "catalog" : "gallery", gk: e?.scene?.kind || k, busy: false,
     sel: { file: e?.file || null, scene: e?.scene || null, url: null, pending: null },
     p: { zoom: num(e?.zoom, 1), x: num(e?.x, 0), y: num(e?.y, 0), bright: num(e?.bright, 1), overlay: num(e?.overlay, 0.35) } };
   app.openModal({
@@ -173,9 +174,10 @@ export function bindEditor(app) {
   o.addEventListener("click", (e) => {
     const s = S(app);
     if (!s || !app._modal) return;
-    const el = e.target.closest("[data-ig-tab],[data-ig-kind],[data-ig-pick],[data-ig-use]");
+    const el = e.target.closest("[data-ig-tab],[data-ig-kind],[data-ig-pick],[data-ig-use],[data-ig-preset]");
     if (!el) return;
     if (el.dataset.igUse) { if (s.sel.url) URL.revokeObjectURL(s.sel.url); s.sel = { file: el.dataset.igUse, pending: null, url: null, scene: null }; }
+    else if (el.dataset.igPreset) { if (s.sel.url) URL.revokeObjectURL(s.sel.url); s.sel = { file: null, pending: null, url: null, scene: { kind: "preset", style: el.dataset.igPreset } }; }
     else if (el.dataset.igTab) s.tab = el.dataset.igTab;
     else if (el.dataset.igKind) s.gk = el.dataset.igKind;
     else if (el.dataset.igPick) { if (s.sel.url) URL.revokeObjectURL(s.sel.url); s.sel = { file: null, pending: null, url: null, scene: { kind: s.gk, style: el.dataset.igPick } }; }

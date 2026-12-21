@@ -12,8 +12,16 @@ export const KINDS = {
   living: "סלון", bedroom: "חדר שינה", kitchen: "מטבח", bath: "חדר רחצה", office: "חדר עבודה", dining: "חדר אוכל",
   balcony: "מרפסת", garden: "גינה", pool: "בריכה", cinema: "חדר קולנוע", entrance: "כניסה", facade: "חזית הבית",
 };
+/** INFINITIX catalog photos: each has an "off" and an "on" picture (a light card shows the one that matches its state). */
+export const PRESETS = ["island", "spots", "outdoor", "stairs", "track"];
+const PRESET_NAME = { he: { island: "אי מטבח", spots: "ספוטים", outdoor: "קיר חיצוני", stairs: "מדרגות", track: "פס מגנטי" },
+  en: { island: "Kitchen island", spots: "Spotlights", outdoor: "Outdoor wall light", stairs: "Stairs", track: "Magnetic track" },
+  ru: { island: "Кухонный остров", spots: "Споты", outdoor: "Уличный светильник", stairs: "Лестница", track: "Магнитный трек" } };
+export const presetName = (id, lang) => (PRESET_NAME[lang] || PRESET_NAME.he)[id] || id;
+export const presetUrl = (id, on) => new URL(`../brand/catalog/${PRESETS.includes(id) ? id : "island"}_${on ? "on" : "off"}.jpg`, import.meta.url).href;
 let _sid = 0;
 export function scene(kind, style = "modern", opts = {}) {
+  if (kind === "preset") return `<img class="scene-photo" src="${presetUrl(style, opts.on !== false)}" alt="" decoding="async" draggable="false">`;
   const s = STYLES[style] || STYLES.modern, id = "s" + (++_sid), night = style === "dark" || style === "luxury";
   const r = (x, y, w, h, f, rx = 0, extra = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${extra}/>`;
   const win = (x, y, w, h) => r(x, y, w, h, `url(#${id}k)`, 2) + `<path d="M${x + w / 2} ${y}V${y + h}M${x} ${y + h / 2}H${x + w}" stroke="${s.wall2}" stroke-width="3"/>` + r(x, y, w, h, "none", 2, `stroke="${s.wall2}" stroke-width="4"`);

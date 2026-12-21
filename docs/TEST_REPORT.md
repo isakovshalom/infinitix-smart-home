@@ -1,3 +1,13 @@
+## 0.52.0 — INFINITIX photo catalog (5 off/on pairs) in the picture editor
+
+**Verified**
+- Server accepts a catalog picture (`scene` kind `preset`) for a `light:<entity>` key (test added). JS suite passes; Python suite: same two known environment failures.
+- Rendered a light card with the catalog picture in headless Chrome: on (light theme) shows the lit photo, off (dark theme) the unlit one; no console errors.
+
+**Not verified**
+- The new "INFINITIX catalog" tab inside the editor was not opened in a browser or on a real Home Assistant; choosing, saving and the refresh after a state change are untested on a device.
+- Pictures are the owner's own images (INFINITIX logo is part of them), resized to 640 px.
+
 ## 0.51.2 — light card pictures list finds every light card
 
 **Verified**

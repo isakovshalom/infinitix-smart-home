@@ -105,6 +105,7 @@ async def test_upload_permission_serving_replace_and_clear(hass, hass_client, ha
     assert cfg["scene"] == {"kind": "living", "style": "warm"} and cfg["bright"] == 1.2 and cfg["zoom"] == 2.0
     assert (await _call(user_ws, 7, type="infinitix/image/clear", key="room:living"))["success"]
     assert "room:living" not in (await _call(user_ws, 8, type="infinitix/get_config"))["result"]["config"]["images"]
+    assert (await _call(user_ws, 9, type="infinitix/image/set_scene", key="light:switch.hall", scene={"kind": "preset", "style": "island"}, params={}))["success"]  # INFINITIX catalog photo for a switch
 
 
 async def test_upload_rejects_bad_input_and_technician_save_config_keeps_pictures(hass, hass_client, hass_ws_client, tmp_path):
