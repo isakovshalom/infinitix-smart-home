@@ -141,7 +141,7 @@ async function speakQuiet(app, text) {
   const s = V(app);
   if (!s.cfg.tts_enabled) return;
   try { s.lastSpoken = text; await speak(app, s.cfg, text); }
-  catch (e) { const er = toErr(e), c = er.code; if (c !== "cancelled") { s.ttsErr = c === "tts_blocked" ? "tts_blocked" : "tts_unavailable"; s.ttsDetail = c === "tts_blocked" ? "" : `${c}${er.message ? `: ${String(er.message).slice(0, 80)}` : ""}`; app.render(); } }
+  catch (e) { const er = toErr(e), c = er.code; if (c !== "cancelled") { s.ttsErr = c === "tts_blocked" ? "tts_blocked" : "tts_unavailable"; s.ttsDetail = c === "tts_blocked" ? "" : `${c}${er.message ? `: ${String(er.message).slice(0, 160)}` : ""}`; app.render(); } }
 }
 
 export async function voiceAct(app, act, el) {

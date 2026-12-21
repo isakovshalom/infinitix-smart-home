@@ -1,3 +1,10 @@
+## 0.47.6 — voice playback: fallback and real error reason
+
+**Verified (automated):** JS suite 96 passing; ES-module syntax. Python: same 2 known environment failures as before, nothing new.
+- Any failure of the audio element (not only a refused autoplay) now falls back to Web Audio, and the failure reason (error name or media error code) is shown next to the "playback unavailable" note instead of only `tts_playback`.
+
+**Not verified:** that the fallback makes the answer audible on the phone loudspeaker in the Home Assistant Android app. The user's screenshot showed `tts_playback` with the 0.47.5 build; the root cause is still unknown, this build is to expose it.
+
 ## 0.47.5 — voice answer on the phone loudspeaker (experimental)
 
 **Verified (automated):** JS suite 96 passing; ES-module syntax; Python option test for `speaker_boost` (default on, can be turned off, present in the public config).

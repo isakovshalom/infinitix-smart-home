@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.47.6
+- Voice: if the audio element fails for any reason the answer is retried through Web Audio, and the screen shows the real reason of the failure.
+
 ## 0.47.5
 - Voice: new switch "better playback on the phone loudspeaker" (technician: voice assistant, on by default). Experimental fix for answers that are silent on the phone speaker but audible over Bluetooth.
 

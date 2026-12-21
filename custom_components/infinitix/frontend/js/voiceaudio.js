@@ -73,10 +73,17 @@ export async function playUrl(app, url) {
   const a = shared;
   a.src = app._hass.hassUrl ? app._hass.hassUrl(url) : url;
   current = a;
-  return new Promise((resolve, reject) => { a.onended = () => resolve(true); a.onerror = () => reject({ code: "tts_playback" }); a.play().catch(async (e) => {
-    if (e?.name !== "NotAllowedError") return reject({ code: "tts_playback" });
-    try { await playViaContext(a.src, a); resolve(true); } catch { reject({ code: "tts_blocked" }); }
-  }); });
+  // Any failure of the <audio> element (not only a refused autoplay) falls back to Web Audio; the reason is kept so the screen can show it.
+  const why = (e) => (e?.name ? `${e.name}${e.message ? `: ${String(e.message).slice(0, 60)}` : ""}` : e?.message || "");
+  let first = "";
+  const ok = await new Promise((resolve) => {
+    a.onended = () => resolve(true);
+    a.onerror = () => { first = `media error ${a.error?.code ?? "?"}`; resolve(false); };
+    a.play().catch((e) => { first = why(e) || "play refused"; resolve(false); });
+  });
+  if (ok) return true;
+  try { await playViaContext(a.src, a); return true; }
+  catch (e) { throw { code: "tts_playback", message: `${first}; web audio: ${why(e) || "failed"}` }; }
 }
 
 async function playViaContext(src, owner) {
