@@ -52,7 +52,7 @@ def test_push_has_two_actions_and_button_answers_are_routed(monkeypatch):
 
     sent = []
 
-    async def fake_send(hass, services, payload):
+    async def fake_send(hass, services, payload, kind=""):
         sent.append((services, payload))
         return {s: "ok" for s in services}
 

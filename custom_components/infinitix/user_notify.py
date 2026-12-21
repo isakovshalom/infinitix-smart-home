@@ -113,7 +113,7 @@ def recipients(
     return sorted(set(out))
 
 
-async def async_send(hass: HomeAssistant, services: list[str], payload: dict[str, Any]) -> dict[str, str]:
+async def async_send(hass: HomeAssistant, services: list[str], payload: dict[str, Any], kind: str = "") -> dict[str, str]:
     """Send ``payload`` through each ``notify.<service>``; returns {service: "ok" | reason}."""
     import logging
 
@@ -130,4 +130,10 @@ async def async_send(hass: HomeAssistant, services: list[str], payload: dict[str
         except Exception as err:  # noqa: BLE001
             out[name] = str(err)[:120]
             log.warning("Push via %s failed: %s", name, err)
+    if kind and out:  # the event log (0.46.0): which kind, to which phones, accepted or not
+        from .const import DOMAIN
+
+        events = hass.data.get(DOMAIN, {}).get("audit")
+        if events is not None:
+            events.record_push(kind, str(payload.get("message") or ""), out)
     return out

@@ -392,7 +392,7 @@ class EnergyGuard:
                 ],
             },
         }
-        result = await async_send(self.hass, services, payload)
+        result = await async_send(self.hass, services, payload, "energy")
         self._pushed[eid] = [s for s, r in result.items() if r == "ok"]
 
     async def _clear_push(self, eid: str) -> None:

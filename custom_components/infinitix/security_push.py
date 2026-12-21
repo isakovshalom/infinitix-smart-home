@@ -157,10 +157,10 @@ class SecurityNotifier:
         text = build_message(lang, hit[1], name, state.state)
         camera = self.camera_for(eid) if hit[0] == "camera" else None
         urgent = hit[1] in URGENT or hit[0] in ("smoke", "leak")
-        results = await self.push(text, camera=camera, tag=f"infinitix_{eid}", urgent=urgent, services=targets)
+        results = await self.push(text, camera=camera, tag=f"infinitix_{eid}", urgent=urgent, services=targets, kind=hit[0])
         self.log.appendleft({"at": dt_util.utcnow().isoformat(), "category": hit[0], "entity_id": eid, "text": text, "camera": camera, "results": results})
 
-    async def push(self, text: str, camera: str | None = None, tag: str | None = None, urgent: bool = False, services: list[str] | None = None) -> dict[str, str]:
+    async def push(self, text: str, camera: str | None = None, tag: str | None = None, urgent: bool = False, services: list[str] | None = None, kind: str = "") -> dict[str, str]:
         """Send to every selected notify service; returns {service: "ok" | error}."""
         data: dict[str, Any] = {}
         if camera:
@@ -175,4 +175,4 @@ class SecurityNotifier:
         payload: dict[str, Any] = {"title": "INFINITIX", "message": text}
         if data:
             payload["data"] = data
-        return await async_send(self.hass, self.settings.get("services", []) if services is None else services, payload)
+        return await async_send(self.hass, self.settings.get("services", []) if services is None else services, payload, kind)

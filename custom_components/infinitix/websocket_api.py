@@ -1225,7 +1225,7 @@ async def ws_user_notify_test(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "no_phone", "no phone with the INFINITIX app is registered for this user")
         return
     lang = _manager(hass).data.get("home", {}).get("language", "he")
-    results = await user_notify.async_send(hass, phones, {"title": "INFINITIX", "message": _T.get(lang, _T["en"])["test"]})
+    results = await user_notify.async_send(hass, phones, {"title": "INFINITIX", "message": _T.get(lang, _T["en"])["test"]}, "test")
     connection.send_result(msg["id"], {"results": results})
 
 

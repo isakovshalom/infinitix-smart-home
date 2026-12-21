@@ -3,7 +3,8 @@
 
 import { esc } from "./util.js";
 
-const CATS = ["", "access", "technician", "users", "security", "config", "denied"];
+const CATS = ["", "systems", "users", "cameras", "notifications", "access", "technician", "security", "config", "denied"];
+const HOUSE = new Set(["systems", "cameras", "notifications"]); // events of the house itself: no person unless one caused them
 const A = (app) => (app._au ||= { cat: "", rows: [], more: false, total: 0, max: 0, loading: false, loaded: false, error: null });
 
 async function load(app, more = false) {
@@ -41,9 +42,9 @@ export function renderAuditPanel(app) {
   const chips = CATS.map((c) => `<button class="chip" data-act="au-cat" data-cat="${c}" aria-pressed="${s.cat === c}">${esc(t(c ? `au_c_${c}` : "au_c_all"))}</button>`).join("");
   const rows = s.rows.map((r) => `<div class="au-row${r.ok ? "" : " bad"}">
       <div class="au-when">${esc(when(app, r.ts))}</div>
-      <div class="au-main"><span class="badge ${r.cat === "denied" || r.cat === "security" ? "warn" : ""}">${esc(t(`au_c_${r.cat}`))}</span>
-        <b>${esc(r.user || t("au_unknown"))}</b> · ${esc(actionLabel(app, r))}${r.n > 1 ? ` <span class="muted">×${r.n}</span>` : ""}${r.ok ? "" : ` <span class="badge warn">${esc(t("au_failed"))}</span>`}
-        ${r.detail ? `<div class="muted small au-detail">${esc(r.detail)}</div>` : ""}</div></div>`).join("");
+      <div class="au-main"><span class="badge ${r.cat === "denied" || r.cat === "security" || (r.cat === "notifications" && !r.ok) ? "warn" : ""}">${esc(t(`au_c_${r.cat}`))}</span>
+        <b>${esc(r.user || t(HOUSE.has(r.cat) ? "au_house" : "au_unknown"))}</b> · ${esc(actionLabel(app, r))}${r.n > 1 ? ` <span class="muted">×${r.n}</span>` : ""}${r.ok ? "" : ` <span class="badge warn">${esc(t("au_failed"))}</span>`}
+        ${r.detail ? `<div class="muted small au-detail">${esc(r.detail)}</div>` : ""}${(r.targets || []).map((x) => `<div class="small au-detail">${x.result === "ok" ? "✓" : "✗"} ${esc(x.user || x.service)}${x.user ? ` <span class="muted">(${esc(x.service)})</span>` : ""}${x.result === "ok" ? "" : ` <span class="muted">${esc(x.result)}</span>`}</div>`).join("")}</div></div>`).join("");
   return `<div class="panel" id="au-panel"><h2 style="margin-block-start:0">${esc(t("au_title"))}</h2><p class="muted">${esc(t("au_note"))}</p>
     <div class="row" role="group" aria-label="${esc(t("au_title"))}">${chips}</div>
     ${s.error ? `<p class="note" role="alert">${esc(s.error)}</p>` : ""}
@@ -66,8 +67,8 @@ export async function auditAct(app, act, el) {
     case "au-more": return load(app, true);
     case "au-refresh": s.rows = []; s.loaded = false; return load(app);
     case "au-csv": {
-      const head = ["time", "category", "user", "action", "detail", "ok", "count"];
-      const lines = [head.join(",")].concat(s.rows.map((r) => [r.ts, r.cat, r.user, r.action, r.detail, r.ok ? "yes" : "no", r.n || 1].map(csvCell).join(",")));
+      const head = ["time", "category", "user", "action", "detail", "ok", "count", "sent_to"];
+      const lines = [head.join(",")].concat(s.rows.map((r) => [r.ts, r.cat, r.user, r.action, r.detail, r.ok ? "yes" : "no", r.n || 1, (r.targets || []).map((x) => `${x.user || x.service}:${x.result}`).join("; ")].map(csvCell).join(",")));
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
       a.download = `infinitix-audit-${new Date().toISOString().slice(0, 10)}.csv`;

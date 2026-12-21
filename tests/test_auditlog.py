@@ -153,3 +153,62 @@ async def test_entries_cannot_grow_without_bound_or_carry_long_text(hass):
     e = log.entries[-1]
     assert len(e["user"]) <= auditlog.DETAIL_MAX and len(e["detail"]) <= auditlog.DETAIL_MAX and "\n" not in e["detail"]
     assert auditlog.target_of({"entity_id": "light.a", "password": "secret", "key": "k"}) == "entity_id=light.a, key=k"
+
+
+async def test_house_events_are_logged_by_group_with_the_person_when_there_is_one(hass, monkeypatch):
+    log = await _setup(hass)
+    monkeypatch.setattr(log, "_started", log._started - 1000)  # past the start-up quiet period
+    hass.data[DOMAIN]["manager"].data["entities"] = {"light.known": {}, "camera.door": {}}
+    hass.states.async_set("alarm_control_panel.home", "disarmed", {"friendly_name": "Home"})
+    hass.states.async_set("alarm_control_panel.home", "armed_away", {"friendly_name": "Home"}, context=Context(user_id=log._users and next(iter(log._users)) or None))
+    hass.states.async_set("alarm_control_panel.home", "triggered", {"friendly_name": "Home"})
+    hass.states.async_set("lock.front", "locked", {"friendly_name": "Front"})
+    hass.states.async_set("lock.front", "jammed", {"friendly_name": "Front"})
+    hass.states.async_set("binary_sensor.door", "off", {"device_class": "door", "friendly_name": "Entrance"})
+    hass.states.async_set("binary_sensor.door", "on", {"device_class": "door", "friendly_name": "Entrance"})
+    hass.states.async_set("binary_sensor.door", "off", {"device_class": "door", "friendly_name": "Entrance"})
+    hass.states.async_set("binary_sensor.pir", "off", {"device_class": "motion", "friendly_name": "Garden"})
+    hass.states.async_set("binary_sensor.pir", "on", {"device_class": "motion", "friendly_name": "Garden"})
+    hass.states.async_set("light.known", "on")
+    hass.states.async_set("light.known", "unavailable")
+    hass.states.async_set("light.known", "on")
+    hass.states.async_set("light.stranger", "on")
+    hass.states.async_set("light.stranger", "unavailable")  # not a device of the app: not reported
+    hass.states.async_set("camera.door", "idle")
+    hass.states.async_set("camera.door", "unavailable")
+    await hass.async_block_till_done()
+    got = _actions(log)
+    for a in ("alarm_armed_away", "alarm_triggered"):
+        assert ("systems", a) in got
+    for a in ("lock_jammed", "door_open", "door_closed", "device_offline", "device_online"):
+        assert ("systems", a) in got
+    assert ("cameras", "motion") in got and ("cameras", "device_offline") in got
+    assert sum(1 for c, a in got if a == "device_offline") == 2 and not any("stranger" in e["detail"] for e in log.entries)
+
+
+async def test_boot_flapping_is_not_reported(hass):
+    log = await _setup(hass)
+    hass.data[DOMAIN]["manager"].data["entities"] = {"light.known": {}}
+    hass.states.async_set("light.known", "on")
+    hass.states.async_set("light.known", "unavailable")
+    await hass.async_block_till_done()
+    assert not [e for e in log.entries if e["cat"] == "systems"]
+
+
+async def test_push_log_names_the_phone_and_owner_and_hides_list_text(hass):
+    log = await _setup(hass)
+    log.record_push("alarm", "Home: alarm triggered!", {"notify.mobile_app_a": "ok", "notify.mobile_app_b": "boom"})
+    log.record_push("shopping", "milk, eggs", {"notify.mobile_app_a": "ok"})
+    a, b = [e for e in log.entries if e["cat"] == "notifications"]
+    assert a["action"] == "push_alarm" and a["ok"] is False and a["detail"].startswith("Home") and a["targets"][1]["result"] == "boom"
+    assert b["action"] == "push_shopping" and b["ok"] is True and b["detail"] == "" and "milk" not in json.dumps(b)
+
+
+async def test_event_budget_does_not_push_out_the_admin_trail(hass, monkeypatch):
+    log = await _setup(hass)
+    monkeypatch.setattr(auditlog, "MAX_EVENTS", 5)
+    log.record("security", "token_created")
+    for i in range(12):
+        log.record("systems", "door_open", detail=f"d{i}")
+    assert sum(1 for e in log.entries if e["cat"] == "systems") == 5
+    assert ("security", "token_created") in _actions(log)

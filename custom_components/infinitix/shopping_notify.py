@@ -164,4 +164,4 @@ class ShoppingWatcher:
             return
         lang = self._manager.data.get("home", {}).get("language", "he")
         message = push_message(lang, who, added, removed)
-        await async_send(self.hass, sorted(services), {"title": "INFINITIX", "message": message})
+        await async_send(self.hass, sorted(services), {"title": "INFINITIX", "message": message}, "shopping")
