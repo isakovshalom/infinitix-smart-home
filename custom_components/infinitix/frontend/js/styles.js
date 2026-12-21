@@ -1361,4 +1361,14 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 :host(.home2) .tab[aria-current="page"] { border-radius: 16px; border-color: var(--ix-accent, #00caec); box-shadow: 0 0 14px color-mix(in srgb, var(--ix-accent, #00caec) 30%, transparent); }
 :host(.home2) .ix-photo > img { transition: transform .6s cubic-bezier(.23, 1, .32, 1); }
 :host(.no-anim.home2) .ix-photo > img { transition: none; }
+
+/* ---- New home design, part 2: glass bottom bar, glowing active tab, glass status chips ---- */
+:host(.home2) .bottombar { background: color-mix(in srgb, var(--ix-surface) 82%, transparent); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); border-block-start: 1px solid var(--ix-border, rgba(103, 232, 249, .18)); box-shadow: 0 -6px 24px rgba(2, 6, 24, .12); }
+:host(.home2) .bottombar .tab { border-radius: 16px; transition: background .25s, border-color .25s, box-shadow .25s, color .25s; }
+:host(.home2) .bottombar .tab[aria-current="page"] { background: color-mix(in srgb, var(--ix-accent, #00caec) 14%, transparent); color: var(--ix-accent, #00caec); border: 1px solid var(--ix-accent, #00caec); box-shadow: 0 0 16px color-mix(in srgb, var(--ix-accent, #00caec) 35%, transparent); }
+:host(.home2) .bottombar .tab:active { transform: scale(.96); }
+:host(.home2) .weather { background: color-mix(in srgb, var(--ix-surface) 62%, transparent); border: 1px solid var(--ix-border, rgba(103, 232, 249, .18)); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); }
+:host(.home2) .hero-img .weather { background: rgba(7, 17, 31, .42); border-color: rgba(255, 255, 255, .28); }
+:host(.no-anim.home2) .bottombar .tab { transition: none; }
+@media (prefers-reduced-motion: reduce) { :host(.home2) .bottombar .tab { transition: none; } :host(.home2) .bottombar .tab:active { transform: none; } }
 `;

@@ -1,3 +1,12 @@
+## 0.51.0 — new home design, part 2 (CSS only)
+
+**Verified**
+- CSS only (glass bottom bar, glowing active tab, glass weather pill, all behind the `home2` switch). Stylesheet parses; JS suite passes; Python suite: same two known environment failures.
+
+**Not verified**
+- Not rendered in a browser or on a device (no screenshot of the bottom bar was produced). Needs the owner's screenshot.
+- Glass hero quick controls (light/shutter) are still not built.
+
 ## 0.50.0 — new home design (design only, with an off switch)
 
 **Verified**

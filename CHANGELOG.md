@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.51.0
+- New home design, part 2 (CSS only): glass bottom bar with a glowing active tab, glass weather pill. Off with the "New home design" switch.
+
 ## 0.50.0
 - New home design (design only): large hero picture with a readable overlay, room tiles with pictures and a glowing active room, glowing active tab. Default pictures for the hero, living room and bedroom; a picture set by the user replaces them.
 - Switch "New home design" in the design page (on by default) to go back to the previous look.
