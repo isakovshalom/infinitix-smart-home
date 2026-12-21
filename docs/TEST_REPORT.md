@@ -1,3 +1,9 @@
+## 0.47.3 — Scenario "when" step: option names with their meaning
+
+**Requested by the owner:** the options "becomes / above / below" were still unclear; wants the meaning in brackets, briefly. He approved the exact wording beforehand.
+**Changed:** the dropdown now reads "בכל שינוי או לחיצה (רץ בכל פעם שהוא משתנה, דולק או כבוי)", "עובר למצב מסוים (רץ ברגע המעבר, למשל כשנהיה דולק)", "הערך עולה מעל מספר (למשל טמפרטורה מעל 28)", "הערך יורד מתחת למספר (למשל טמפרטורה מתחת ל-18)", and a one-line explanation under the choice (he, en, ru). The summary sentence of a scenario keeps its short wording.
+**Verified:** 96 JS tests pass; syntax checks. **Not verified:** how the longer labels fit the phone's native dropdown (they may wrap to two lines) and the owner's reading of the new texts on a real screen.
+
 ## 0.47.2 — The microphone button came back (bug in 0.47.0)
 
 **Reported by the owner (screenshot):** the voice assistant button disappeared from the home screen.
