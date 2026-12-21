@@ -27,13 +27,14 @@ export function icon(name, type = "generic", cls = "") {
 
 const ASSET = (n) => new URL(`../brand/${n}`, import.meta.url).href;
 /** Decorative lamp picture for light cards (hidden in size S); the glow follows the real state. */
-const lampScene = (ctx, eid) => {
+const lampScene = (ctx, eid, customOnly = false) => {
   const e = ctx.images?.[`light:${eid}`];   // a picture chosen in Settings > Design (catalog or own upload) replaces the default lamp
   if (e && (e.file || e.scene)) {
     const media = e.file ? `<img data-img="${esc(e.file)}_t.webp" alt="" decoding="async" draggable="false">` : sceneSvg(e.scene.kind, e.scene.style, { on: ctx.hass?.states?.[eid]?.state === "on" });
     const n = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
     return `<div class="lt-scene lt-custom" ${e.scene?.kind === "preset" ? 'data-preset="1"' : ""} aria-hidden="true"><span class="ix-bg" style="--z:${n(e.zoom, 1)};--x:${n(e.x, 0)};--y:${n(e.y, 0)};--b:${n(e.bright, 1)};--o:${n(e.overlay, .35)}">${media}</span><div class="lt-glow"></div></div>`;
   }
+  if (customOnly) return "";   // a plain switch has no default picture, only the one the owner chose
   return `<div class="lt-scene" aria-hidden="true"><div class="lt-glow"></div><img class="lt-img lt-l" src="${ASSET("lamp-light.jpg")}" alt="" loading="lazy" draggable="false"><img class="lt-img lt-d" src="${ASSET("lamp-dark.jpg")}" alt="" loading="lazy" draggable="false"></div>`;
 };
 /** Live window: the blind comes down over the view as the position drops (100 = open, 0 = closed). */
@@ -110,8 +111,8 @@ const BODY = {
     }
     return { right: switchBtn(on, "on/off"), body: lampScene(ctx, eid) + html };
   },
-  switch(ctx, eid, st) { return { right: switchBtn(st.state === "on", "on/off"), body: "" }; },
-  outlet(ctx, eid, st) { return { right: switchBtn(st.state === "on", "on/off"), body: "" }; },
+  switch(ctx, eid, st) { return { right: switchBtn(st.state === "on", "on/off"), body: lampScene(ctx, eid, true) }; },
+  outlet(ctx, eid, st) { return { right: switchBtn(st.state === "on", "on/off"), body: lampScene(ctx, eid, true) }; },
   fan(ctx, eid, st, caps) {
     const a = st.attributes, on = st.state === "on";
     let body = "";

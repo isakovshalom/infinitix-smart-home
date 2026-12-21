@@ -1328,9 +1328,9 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 .lt-scene { height: 112px; display: grid; place-items: center; }
 .lt-img { height: 112px; width: auto; max-width: 100%; object-fit: contain; display: none; transition: filter .5s, opacity .5s; -webkit-mask-image: radial-gradient(ellipse 62% 72% at 50% 50%, #000 40%, transparent 100%); mask-image: radial-gradient(ellipse 62% 72% at 50% 50%, #000 40%, transparent 100%); }
 .lt-img.lt-l { display: block; mix-blend-mode: multiply; } :host(.dark) .lt-img.lt-l { display: none; } :host(.dark) .lt-img.lt-d { display: block; }
-.ix-card[data-card="light"]:not(.is-on) .lt-img { filter: grayscale(.85) brightness(.9); opacity: .55; } :host(.dark) .ix-card[data-card="light"]:not(.is-on) .lt-img { filter: grayscale(.8) brightness(.45); opacity: .7; }
+.ix-card:is([data-card="light"], [data-card="switch"], [data-card="outlet"]):not(.is-on) .lt-img { filter: grayscale(.85) brightness(.9); opacity: .55; } :host(.dark) .ix-card:is([data-card="light"], [data-card="switch"], [data-card="outlet"]):not(.is-on) .lt-img { filter: grayscale(.8) brightness(.45); opacity: .7; }
 .lt-glow { position: absolute; inset: 10% 15%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 190, 90, .55), transparent); opacity: 0; transform: scale(.7); transition: opacity .45s cubic-bezier(.23, 1, .32, 1), transform .45s cubic-bezier(.23, 1, .32, 1); filter: blur(8px); }
-.ix-card[data-card="light"].is-on .lt-glow { opacity: calc(.3 + var(--lvl, 100) * .005); transform: scale(1); animation: ltBloom 1.4s ease-out 1; }
+.ix-card:is([data-card="light"], [data-card="switch"], [data-card="outlet"]).is-on .lt-glow { opacity: calc(.3 + var(--lvl, 100) * .005); transform: scale(1); animation: ltBloom 1.4s ease-out 1; }
 @keyframes ltBloom { 0% { transform: scale(.7); } 45% { transform: scale(1.12); } 100% { transform: scale(1); } }
 .ix-card[data-card="light"].is-on { border-color: var(--ix-accent, #08C6D8); }
 .cv-scene { height: 150px; background: var(--ix-surface-2, #eef4f5); }
@@ -1375,7 +1375,7 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 @media (prefers-reduced-motion: reduce) { :host(.home2) .bottombar .tab { transition: none; } :host(.home2) .bottombar .tab:active { transform: none; } }
 
 .lt-custom { height: 112px; } .lt-custom .ix-bg { border-radius: inherit; transition: filter .5s, opacity .5s; } .lt-custom .ix-bg::after { background: linear-gradient(to top, rgba(2, 6, 24, calc(var(--o, .35) * .6)), transparent); }
-.ix-card[data-card="light"]:not(.is-on) .lt-custom .ix-bg { filter: grayscale(.8) brightness(.6); opacity: .75; }
+.ix-card:is([data-card="light"], [data-card="switch"], [data-card="outlet"]):not(.is-on) .lt-custom .ix-bg { filter: grayscale(.8) brightness(.6); opacity: .75; }
 .lt-custom .lt-glow { mix-blend-mode: screen; z-index: 1; }
 
 /* INFINITIX catalog photos (off/on pairs) */
@@ -1385,7 +1385,7 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 .ig-pr-i { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; } .ig-pr-i img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
 .scene-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lt-custom[data-preset] .ix-bg::after { background: none; }
-.ix-card[data-card="light"]:not(.is-on) .lt-custom[data-preset] .ix-bg { filter: none; opacity: 1; }
+.ix-card:is([data-card="light"], [data-card="switch"], [data-card="outlet"]):not(.is-on) .lt-custom[data-preset] .ix-bg { filter: none; opacity: 1; }
 .lt-custom[data-preset] { height: 150px; }
 
 /* Phone / tablet bar: the logo and the microphone + bell share one row that starts below the system status bar, so the two round buttons never float over the page content */

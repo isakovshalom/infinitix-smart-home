@@ -31,7 +31,7 @@ function preview(k) {
 }
 
 function lightRows(app) {
-  const rows = Object.entries(app._cfg.entities || {}).filter(([eid, p]) => (p.card === "light" || (!p.card && eid.startsWith("light."))) && !p.hidden).map(([eid, p]) => {
+  const rows = Object.entries(app._cfg.entities || {}).filter(([eid, p]) => (["light", "switch", "outlet"].includes(p.card) || (!p.card && /^(light|switch)\./.test(eid))) && !p.hidden).map(([eid, p]) => {
     const name = p.name || app._hass?.states?.[eid]?.attributes?.friendly_name || eid, key = `light:${eid}`, set = !!entryOf(app, key);
     return `<div class="pic-row"><span class="pic-th">${bgHTML(app, key, { plain: true }) || ""}</span><span class="pic-nm">${esc(name)}<small class="muted">${esc(t_(app, set))}</small></span>${editBtn(app, key, name, "living", true).replace("ig-edit", "ig-edit pic-pen")}</div>`;
   }).join("");

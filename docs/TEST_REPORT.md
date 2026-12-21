@@ -1,3 +1,11 @@
+## 0.52.4 — pictures for switch and outlet cards
+
+**Verified**
+- Probable cause from the owner's screenshots: the cards on the systems page say "כבוי" (masculine), i.e. they are switch cards, which had no picture support. Now switch and outlet cards show a picture the owner chose (on/off pair follows the state) and are listed in Settings → Design. New JS tests (3) cover switch, outlet, light, no-picture and TV cases; the full JS suite passes; Python: same two known environment failures.
+
+**Not verified**
+- Not seen on the owner's Home Assistant. The owner reports the entity is listed among the light cards, which does not fit this explanation, so the cause may still be different.
+
 ## 0.52.3 — microphone and bell inside the top bar
 
 **Verified**

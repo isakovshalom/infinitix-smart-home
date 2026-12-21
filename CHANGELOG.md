@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.52.4
+- Switch and outlet cards can show a chosen picture too (off/on follows the state). They are listed under Settings → Design → "Light and switch card pictures".
+
 ## 0.52.3
 - Phone and tablet: the top bar starts below the system status bar and holds the microphone and bell, so they no longer float over the page content (and the logo is no longer under the status icons).
 
