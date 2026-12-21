@@ -230,8 +230,16 @@ button { cursor: pointer; }
   background: var(--ix-surface); display: inline-grid; place-items: center; flex: none; }
 .iconbtn[aria-pressed="true"] { background: var(--ix-accent); color: var(--ix-accent-contrast); border-color: var(--ix-accent); }
 .bell { position: relative; color: var(--ix-text); margin-inline-start: auto; }
-.rail-admin .bell, .nav ~ .bell { margin-inline-start: 0; }
-.bell-dot { display: none; position: absolute; top: 9px; inset-inline-end: 10px; width: 11px; height: 11px; border-radius: 50%; background: #ff4d5e; border: 2px solid var(--ix-surface); }
+.rail-admin .bell { margin-inline-start: 0; }
+/* top bar: the bell is pinned in the corner exactly where the microphone sits, with the same size and height; with the microphone present it is placed beside it */
+.topbar .bell { position: fixed; z-index: 40; width: 44px; height: 44px; margin: 0; box-shadow: 0 2px 8px rgba(2, 6, 24, .12);
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + 3px); inset-inline-end: 8px; }
+.topbar .bell.with-mic { inset-inline-end: 60px; }
+@media (min-width: 701px) {
+  .topbar .bell { width: 46px; height: 46px; inset-block-start: calc(env(safe-area-inset-top, 0px) + 8px); inset-inline-end: calc(12px + var(--ix-vend, 0px)); }
+  .topbar .bell.with-mic { inset-inline-end: calc(70px + var(--ix-vend, 0px)); }
+}
+.bell-dot { display: none; position: absolute; top: 8px; inset-inline-end: 9px; width: 11px; height: 11px; border-radius: 50%; background: #ff4d5e; border: 2px solid var(--ix-surface); }
 .bell.has-new .bell-dot { display: block; }
 .bell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ix-sp-2); max-height: 55vh; overflow: auto; }
 .bell-row { display: flex; align-items: center; gap: var(--ix-sp-3); padding: var(--ix-sp-3); border-radius: var(--ix-radius-md, 12px); border: 1px solid var(--ix-border); }

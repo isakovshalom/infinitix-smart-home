@@ -19,7 +19,7 @@ export async function loadVoice(app, force = false) {
   app.render();
 }
 
-const usable = (app) => { const c = V(app).cfg; return !!(c?.enabled && c.allowed && app.can("voice")); };
+export const usable = (app) => { const c = V(app).cfg; return !!(c?.enabled && c.allowed && app.can("voice")); };
 const nm = (app) => V(app).cfg?.name || "INFINITIX";
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
 

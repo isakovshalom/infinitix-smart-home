@@ -5,6 +5,7 @@
 import { esc } from "./util.js";
 import { icon } from "./cards.js";
 import { visibleEntities } from "./logic.js";
+import { usable } from "./voice.js";
 
 const KEY = "infinitix.bell", MAX = 50, DOOR_CLASSES = new Set(["door", "window", "garage_door", "opening"]);
 const KIND_ICON = { alarm: "mdi:shield-alert", jam: "mdi:lock-alert", door: "mdi:door-open", off: "mdi:alert-circle-outline" };
@@ -43,7 +44,8 @@ export const unreadCount = () => load().log.filter((x) => !x.read).length;
 
 export function bellHTML(app) {
   const { t } = app, n = unreadCount();
-  return `<button class="iconbtn bell${n ? " has-new" : ""}" data-act="bell-open" data-bell aria-label="${esc(t(n ? "bl_label_new" : "bl_label", { n }))}">${icon("mdi:bell-outline", "generic")}<span class="bell-dot" aria-hidden="true"></span></button>`;
+  const mic = app._view.name === "home" && !app._wiz && usable(app); // the microphone sits in the same corner: the bell goes right beside it
+  return `<button class="iconbtn bell${n ? " has-new" : ""}${mic ? " with-mic" : ""}" data-act="bell-open" data-bell aria-label="${esc(t(n ? "bl_label_new" : "bl_label", { n }))}">${icon("mdi:bell-outline", "generic")}<span class="bell-dot" aria-hidden="true"></span></button>`;
 }
 
 /** Update every bell on the screen in place (keeps focus and avoids a full render). */

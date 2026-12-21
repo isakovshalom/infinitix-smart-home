@@ -1,3 +1,9 @@
+## 0.46.1 — Bell beside the microphone; "disconnected" wording
+
+**Reported by the owner (screenshot):** the bell was hidden under the microphone button; a device entry said "not responding" instead of "disconnected".
+**Changed:** in the top bar the bell is pinned in the same corner as the microphone, at the same height and size (44 px on phones, 46 px on tablets and desktops), and sits right beside it when the microphone is shown (home screen); on other screens it takes the corner. In the wide side rail it stays in the rail. Bell entries and the event log now say "disconnected" / "reconnected" (he, en, ru).
+**Verified:** 92 JS tests pass; syntax check. **Not verified:** the new position on a real phone, tablet and desktop (it was set from the owner's screenshot and the microphone's own CSS, not rendered here), and RTL placement on every screen with a top bar.
+
 ## 0.46.0 — Event log: systems, users, cameras, notifications
 
 **Requested by the owner:** one log that shows what happened at home and who did what (alarms, locks, devices going offline, cameras, who got a notification and when), grouped by systems / users / cameras, and saved.
