@@ -44,7 +44,7 @@ export const unreadCount = () => load().log.filter((x) => !x.read).length;
 
 export function bellHTML(app) {
   const { t } = app, n = unreadCount();
-  const mic = app._view.name === "home" && !app._wiz && usable(app); // the microphone sits in the same corner: the bell goes right beside it
+  const mic = !app._wiz && usable(app); // the microphone sits in the same corner: the bell goes right beside it
   return `<button class="iconbtn bell${n ? " has-new" : ""}${mic ? " with-mic" : ""}" data-act="bell-open" data-bell aria-label="${esc(t(n ? "bl_label_new" : "bl_label", { n }))}">${icon("mdi:bell-outline", "generic")}<span class="bell-dot" aria-hidden="true"></span></button>`;
 }
 

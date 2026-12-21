@@ -1,3 +1,11 @@
+## 0.47.4 — scenario trigger cards, voice assistant on every screen
+
+**Verified (automated):** JS suite 96 passing; ES-module syntax of the changed files.
+- The scenario "what should happen" dropdown is replaced by choice cards (bold title + one meaning line); the saved values (`changes`/`equals`/`above`/`below`) are unchanged.
+- The microphone button and the bell position no longer depend on the home screen; they are shown on every screen except the setup wizard.
+
+**Not verified:** appearance of the cards and of the microphone on each screen on a real phone/tablet; overlap of the microphone with page content on small screens; end-to-end run of a "any change" scenario with a real wall button.
+
 ## 0.47.3 — Scenario "when" step: option names with their meaning
 
 **Requested by the owner:** the options "becomes / above / below" were still unclear; wants the meaning in brackets, briefly. He approved the exact wording beforehand.

@@ -374,6 +374,8 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .choice { text-align: start; border: 2px solid var(--ix-border); background: var(--ix-surface); border-radius: var(--ix-radius-md); padding: var(--ix-sp-4); min-height: var(--ix-touch); display: flex; flex-direction: column; gap: var(--ix-sp-1); }
 .choice[aria-pressed="true"] { border-color: var(--ix-accent); background: var(--ix-on); }
 .choice b { font-weight: var(--ix-fw-medium); }
+.sc-modes { display: grid; gap: var(--ix-sp-2); grid-template-columns: 1fr; }
+.sc-mode { padding: var(--ix-sp-3) var(--ix-sp-4); width: 100%; }
 .stats { display: grid; gap: var(--ix-sp-3); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .stat { background: var(--ix-surface-2); border-radius: var(--ix-radius-md); padding: var(--ix-sp-3) var(--ix-sp-4); }
 .stat b { display: block; font-size: var(--ix-fs-xl); font-weight: 300; }

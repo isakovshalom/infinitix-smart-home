@@ -288,8 +288,8 @@ function stateEditor(app, spec, pre, label, allowChange = false) {
     .sort((a, b) => devName(app, a.entity_id).localeCompare(devName(app, b.entity_id)));
   const vals = ["on", "off", "open", "closed", "locked", "unlocked", "home", "not_home"];
   return `<div class="field"><label class="label" for="${pre}ent">${esc(label)}</label><select id="${pre}ent"><option value="">${esc(t("sc_st_pick"))}</option>${ents.map((e) => `<option value="${esc(e.entity_id)}" ${spec.entity_id === e.entity_id ? "selected" : ""}>${esc(devName(app, e.entity_id))}</option>`).join("")}</select></div>
-    <div class="row"><select id="${pre}mode" data-act="sc-smode" data-pre="${pre}" aria-label="${esc(t("sc_st_becomes"))}">${(allowChange ? ["changes", "equals", "above", "below"] : ["equals", "above", "below"]).map((m) => `<option value="${m}" ${spec.mode === m ? "selected" : ""}>${esc(t(`sc_stl_${m}`))}</option>`).join("")}</select>
-    ${spec.mode === "changes" ? "" : spec.mode === "equals" ? `<select id="${pre}val" aria-label="${esc(t("sc_st_value"))}">${vals.map((v) => `<option value="${v}" ${spec.value === v ? "selected" : ""}>${esc(valueLabel(t, v))}</option>`).join("")}</select>`
+    <div class="sc-modes" role="radiogroup" aria-label="${esc(t("sc_st_becomes"))}">${(allowChange ? ["changes", "equals", "above", "below"] : ["equals", "above", "below"]).map((m) => `<button type="button" class="choice sc-mode" role="radio" aria-checked="${spec.mode === m}" aria-pressed="${spec.mode === m}" data-act="sc-smode" data-pre="${pre}" data-v="${m}"><b>${esc(t(`sc_mt_${m}`))}</b><span class="muted small">${esc(t(`sc_md_${m}`))}</span></button>`).join("")}</div>
+    <div class="row" style="margin-block-start:10px">    ${spec.mode === "changes" ? "" : spec.mode === "equals" ? `<select id="${pre}val" aria-label="${esc(t("sc_st_value"))}">${vals.map((v) => `<option value="${v}" ${spec.value === v ? "selected" : ""}>${esc(valueLabel(t, v))}</option>`).join("")}</select>`
       : `<input id="${pre}val" class="input" type="number" step="any" dir="ltr" value="${esc(spec.value)}" aria-label="${esc(t("sc_st_value"))}" style="max-width:120px">`}</div><p class="muted small">${esc(t(`sc_st_hint_${spec.mode}`))}</p>`;
 }
 
@@ -458,7 +458,7 @@ export async function scenariosAct(app, act, el) {
     case "sc-cond": d.condition = el.dataset.v === "only" ? (d.condition || { entity_id: "", mode: "equals", value: "on" }) : null; return app.render();
     case "sc-smode": {
       const spec = el.dataset.pre === "sc-c" ? d.condition : d.trigger;
-      spec.mode = el.value; spec.value = spec.mode === "equals" ? "on" : "";
+      spec.mode = el.dataset.v; spec.value = spec.mode === "equals" ? "on" : "";
       return app.render();
     }
     case "sc-offp": d.trigger.offset_min = Number(el.dataset.n); return app.render();
