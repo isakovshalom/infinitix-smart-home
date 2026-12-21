@@ -1,3 +1,11 @@
+## 0.52.3 — microphone and bell inside the top bar
+
+**Verified**
+- Cause from the owner's screenshots: the bar did not reserve the status-bar space while the two buttons did, so they floated below it over the page. The bar now starts below the status bar and holds the buttons. Rendered in headless Chrome with a simulated 47 px safe area: buttons sit in the bar, the first card is not covered. JS suite passes; Python: same two known environment failures.
+
+**Not verified**
+- Not seen on the owner's phone / Home Assistant app (the real safe-area value is unknown); tablet and desktop layouts not rendered.
+
 ## 0.52.2 — chosen light pictures show in compact cards and refresh on every page
 
 **Verified**

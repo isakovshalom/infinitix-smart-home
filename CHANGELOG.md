@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.52.3
+- Phone and tablet: the top bar starts below the system status bar and holds the microphone and bell, so they no longer float over the page content (and the logo is no longer under the status icons).
+
 ## 0.52.2
 - A picture chosen for a light card is shown in compact cards too, and appears on the systems pages right after saving.
 
