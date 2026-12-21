@@ -65,7 +65,7 @@ export function subscribeImages(app) {
       try {
         const r = await app.callWS({ type: "infinitix/get_config" });
         app._cfg.images = r.config.images || {};
-        if (app._view.name === "home" || app._view.name === "room" || app._view.name === "design") app.render();
+        if (["home", "room", "design", "system", "systems", "rooms", "scenes", "security"].includes(app._view.name)) app.render();
       } catch { /* the next change or reload fixes it */ }
     }, 400);
   }, { type: "infinitix/image/subscribe" }).then((u) => { app._unsubImg = u; }).catch(() => {});

@@ -1322,7 +1322,9 @@ button.weather:focus-visible { outline: 3px solid var(--ix-accent); outline-offs
 
 /* ---- Light and shutter cards: picture-led design (cards.js lampScene / blindScene) ---- */
 .lt-scene, .cv-scene { position: relative; border-radius: 16px; overflow: hidden; margin: 2px 0 8px; }
-.size-s .lt-scene, .size-s .cv-scene { display: none; }
+.size-s .lt-scene, .size-s .cv-scene, .size-xs .lt-scene { display: none; }
+.size-s .lt-scene.lt-custom, .size-xs .lt-scene.lt-custom { display: block; height: 84px; }   /* a picture the owner chose is shown even in the compact card */
+.size-s .lt-custom[data-preset], .size-xs .lt-custom[data-preset] { height: 84px; }
 .lt-scene { height: 112px; display: grid; place-items: center; }
 .lt-img { height: 112px; width: auto; max-width: 100%; object-fit: contain; display: none; transition: filter .5s, opacity .5s; -webkit-mask-image: radial-gradient(ellipse 62% 72% at 50% 50%, #000 40%, transparent 100%); mask-image: radial-gradient(ellipse 62% 72% at 50% 50%, #000 40%, transparent 100%); }
 .lt-img.lt-l { display: block; mix-blend-mode: multiply; } :host(.dark) .lt-img.lt-l { display: none; } :host(.dark) .lt-img.lt-d { display: block; }

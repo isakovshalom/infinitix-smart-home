@@ -1,3 +1,11 @@
+## 0.52.2 — chosen light pictures show in compact cards and refresh on every page
+
+**Verified**
+- Likely cause found by reading the code: the picture was hidden in compact (size S/XS) cards, which is what a system page usually shows; and the live refresh after saving a picture skipped the systems pages. Both fixed. JS suite passes; Python: same two known environment failures.
+
+**Not verified**
+- Not confirmed on the owner's Home Assistant (the screenshot of the systems page was not available); if the card on that page is not compact, the cause is something else.
+
 ## 0.52.1 — 7 more catalog pictures
 
 **Verified**

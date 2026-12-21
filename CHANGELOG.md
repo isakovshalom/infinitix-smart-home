@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.52.2
+- A picture chosen for a light card is shown in compact cards too, and appears on the systems pages right after saving.
+
 ## 0.52.1
 - INFINITIX catalog: pergola, balcony, ceiling fan, TV (off picture only), bedside lamp, primary bedroom and laundry room, with off/on pictures.
 
