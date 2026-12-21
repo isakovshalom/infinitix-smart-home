@@ -30,12 +30,48 @@ function preview(k) {
     <span class="tpl-prev-body">${k === "hotel" ? card("100%") + card("100%") : k === "signature" || k === "edge" || k === "soft" || k === "glass" || k === "obsidian" || k === "pro" ? card("100%") + card("48%") + card("48%") : card("48%") + card("48%")}<span style="display:block;height:8px;width:38%;background:#00caec;border-radius:${p.radius}px"></span></span></div>`;
 }
 
-function lightRows(app) {
-  const rows = Object.entries(app._cfg.entities || {}).filter(([eid, p]) => (["light", "switch", "outlet"].includes(p.card) || (!p.card && /^(light|switch)\./.test(eid))) && !p.hidden).map(([eid, p]) => {
-    const name = p.name || app._hass?.states?.[eid]?.attributes?.friendly_name || eid, key = `light:${eid}`, set = !!entryOf(app, key);
-    return `<div class="pic-row"><span class="pic-th">${bgHTML(app, key, { plain: true }) || ""}</span><span class="pic-nm">${esc(name)}<small class="muted">${esc(t_(app, set))}</small></span>${editBtn(app, key, name, "living", true).replace("ig-edit", "ig-edit pic-pen")}</div>`;
-  }).join("");
-  return rows || `<p class="muted small">${esc(app.t("dz_lights_none"))}</p>`;
+/** 0.53.0: the picture list for lights and switches can be narrowed by room, name and picture status (display only, nothing is saved). */
+const norm = (x) => String(x || "").toLowerCase();
+function applyPicFilter(box, f) {
+  let n = 0, total = 0;
+  box.querySelectorAll(".pic-row[data-room]").forEach((r) => {
+    total++;
+    const ok = (!f.room || r.dataset.room === f.room) && (!f.st || r.dataset.set === f.st) && (!f.q || norm(r.dataset.name).includes(norm(f.q)));
+    r.hidden = !ok; if (ok) n++;
+  });
+  box.querySelectorAll("[data-pic-room]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.picRoom || "") === (f.room || ""))));
+  const c = box.querySelector("[data-pic-count]"); if (c) c.textContent = (box.dataset.countTpl || "{n}/{t}").replace("{n}", n).replace("{t}", total);
+  const e = box.querySelector("[data-pic-empty]"); if (e) e.hidden = n > 0 || total === 0;
+}
+export function picFilterAct(app, act, el) {
+  const f = (app._picF = app._picF || { room: "", st: "", q: "" });
+  if (act === "pic-room") f.room = el.dataset.picRoom || ""; else if (act === "pic-st") f.st = el.value || ""; else if (act === "pic-q") f.q = el.value || "";
+  const box = el.closest("[data-pic-box]"); if (box) applyPicFilter(box, f);
+}
+export function lightRows(app) {
+  const cfg = app._cfg, f = app._picF || { room: "", st: "", q: "" };
+  const list = Object.entries(cfg.entities || {}).filter(([eid, p]) => (["light", "switch", "outlet"].includes(p.card) || (!p.card && /^(light|switch)\./.test(eid))) && !p.hidden);
+  if (!list.length) return `<p class="muted small">${esc(app.t("dz_lights_none"))}</p>`;
+  const rname = (id) => { const r = (cfg.rooms || []).find((x) => x.id === id); return r ? (r.name || r.id) : app.t("dz_room_none"); };
+  let shown = 0;
+  const rows = list.map(([eid, p]) => {
+    const name = p.name || app._hass?.states?.[eid]?.attributes?.friendly_name || eid, key = `light:${eid}`, set = !!entryOf(app, key), room = p.room || "__unassigned__";
+    const ok = (!f.room || room === f.room) && (!f.st || f.st === (set ? "set" : "def")) && (!f.q || norm(name).includes(norm(f.q)));
+    shown += ok ? 1 : 0;
+    return `<div class="pic-row" ${ok ? "" : "hidden"} data-room="${esc(room)}" data-name="${esc(name)}" data-set="${set ? "set" : "def"}"><span class="pic-th">${bgHTML(app, key, { plain: true }) || ""}</span><span class="pic-nm">${esc(name)}<small class="muted">${esc(rname(room))} · ${esc(t_(app, set))}</small></span>${editBtn(app, key, name, "living", true).replace("ig-edit", "ig-edit pic-pen")}</div>`;
+  });
+  const ids = [...new Set(list.map(([, p]) => p.room || "__unassigned__"))];
+  const order = (cfg.rooms || []).map((r) => r.id);
+  ids.sort((a, b) => (order.indexOf(a) < 0 ? 999 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 999 : order.indexOf(b)));
+  const cnt = (id) => list.filter(([, p]) => (p.room || "__unassigned__") === id).length;
+  const chip = (id, label, n) => `<button class="seg" data-act="pic-room" data-pic-room="${esc(id)}" aria-pressed="${(f.room || "") === id}">${esc(label)} <small>${n}</small></button>`;
+  const html = `<div data-pic-box data-count-tpl="${esc(app.t("dz_pic_count"))}">
+    <div class="row" style="gap:8px;margin-block:8px"><input class="input" type="search" style="flex:1" data-act="pic-q" value="${esc(f.q)}" placeholder="${esc(app.t("dz_pic_search"))}" aria-label="${esc(app.t("dz_pic_search"))}">
+      <select class="input" style="width:auto" data-act="pic-st" aria-label="${esc(app.t("dz_pic_status"))}"><option value="">${esc(app.t("dz_pic_all"))}</option><option value="def" ${f.st === "def" ? "selected" : ""}>${esc(app.t("dz_pic_none"))}</option><option value="set" ${f.st === "set" ? "selected" : ""}>${esc(app.t("dz_pic_set"))}</option></select></div>
+    <div class="seg-row" role="group" aria-label="${esc(app.t("dz_pic_rooms"))}" style="flex-wrap:wrap">${chip("", app.t("dz_pic_all_rooms"), list.length)}${ids.map((id) => chip(id, rname(id), cnt(id))).join("")}</div>
+    <p class="muted small" data-pic-count aria-live="polite">${esc(app.t("dz_pic_count").replace("{n}", shown).replace("{t}", list.length))}</p>
+    <div class="pic-list">${rows.join("")}</div><p class="muted small" data-pic-empty ${shown ? "hidden" : ""}>${esc(app.t("dz_pic_nomatch"))}</p></div>`;
+  return html;
 }
 function picRows(app) {
   const rows = [...(app._cfg.rooms || []).filter((r) => r.id !== "__unassigned__").map((r) => ({ key: `room:${r.id}`, name: r.name || r.id, kind: defaultKind(r.name || "") })),
@@ -94,7 +130,7 @@ export function renderDesignPage(app) {
       <button class="btn" data-act="ig-edit" data-ik="home:main" data-in="${esc(t("dz_banner"))}" data-kind="facade">${esc(t("dz_banner"))}</button>
       <button class="btn" data-act="ig-edit" data-ik="home:splash" data-in="${esc(t("dz_splash"))}" data-kind="facade">${esc(t("dz_splash"))}</button></div>
       <h3>${esc(t("dz_rooms_pics"))}</h3><div class="pic-list">${picRows(app)}</div>
-      <h3>${esc(t("dz_lights_pics"))}</h3><div class="pic-list">${lightRows(app)}</div>` : ""}
+      <h3>${esc(t("dz_lights_pics"))}</h3>${lightRows(app)}` : ""}
     <p class="muted small">${esc(t("dz_core_note"))}</p>
     <p class="muted small">${esc(t("dz_fixed"))}</p>
     ${cur === "night" || cur === "edge" || cur === "obsidian" || cur === "pro" ? `<p class="muted small">${esc(t("dz_night_dark"))}</p>` : ""}

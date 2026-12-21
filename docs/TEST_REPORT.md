@@ -1,3 +1,11 @@
+## 0.53.0 — room filter for the light and switch picture list
+
+**Verified**
+- The list in Settings > Design now has room chips with counts, a name search and a picture-status filter, plus a "showing N of M" line. Filtering only hides rows (nothing is saved). 3 new JS tests (chips and counts, initial state, click handling); a headless Chrome render checked that choosing a room hides the other rooms' rows. Full JS suite passes; Python: same two known environment failures.
+
+**Not verified**
+- Not seen on the owner's Home Assistant; the Russian and English texts were not reviewed by a native speaker.
+
 ## 0.52.5 — chosen card pictures in the Rows layout
 
 **Verified**

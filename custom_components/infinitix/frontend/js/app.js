@@ -53,7 +53,7 @@ import { bindEditor, hydrate as hydrateImages, imageAct, subscribeImages } from 
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
 import { renderCamerasPage, camerasAct, cameraField, resetCameras } from "./cameras.js";
-import { renderDesignPage, templateAct, templateOf } from "./templates.js";
+import { renderDesignPage, templateAct, templateOf, picFilterAct } from "./templates.js";
 import { renderSettings, renderManage, settingsAct, settingsField, openSettings, openManage, refreshSuggestions } from "./settings.js";
 
 export class InfinitixPanel extends HTMLElement {
@@ -625,6 +625,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("pm-")) return permsAct(this, act, el);
     if (act.startsWith("au-")) return auditAct(this, act, el);
     if (act.startsWith("sec-")) return secretaryAct(this, act, el);
+    if (act.startsWith("pic-")) return picFilterAct(this, act, el);
     if (act === "ss-q") return undefined;  // typing is handled by _onInput; the box keeps its focus
     if (act === "ss-open") { this._ssq = ""; return this._go({ name: "search" }); }
     if (act === "cc-open") return this._go({ name: "cameracenter" });

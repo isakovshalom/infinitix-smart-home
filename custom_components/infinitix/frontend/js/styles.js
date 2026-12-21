@@ -128,6 +128,7 @@ export const CSS = `
 }
 @keyframes ixPulse { 50% { opacity: .35; } }
 
+.pic-row[hidden] { display: none; }
 .pic-list { display: grid; gap: 8px; margin-block: var(--ix-sp-3); }
 .pic-row { position: relative; display: flex; align-items: center; gap: var(--ix-sp-3); padding: 6px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-md); background: var(--ix-surface); }
 .pic-th { position: relative; width: 96px; height: 54px; border-radius: 10px; overflow: hidden; flex: none; background: var(--ix-surface-2); }

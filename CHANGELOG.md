@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.53.0
+- Settings > Design > light and switch pictures: filter by room (chips with counts), search by name and filter by picture status.
+
 ## 0.52.5
 - Fix: a picture chosen for a light/switch card was invisible in the Rows layout (zero width). It now has its own width next to the card.
 
