@@ -1,3 +1,14 @@
+## 0.49.0 — picture-led light and shutter cards (design only)
+
+**Verified**
+- Only markup/CSS changed; no service call or state logic touched. JS suite passes (109); Python suite same two known environment failures.
+- Rendered in headless Chrome: light card on/off in light and dark, shutter card at 65% (light, dark, opening). No console errors.
+
+**Not verified**
+- On a real phone/tablet and real covers/lights; animation smoothness on weak devices.
+- Pictures are cropped from the owner's reference images (rights are the owner's); size S cards show no picture.
+- Home screen redesign, room photos and technician options are not part of this version.
+
 ## 0.48.0 — animated A/C (climate) card, light and dark
 
 **Verified**

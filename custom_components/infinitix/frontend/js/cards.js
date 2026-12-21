@@ -24,6 +24,12 @@ export function icon(name, type = "generic", cls = "") {
   return `<span class="ico ${cls}" aria-hidden="true">${FALLBACK_GLYPH[type] || "•"}</span>`;
 }
 
+const ASSET = (n) => new URL(`../brand/${n}`, import.meta.url).href;
+/** Decorative lamp picture for light cards (hidden in size S); the glow follows the real state. */
+const lampScene = () => `<div class="lt-scene" aria-hidden="true"><div class="lt-glow"></div><img class="lt-img lt-l" src="${ASSET("lamp-light.jpg")}" alt="" loading="lazy" draggable="false"><img class="lt-img lt-d" src="${ASSET("lamp-dark.jpg")}" alt="" loading="lazy" draggable="false"></div>`;
+/** Live window: the blind comes down over the view as the position drops (100 = open, 0 = closed). */
+const blindScene = (pos, moving) => `<div class="cv-scene" data-move="${moving}" aria-hidden="true"><div class="cv-view" style="background-image:url('${ASSET("shutter-view.jpg")}')"></div><div class="cv-blind"></div><div class="cv-pct" dir="ltr">${Math.round(pos)}<small>%</small></div></div>`;
+
 const num = (v, d = null) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 
 function isActive(type, st) {
@@ -93,7 +99,7 @@ const BODY = {
         html += slider(ctx, ctx.t("color"), "hue", 0, 360, num(a.hs_color?.[0], 0), 1, "°");
       }
     }
-    return { right: switchBtn(on, "on/off"), body: html };
+    return { right: switchBtn(on, "on/off"), body: lampScene() + html };
   },
   switch(ctx, eid, st) { return { right: switchBtn(st.state === "on", "on/off"), body: "" }; },
   outlet(ctx, eid, st) { return { right: switchBtn(st.state === "on", "on/off"), body: "" }; },
@@ -106,7 +112,8 @@ const BODY = {
   },
   cover(ctx, eid, st, caps) {
     const pos = num(st.attributes.current_position);
-    let body = `<div class="controls">`;
+    const level = pos ?? (st.state === "open" ? 100 : 0);
+    let body = blindScene(level, st.state === "opening" ? "up" : st.state === "closing" ? "down" : "no") + `<div class="controls">`;
     if (caps.includes("open")) body += btn("cover", ctx.t("act_open"), 'data-svc="open_cover"');
     if (caps.includes("stop")) body += btn("cover", ctx.t("act_stop"), 'data-svc="stop_cover"');
     if (caps.includes("close")) body += btn("cover", ctx.t("act_close"), 'data-svc="close_cover"');
