@@ -1,3 +1,9 @@
+## 0.47.8 — full-screen sheets on a phone start below the microphone
+
+**Verified (automated):** JS suite 96 passing; syntax of `styles.js`.
+
+**Not verified:** the layout on a real phone; the "lit now" sheet was the one in the user's screenshot, any other full-screen sheet was not checked.
+
 ## 0.47.7 — real logo in the top bar, microphone and bell in matching colours
 
 **Verified (automated):** JS suite 96 passing; ES-module syntax of `app.js` and `styles.js`; the two logo files used (`brand/infinitix-logo.png`, `-dark.png`) exist in the package.

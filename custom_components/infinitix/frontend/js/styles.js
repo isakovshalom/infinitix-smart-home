@@ -521,7 +521,7 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .lg-row { display: grid; grid-template-columns: 52px 28px 1fr; gap: var(--ix-sp-2); align-items: baseline; padding: 9px 0; border-block-end: 1px solid var(--ix-border); }
 .lg-time { font-variant-numeric: tabular-nums; color: var(--ix-muted); font-size: var(--ix-fs-sm); }
 .lg-ic { text-align: center; }
-@media (max-width: 640px) { .sheet { inset-block: 0; width: 100vw; max-height: 100vh; border-radius: 0; height: 100%; } }
+@media (max-width: 640px) { .sheet { inset-block: 0; width: 100vw; max-height: 100vh; border-radius: 0; height: 100%; padding-block-start: calc(env(safe-area-inset-top, 0px) + 64px); } } /* full-screen sheet on a phone: start below the microphone row */
 .wo .badge { font-size: var(--ix-fs-sm); }
 .wo-list { list-style: none; margin: var(--ix-sp-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--ix-sp-2); }
 .wo-room { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: start; background: var(--ix-on); border: 1px solid var(--ix-border); border-radius: var(--ix-radius-md); padding: var(--ix-sp-3); color: inherit; font: inherit; cursor: pointer; }
