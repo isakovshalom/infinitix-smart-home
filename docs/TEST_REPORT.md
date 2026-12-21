@@ -1,3 +1,11 @@
+## 0.53.2 — lets the INFINITIX Pro app release its launch screen
+
+**Verified**
+- New `appshell.js`: inside the INFINITIX Pro shell app (user agent contains "INFINITIXPro") the native launch screen is hidden once, as soon as INFINITIX has rendered real content. Anywhere else (browser, Home Assistant app) nothing happens. 2 new JS tests (once only; no plugin or a failing plugin never breaks the page); full JS suite passes; Python: same two known environment failures.
+
+**Not verified**
+- On a real phone: that the app's native plugin bridge is available on the INFINITIX page, and so that the screen hides at the right moment. If it is not, the app hides its launch screen by itself after 9 seconds.
+
 ## 0.53.1 — 7 more catalog pictures, TV now has an on picture
 
 **Verified**

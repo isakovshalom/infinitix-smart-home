@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.53.2
+- Support for the INFINITIX Pro shell app: its native launch screen is released as soon as INFINITIX is on screen (no effect in browsers or the Home Assistant app).
+
 ## 0.53.1
 - INFINITIX catalog: 7 new pictures (Shabbat, parking, garden path, display cabinet, LED strip, bathroom mirror, guest toilet) and an "on" picture for the TV.
 

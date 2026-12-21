@@ -53,6 +53,7 @@ import { bindEditor, hydrate as hydrateImages, imageAct, subscribeImages } from 
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
 import { renderCamerasPage, camerasAct, cameraField, resetCameras } from "./cameras.js";
+import { hideAppSplash } from "./appshell.js";
 import { renderDesignPage, templateAct, templateOf, picFilterAct } from "./templates.js";
 import { renderSettings, renderManage, settingsAct, settingsField, openSettings, openManage, refreshSuggestions } from "./settings.js";
 
@@ -364,6 +365,7 @@ export class InfinitixPanel extends HTMLElement {
     else if (!this._cfg.wizard.completed && !this._isAdmin) html = `<div class="content"><div class="page"><div class="empty">${esc(this.t("setup_needed_user"))}</div></div></div>`;
     else html = this._shell();
     this._app.innerHTML = html;
+    if (!this._loading) hideAppSplash();   // INFINITIX Pro app only: lets go of its launch screen once real content is on screen
     this._fitDock();
     const sc = this._app.querySelector(".content");
     if (sc) sc.scrollTop = key === this._viewKey ? prevScroll : 0;
