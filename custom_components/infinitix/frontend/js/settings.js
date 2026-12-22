@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRow
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.57.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.57.1"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -66,6 +66,20 @@ function renderUserSettings(app) {
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("dz_title"))}</h2><p class="muted">${esc(t("dz_note"))}</p><button class="btn" data-act="tpl-open">${esc(t("dz_title"))}</button></div></div>`;
 }
 
+/** Settings → System: open INFINITIX first on every device (Home Assistant's system-wide default dashboard). */
+function defaultPanelPanel(app) {
+  const t = app.t, d = app._dp;
+  if (d === undefined) {
+    app._dp = null;
+    app.callWS({ type: "infinitix/default_panel/get" }).then((r) => { app._dp = r; app.render(); }).catch(() => { app._dp = { supported: false }; app.render(); });
+  }
+  if (!d) return "";
+  const body = !d.supported
+    ? `<p class="muted small">${esc(t("dp_unsupported"))}</p>`
+    : `<p class="muted small">${esc(t("dp_note"))}</p><p>${esc(d.enabled ? t("dp_on") : t("dp_off"))}</p><button class="btn primary" data-act="s-dp-toggle">${esc(d.enabled ? t("dp_turn_off") : t("dp_turn_on"))}</button>`;
+  return `<div class="panel"><h2 style="margin-block-start:0">${esc(t("dp_title"))}</h2>${body}</div>`;
+}
+
 function techPanels(app) {
   const { t } = app, c = app._cfg;
   const s = app._suggest;
@@ -86,6 +100,7 @@ function techPanels(app) {
       <label class="row"><input type="checkbox" class="chk" data-act="s-hidenav" ${c.tablet.hide_nav ? "checked" : ""}> ${esc(t("hide_nav"))}</label>
       <p class="muted small">${esc(t("sidebar_hint"))}</p>
       ${app._access?.may_open_ha === false ? "" : `<button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button>`}</div>
+    ${defaultPanelPanel(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("hd_title"))}</h2><p class="muted">${esc(t("hd_note"))}</p><button class="btn primary" data-act="s-ha-dash">${esc(t("hd_btn"))}</button></div>
     ${techPasswordPanel(app)}
     ${accessPanel(app)}
@@ -248,6 +263,13 @@ export async function settingsAct(app, act, el) {
       if (tab !== "tech" || app._isAdmin) { app._stTab = tab; return app.render(); }
       if (app._tech?.admin) return techLoginModal(app, () => { app._stTab = "tech"; app.render(); });  // the technician password is asked here
       return app.toast(t("admin_only"), true);
+    }
+    case "s-dp-toggle": {
+      try {
+        app._dp = await app.callWS({ type: "infinitix/default_panel/set", enabled: !app._dp?.enabled });
+        app.toast(t("dp_saved"));
+      } catch (err) { app.toast(err?.message || String(err), true); }
+      return app.render();
     }
     case "s-ha-dash": {  // a regular Home Assistant dashboard that shows INFINITIX, so it appears in the "default dashboard" list (0.29.2); uses HA's own admin commands
       try {

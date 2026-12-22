@@ -126,7 +126,15 @@ export const TECH_STRINGS = {
   "sp_role_saved": "הרמה נשמרה",
   "sp_no_admins": "אין מנהלים להצגה.",
   "sp_pw_managed": "הסיסמה הטכנאית מנוהלת על ידי טכנאי בכיר של INFINITIX.",
-  "sp_honest": "זו הפרדה בתוך הדשבורד והאפליקציה. מנהל מערכת שמכיר את הכתובת עדיין יכול לפתוח את ההגדרות המתקדמות ישירות בדפדפן."
+  "sp_honest": "זו הפרדה בתוך הדשבורד והאפליקציה. מנהל מערכת שמכיר את הכתובת עדיין יכול לפתוח את ההגדרות המתקדמות ישירות בדפדפן.",
+  "dp_title": "פתיחה ב-INFINITIX בכל מכשיר",
+  "dp_note": "כשהמתג פועל, כל מי שנכנס למערכת מהמחשב או מהטלפון מגיע ישר ל-INFINITIX ולא ללוח הרגיל של המערכת. מי שבחר לוח אחר בפרופיל האישי שלו, הבחירה שלו קודמת.",
+  "dp_on": "פעיל: INFINITIX נפתח ראשון",
+  "dp_off": "כבוי: נפתח הלוח הרגיל של המערכת",
+  "dp_turn_on": "הפעלה",
+  "dp_turn_off": "כיבוי",
+  "dp_unsupported": "הגרסה של המערכת אצלך לא תומכת בברירת מחדל כללית. אפשר לבחור לוח ברירת מחדל בפרופיל האישי, בהגדרות הדפדפן.",
+  "dp_saved": "נשמר. ייתכן שצריך לרענן את הדף."
  },
  "en": {
   "wst_title": "Work process",
@@ -254,7 +262,15 @@ export const TECH_STRINGS = {
   "sp_role_saved": "Level saved",
   "sp_no_admins": "No managers to show.",
   "sp_pw_managed": "The technician password is managed by an INFINITIX senior technician.",
-  "sp_honest": "This separation is inside the dashboard and the app. A system administrator who knows the address can still open the advanced settings directly in the browser."
+  "sp_honest": "This separation is inside the dashboard and the app. A system administrator who knows the address can still open the advanced settings directly in the browser.",
+  "dp_title": "Open INFINITIX first on every device",
+  "dp_note": "When this is on, everyone who signs in from a computer or phone lands in INFINITIX instead of the system's regular dashboard. A person who chose another dashboard in their own profile keeps their choice.",
+  "dp_on": "On: INFINITIX opens first",
+  "dp_off": "Off: the system's regular dashboard opens",
+  "dp_turn_on": "Turn on",
+  "dp_turn_off": "Turn off",
+  "dp_unsupported": "Your system version has no system-wide default dashboard. You can pick a default dashboard in your own profile, under browser settings.",
+  "dp_saved": "Saved. You may need to refresh the page."
  },
  "ru": {
   "wst_title": "Процесс работы",
@@ -382,6 +398,14 @@ export const TECH_STRINGS = {
   "sp_role_saved": "Уровень сохранён",
   "sp_no_admins": "Нет менеджеров для показа.",
   "sp_pw_managed": "Пароль техника управляется старшим техником INFINITIX.",
-  "sp_honest": "Это разделение внутри панели и приложения. Администратор системы, знающий адрес, всё ещё может открыть расширенные настройки прямо в браузере."
+  "sp_honest": "Это разделение внутри панели и приложения. Администратор системы, знающий адрес, всё ещё может открыть расширенные настройки прямо в браузере.",
+  "dp_title": "Открывать INFINITIX первым на каждом устройстве",
+  "dp_note": "Когда включено, все, кто входит с компьютера или телефона, попадают в INFINITIX, а не в обычную панель системы. Если человек выбрал другую панель в своём профиле, его выбор приоритетнее.",
+  "dp_on": "Включено: INFINITIX открывается первым",
+  "dp_off": "Выключено: открывается обычная панель системы",
+  "dp_turn_on": "Включить",
+  "dp_turn_off": "Выключить",
+  "dp_unsupported": "Ваша версия системы не поддерживает общую панель по умолчанию. Панель можно выбрать в своём профиле, в настройках браузера.",
+  "dp_saved": "Сохранено. Возможно, нужно обновить страницу."
  }
 };

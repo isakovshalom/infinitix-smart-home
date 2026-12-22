@@ -39,7 +39,7 @@ from .cameras import CameraError, async_add_camera, async_discover
 from . import scenario_ext_ws
 from .login_brand import clean_support_url
 from . import images, permissions, prefs, receipts, voice_assistant
-from .const import DOMAIN
+from .const import DOMAIN, PANEL_URL_PATH
 from .discovery import (
     collect_inventory,
     find_missing_entities,
@@ -214,6 +214,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_tech_login,
         ws_tech_lock,
         ws_tech_set,
+        ws_default_panel_get,
+        ws_default_panel_set,
         ws_access_super_login,
         ws_access_super_lock,
         ws_access_set_super,
@@ -1348,6 +1350,50 @@ async def ws_tech_set(hass, connection, msg) -> None:
         technician.unlock(hass, uid)
     await manager.async_save()
     connection.send_result(msg["id"], {"has_password": new is not None})
+
+
+# ---- the page Home Assistant opens first -------------------------------------------------------------------------
+
+async def _system_store(hass):
+    """Home Assistant's own server-side store for the default dashboard (2025.12 and later), or None on an older version."""
+    try:
+        from homeassistant.components.frontend.storage import async_system_store
+    except ImportError:
+        return None
+    return await async_system_store(hass)
+
+
+def _default_panel_state(store) -> dict[str, Any]:
+    core = (store.data.get("core") or {}) if store is not None else {}
+    current = core.get("default_panel") if isinstance(core, dict) else None
+    return {"supported": store is not None, "enabled": current == PANEL_URL_PATH, "current": current if isinstance(current, str) else None}
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/default_panel/get"})
+@_require_tech
+@websocket_api.async_response
+async def ws_default_panel_get(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], _default_panel_state(await _system_store(hass)))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/default_panel/set", vol.Required("enabled"): bool})
+@_require_tech
+@websocket_api.async_response
+async def ws_default_panel_set(hass, connection, msg) -> None:
+    """Open INFINITIX first for everyone (Home Assistant's system-wide default dashboard).  A person's own choice in their profile still wins.
+    Turning it off removes the setting only when it points at INFINITIX, so a different default chosen by someone else is never touched."""
+    store = await _system_store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unsupported", "this Home Assistant has no system-wide default dashboard")
+        return
+    core = dict(store.data.get("core") or {})
+    if msg["enabled"]:
+        core["default_panel"] = PANEL_URL_PATH
+    elif core.get("default_panel") == PANEL_URL_PATH:
+        core.pop("default_panel", None)
+    await store.async_set_item("core", core)
+    _note(hass, connection, "config", "default_panel/set", f"enabled={msg['enabled']}")
+    connection.send_result(msg["id"], _default_panel_state(store))
 
 
 # ---- access levels: super code and roles -----------------------------------------------------------------------

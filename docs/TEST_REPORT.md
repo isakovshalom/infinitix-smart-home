@@ -1,3 +1,9 @@
+## 0.57.1
+
+**Verified:** Python 252 passed, 2 known environment failures deselected; 2 new tests in `tests/test_default_panel.py` (turning it on keeps unrelated system settings, turning it off removes only an INFINITIX value and never someone else's default, read-only users are refused); JS 127 passed. The frontend bundled with the test environment (20261028.5) was read: it chooses the page to open as the user's own profile choice, then the system-wide value, then the browser's stored choice.
+
+**Not verified:** on the owner's computer (the real server's version, and whether his own profile already holds a choice that would win); that the page opened in a browser tab with a previously stored choice follows the system value in every case.
+
 ## 0.57.0
 
 **Verified:** Python 250 passed, 2 known environment failures deselected (`test_alarm_flows`, `test_music_assistant_flow_relay_and_admin_only`); 10 new tests in `tests/test_access.py`: the installation form (code too short, codes that differ, no code keeps the old behaviour, only a hash is stored), seeding the code into the store once, sign-in with the code and the 5-attempt lockout (the right code also waits), the hash never reaching the browser, that only a senior technician changes the code, the technician password or the roles, that an administrator set to "regular user" is treated as a member, that a read-only user cannot call any access command. JS 127 passed (5 new in `tests/js/access.test.mjs`: which buttons appear in each state, the technician password panel is locked outside senior mode, strings in Hebrew, English and Russian).

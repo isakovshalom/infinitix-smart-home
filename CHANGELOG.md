@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.57.1
+
+- New switch in Settings → System, "Open INFINITIX first on every device": it sets the system-wide default dashboard to INFINITIX, so opening the system from a computer's browser lands in INFINITIX and not in the regular dashboard (the Android app already opened INFINITIX). A person who chose another dashboard in their own profile keeps their choice. Turning it off removes only a value that points at INFINITIX. Off by default; needs a system version with a system-wide default dashboard (2025.12 or later), otherwise the screen says so.
+
 ## 0.57.0
 
 - Three access levels: regular user, manager and senior technician (INFINITIX staff). A senior technician is whoever enters the **senior technician code**, which is chosen when INFINITIX is installed (an optional step in the installation form, at least 6 characters) and kept only as a salted hash. The code opens the dashboard's ways into the system's advanced settings ("Technician admin" and every link from a screen into them) and the access settings, for 30 minutes of activity.
