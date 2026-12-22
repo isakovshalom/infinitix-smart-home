@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.56.2
+
+- Sign-in page inside the app: the notice "this lets <app> access your server" now names INFINITIX PRO instead of the other product. Only the visible text changes; the sign-in itself, the app's identity towards the server and the fallbacks are untouched.
+
 ## 0.56.1
 - Sign-in page: the "Open-source licenses" link opens in the same window (in the INFINITIX Pro app a new window showed a black page); the Help link does the same inside the app.
 

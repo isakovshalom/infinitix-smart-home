@@ -163,3 +163,8 @@ async def test_a_failure_in_the_index_hook_keeps_the_original_page(hass, hass_cl
     monkeypatch.setattr(login_brand, "transform_index", lambda html: (_ for _ in ()).throw(RuntimeError("boom")))
     resp = await client.get("/")
     assert resp.status == 200 and "<title>Home Assistant</title>" in await resp.text()
+
+
+def test_sign_in_page_script_renames_the_app_access_notice():
+    out = login_brand.transform_authorize(ORIGINAL, "https://www.infinitix.co.il")
+    assert "HA-ALERT" in out and "Home Assistant" not in out  # the notice "this lets <app> access your server" names the brand, not the other product

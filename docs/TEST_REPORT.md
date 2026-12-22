@@ -1,3 +1,9 @@
+## 0.56.2
+
+**Verified:** Python tests for the page transform (13 in test_login_brand.py); the injected script run in headless Chrome on a stand-in page with the notice inside a shadow root: the text became "...INFINITIX PRO ... INFINITIX" and an unrelated alert (wrong password) stayed unchanged.
+
+**Not verified:** the real sign-in page on a phone or in the app (the exact element that holds the notice on the owner's HA 2026.12 was not seen; the script looks at every alert element, in every shadow root).
+
 ## 0.56.1 — licenses link in the INFINITIX Pro app
 
 Verified: the licenses file exists in the installed frontend and is served; the link no longer asks for a new window (automated check in `tests/test_login_brand.py`). Python 237 passed (2 known environment failures), JS 122 passed.
