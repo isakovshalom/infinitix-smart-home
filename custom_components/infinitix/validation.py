@@ -515,9 +515,27 @@ def validate_config(raw: Any) -> dict[str, Any]:
     if tech and not (isinstance(tech, dict) and re.fullmatch(r"[0-9a-f]{32}", str(tech.get("salt", ""))) and re.fullmatch(r"[0-9a-f]{64}", str(tech.get("hash", "")))):
         raise ConfigError("invalid technician record")
     out["technician"] = {"salt": tech["salt"], "hash": tech["hash"], "set_at": _text(tech.get("set_at"), 40) or ""} if tech else {}
+    out["access"] = validate_access(raw.get("access"))
     out["prices"] = validate_prices(raw.get("prices"))
     out["purchases"] = validate_purchases(raw.get("purchases"))
     out["push"] = validate_push(raw.get("push"))
     out["user_notify"] = validate_user_notify(raw.get("user_notify"))
     out["music_accounts"] = validate_music_accounts(raw.get("music_accounts"))
+    return out
+
+
+def validate_access(raw: Any) -> dict[str, Any]:
+    """The access record: the hashed super code and the role of each administrator (set only by infinitix/access/*)."""
+    if not isinstance(raw, dict) or not raw:
+        return {}
+    out: dict[str, Any] = {}
+    sup = raw.get("super") or {}
+    if sup:
+        if not (isinstance(sup, dict) and re.fullmatch(r"[0-9a-f]{32}", str(sup.get("salt", ""))) and re.fullmatch(r"[0-9a-f]{64}", str(sup.get("hash", "")))):
+            raise ConfigError("invalid super code record")
+        out["super"] = {"salt": sup["salt"], "hash": sup["hash"], "set_at": _text(sup.get("set_at"), 40) or ""}
+    roles = raw.get("roles") or {}
+    if not isinstance(roles, dict) or len(roles) > 500:
+        raise ConfigError("invalid roles")
+    out["roles"] = {str(uid)[:64]: r for uid, r in roles.items() if r in ("user", "manager")}
     return out

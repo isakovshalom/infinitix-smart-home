@@ -71,6 +71,7 @@ def default_config() -> dict[str, Any]:
         "prices": {},
         "purchases": [],
         "technician": {},
+        "access": {},
         "music_accounts": {},
         "user_notify": {},
         "push": {"services": [], "categories": {"alarm": True, "camera": True, "smoke": True, "leak": True, "door": False}, "cooldown": 60},

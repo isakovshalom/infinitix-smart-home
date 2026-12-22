@@ -97,8 +97,23 @@ def is_unlocked(hass: HomeAssistant, user_id: str, refresh: bool = True) -> bool
     return True
 
 
+def clear_failures(hass: HomeAssistant, key: str) -> None:
+    """Forget the wrong-code counter of one key (a correct code was entered)."""
+    if _state(hass)["fails"].pop(key, None) is not None:
+        _save_lockouts(hass)
+
+
 def allowed(hass: HomeAssistant, data: dict[str, Any], user_id: str, refresh: bool = True) -> bool:
-    """May this (administrator) use the management screens right now?"""
+    """May this (administrator) use the management screens right now?
+
+    A super user (see access.py) always may.  An administrator whom a super user set to "user" never may.
+    """
+    from . import access  # imported here: access.py builds on this module
+
+    if access.is_super(hass, user_id, refresh):
+        return True
+    if access.role_of(data, user_id) == access.ROLE_USER:
+        return False
     return not has_password(data) or is_unlocked(hass, user_id, refresh)
 
 

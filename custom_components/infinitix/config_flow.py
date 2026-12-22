@@ -9,6 +9,8 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 
+from . import technician
+from .access import MIN_LEN as SUPER_MIN_LEN
 from .const import (
     CONF_SHOW_IN_SIDEBAR,
     CONF_SIDEBAR_TITLE,
@@ -16,6 +18,10 @@ from .const import (
     DOMAIN,
     NAME,
 )
+
+
+CONF_SUPER_CODE = "super_code"
+CONF_SUPER_CODE_REPEAT = "super_code_repeat"
 
 
 class InfinitixConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -28,16 +34,31 @@ class InfinitixConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                title=NAME,
-                data={},
-                options={
-                    CONF_SHOW_IN_SIDEBAR: True,
-                    CONF_SIDEBAR_TITLE: DEFAULT_SIDEBAR_TITLE,
-                },
-            )
-        return self.async_show_form(step_id="user", data_schema=vol.Schema({}))
+            code = user_input.get(CONF_SUPER_CODE) or ""
+            if code and len(code) < SUPER_MIN_LEN:
+                errors[CONF_SUPER_CODE] = "super_too_short"
+            elif code != (user_input.get(CONF_SUPER_CODE_REPEAT) or ""):
+                errors[CONF_SUPER_CODE_REPEAT] = "super_mismatch"
+            else:
+                # the code is kept only as a salted hash (the entry data is written to disk by Home Assistant)
+                record = await self.hass.async_add_executor_job(technician.hash_password, code) if code else {}
+                return self.async_create_entry(
+                    title=NAME,
+                    data={"super": record} if record else {},
+                    options={
+                        CONF_SHOW_IN_SIDEBAR: True,
+                        CONF_SIDEBAR_TITLE: DEFAULT_SIDEBAR_TITLE,
+                    },
+                )
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_SUPER_CODE, default=""): str,
+                vol.Optional(CONF_SUPER_CODE_REPEAT, default=""): str,
+            }
+        )
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     @staticmethod
     @callback

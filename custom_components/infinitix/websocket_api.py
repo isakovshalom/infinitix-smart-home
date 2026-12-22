@@ -47,7 +47,7 @@ from .discovery import (
     propose_config,
 )
 from .portability import apply_import, export_config, plan_import, validate_export
-from . import alarms, lists, media, music, energy_guard, pairing, propmap, secretary, technician, user_notify
+from . import access, alarms, lists, media, music, energy_guard, pairing, propmap, secretary, technician, user_notify
 from .auditlog import CATEGORIES as AUDIT_CATEGORIES
 from .validation import MAX_ALIASES, ConfigError, validate_aliases, validate_config, validate_scenarios, validate_user_notify
 
@@ -214,6 +214,11 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_tech_login,
         ws_tech_lock,
         ws_tech_set,
+        ws_access_super_login,
+        ws_access_super_lock,
+        ws_access_set_super,
+        ws_access_roles,
+        ws_access_set_role,
         ws_user_notify_set,
         ws_user_notify_test,
         ws_pairing_status,
@@ -277,7 +282,7 @@ def ws_get_config(hass, connection, msg) -> None:
         log.record_session(connection.user)
     if not mgr:  # members and a locked technician never see other people's music choices or phone service names
         data = {k: v for k, v in data.items() if k not in ("music_accounts", "push", "user_notify", "purchases", "energy_guard", "energy_learn", "energy_tariff")}
-    data = {k: v for k, v in data.items() if k != "technician"}  # the hash never leaves the server
+    data = {k: v for k, v in data.items() if k not in ("technician", "access")}  # the hashes never leave the server
     data["images"] = images.public(data.get("images", {}))
     data.pop("user_prefs", None)  # personal; each user reads only their own through infinitix/prefs/get
     perms = permissions.effective(_manager(hass).data, connection.user)
@@ -293,6 +298,7 @@ def ws_get_config(hass, connection, msg) -> None:
             "is_admin": mgr,
             "perms": perms,
             "tech": {"admin": connection.user.is_admin, "has_password": technician.has_password(_manager(hass).data), "unlocked": mgr},
+            "access": access.public(hass, _manager(hass).data, connection.user.id, connection.user.is_admin),
             "options": hass.data[DOMAIN]["options"],
         },
     )
@@ -352,6 +358,7 @@ async def ws_save_config(hass, connection, msg) -> None:
     clean["voice_assistant"] = _manager(hass).data.get("voice_assistant", voice_assistant.default_voice())  # edited only via infinitix/voice/*
     clean["shopping_aliases"] = _manager(hass).data.get("shopping_aliases", [])  # edited only via infinitix/shopping/learn|forget
     clean["technician"] = _manager(hass).data.get("technician", {})  # edited only via infinitix/technician/*
+    clean["access"] = _manager(hass).data.get("access", {})  # edited only via infinitix/access/*
     clean["purchases"] = _manager(hass).data.get("purchases", [])  # appended by infinitix/prices/set_many
     clean["prices"] = _manager(hass).data.get("prices", {})  # edited by any user via infinitix/prices/*
     await _manager(hass).async_replace(clean)
@@ -1314,7 +1321,12 @@ async def ws_tech_set(hass, connection, msg) -> None:
     if new is not None and len(new) < technician.MIN_LEN:
         connection.send_error(msg["id"], "too_short", str(technician.MIN_LEN))
         return
-    if technician.has_password(manager.data):
+    sup = access.is_super(hass, uid)
+    if access.has_super(manager.data) and not sup:  # once a super code exists, the technician password is managed by a super user
+        _note(hass, connection, "technician", "password_change_refused", "super code required", ok=False)
+        connection.send_error(msg["id"], "super_required", "super user required")
+        return
+    if technician.has_password(manager.data) and not sup:  # a super user may reset it without knowing the old one
         left = technician.lockout_left(hass, uid)
         if left:
             connection.send_error(msg["id"], "locked_out", str(left))
@@ -1336,6 +1348,124 @@ async def ws_tech_set(hass, connection, msg) -> None:
         technician.unlock(hass, uid)
     await manager.async_save()
     connection.send_result(msg["id"], {"has_password": new is not None})
+
+
+# ---- access levels: super code and roles -----------------------------------------------------------------------
+
+def _need_super(hass, connection, msg, action: str) -> bool:
+    """True when the caller is in super mode; otherwise answers with an error and logs the refusal."""
+    if access.is_super(hass, connection.user.id):
+        return True
+    _note(hass, connection, "denied", f"access/{action}", ok=False)
+    connection.send_error(msg["id"], "super_required", "super user required")
+    return False
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/access/super_login", vol.Required("code"): vol.All(str, vol.Length(max=access.MAX_LEN))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_access_super_login(hass, connection, msg) -> None:
+    """Enter the super code: the administrator is in super mode for 30 minutes of activity."""
+    data, uid = _manager(hass).data, connection.user.id
+    if not access.has_super(data):
+        connection.send_error(msg["id"], "no_super_code", "no super code is set")
+        return
+    left = access.lockout_left(hass, uid)
+    if left:
+        _note(hass, connection, "technician", "super_login_blocked", f"locked out, {left}s left", ok=False)
+        connection.send_error(msg["id"], "locked_out", str(left))
+        return
+    if not await hass.async_add_executor_job(access.check_code, msg["code"], data):
+        lock_for = access.register_failure(hass, uid)
+        _note(hass, connection, "technician", "super_login_locked_out" if lock_for else "super_login_failed", ok=False)
+        connection.send_error(msg["id"], "locked_out" if lock_for else "wrong_password", str(lock_for or ""))
+        return
+    access.elevate(hass, uid)
+    _note(hass, connection, "technician", "super_login")
+    connection.send_result(msg["id"], {"super": True, "minutes": access.UNLOCK_SECONDS // 60})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/access/super_lock"})
+@callback
+def ws_access_super_lock(hass, connection, msg) -> None:
+    access.drop(hass, connection.user.id)
+    _note(hass, connection, "technician", "super_lock")
+    connection.send_result(msg["id"], {})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/access/set_super",
+        vol.Optional("code"): vol.All(str, vol.Length(max=access.MAX_LEN)),  # omitted = remove the super code
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_access_set_super(hass, connection, msg) -> None:
+    """Set the super code when none exists yet (installation of an older version); afterwards only a super user may change or remove it."""
+    manager, uid = _manager(hass), connection.user.id
+    new = msg.get("code")
+    if new is not None and len(new) < access.MIN_LEN:
+        connection.send_error(msg["id"], "too_short", str(access.MIN_LEN))
+        return
+    existed = access.has_super(manager.data)
+    if existed and not _need_super(hass, connection, msg, "set_super"):
+        return
+    if not existed and new is None:
+        connection.send_result(msg["id"], {"has_super": False})
+        return
+    rec = dict(manager.data.get("access") or {})
+    if new is None:
+        rec.pop("super", None)
+        access.drop_all(hass)
+    else:
+        record = await hass.async_add_executor_job(technician.hash_password, new)
+        rec["super"] = {**record, "set_at": dt_util.utcnow().isoformat()}
+        access.elevate(hass, uid)
+    _note(hass, connection, "technician", "super_removed" if new is None else "super_changed" if existed else "super_set")
+    manager.data["access"] = rec
+    await manager.async_save()
+    connection.send_result(msg["id"], {"has_super": new is not None})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/access/roles"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_access_roles(hass, connection, msg) -> None:
+    """The administrators and their roles (super mode only)."""
+    if not _need_super(hass, connection, msg, "roles"):
+        return
+    data = _manager(hass).data
+    users = [
+        {"id": u.id, "name": u.name or "", "role": access.role_of(data, u.id), "self": u.id == connection.user.id}
+        for u in await hass.auth.async_get_users()
+        if u.is_admin and u.is_active and not u.system_generated
+    ]
+    connection.send_result(msg["id"], {"users": users})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "infinitix/access/set_role", vol.Required("user_id"): vol.All(str, vol.Length(max=64)), vol.Required("role"): vol.In(access.ROLES)}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_access_set_role(hass, connection, msg) -> None:
+    """Set an administrator to manager or user (super mode only)."""
+    if not _need_super(hass, connection, msg, "set_role"):
+        return
+    target = await hass.auth.async_get_user(msg["user_id"])
+    if target is None or not target.is_admin or target.system_generated:
+        connection.send_error(msg["id"], "not_found", "no such administrator")
+        return
+    manager = _manager(hass)
+    rec = dict(manager.data.get("access") or {})
+    rec["roles"] = {**(rec.get("roles") or {}), target.id: msg["role"]}
+    manager.data["access"] = rec
+    if msg["role"] == access.ROLE_USER:
+        technician.lock(hass, target.id)
+    _note(hass, connection, "users", "role_set", f"{target.name}: {msg['role']}")
+    await manager.async_save()
+    connection.send_result(msg["id"], {"role": msg["role"]})
 
 
 # ---- what the household taught the shopping parser ------------------------------------------------------------

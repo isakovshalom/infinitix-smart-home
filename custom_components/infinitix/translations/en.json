@@ -3,11 +3,19 @@
     "step": {
       "user": {
         "title": "INFINITIX Smart Home",
-        "description": "This adds the INFINITIX dashboard to your sidebar.\n\nAfter you finish, open **INFINITIX** in the sidebar. The setup wizard starts automatically and builds the dashboard from your areas and entities. No YAML needed."
+        "description": "This adds the INFINITIX dashboard to your sidebar.\n\nAfter you finish, open **INFINITIX** in the sidebar. The setup wizard starts automatically and builds the dashboard from your areas and entities. No YAML needed.\n\nOptional. The INFINITIX super code gives the person who knows it access to Home Assistant's settings from the dashboard and lets them set other administrators' roles. Leave empty to skip. At least 6 characters. It is stored only as a salted hash.",
+        "data": {
+          "super_code": "Super code (optional)",
+          "super_code_repeat": "Repeat the super code"
+        }
       }
     },
     "abort": {
       "single_instance_allowed": "INFINITIX Smart Home is already set up."
+    },
+    "error": {
+      "super_too_short": "At least 6 characters.",
+      "super_mismatch": "The two codes do not match."
     }
   },
   "options": {

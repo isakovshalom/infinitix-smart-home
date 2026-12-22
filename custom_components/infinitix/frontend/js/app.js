@@ -35,7 +35,7 @@ import { permsAct } from "./perms.js";
 import { auditAct } from "./auditui.js";
 import { voiceAct, voiceHTML } from "./voice.js";
 import { voiceSettingsAct } from "./voicesettings.js";
-import { techAct, techLoginModal } from "./techlogin.js";
+import { techAct, techLoginModal, superLoginModal } from "./techlogin.js";
 import { whatsOnAct, refreshWhatsOn } from "./whatson.js";
 import { refreshStatus } from "./status.js";
 import { bellHTML, openBell, trackAlerts, refreshBell } from "./bell.js";
@@ -286,7 +286,7 @@ export class InfinitixPanel extends HTMLElement {
     this.render();
     try {
       const r = await this.callWS({ type: "infinitix/get_config" });
-      this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || { admin: r.is_admin, has_password: false, unlocked: r.is_admin };
+      this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || { admin: r.is_admin, has_password: false, unlocked: r.is_admin }; this._access = r.access || { has_super: false, super: false, role: "manager", may_open_ha: !!r.is_admin };
       this.setLang(this._ownLang() || this._cfg.home.language);
       await this._loadInventory();
       loadFloors(this).then(() => { if (["home", "rooms"].includes(this._view.name)) this.render(); });
@@ -309,7 +309,7 @@ export class InfinitixPanel extends HTMLElement {
   /** Re-read the configuration and permissions (after the technician logs in or out, or the password changes). */
   async _reloadConfig() {
     const r = await this.callWS({ type: "infinitix/get_config" });
-    this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || this._tech;
+    this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || this._tech; this._access = r.access || this._access;
     if (this._isAdmin) { try { await this._loadInventory(); } catch { /* ignore */ } }
     this.render();
   }
@@ -591,6 +591,8 @@ export class InfinitixPanel extends HTMLElement {
 
   // ------------------------------------------------------------ events
   _onClick(e) {
+    const ha = e.target.closest?.('a[href^="/config"]');  // every link from a screen into Home Assistant's settings goes through the same gate
+    if (ha && this._access?.may_open_ha === false) { e.preventDefault(); return this.openHA(ha.getAttribute("href")); }
     const el = e.target.closest("[data-act]");
     if (!el || el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type !== "button")) return;
     this._dispatch(el);
@@ -658,7 +660,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("ed-")) return editAct(this, act, el);
     if (act.startsWith("vc-")) return voiceAct(this, act, el);
     if (act.startsWith("vs-")) return voiceSettingsAct(this, act, el);
-    if (act.startsWith("tl-")) return techAct(this, act);
+    if (act.startsWith("tl-") || act.startsWith("sp-")) return techAct(this, act);
     if (act === "wx-open") return openWeekly(this);
     if (act === "bell-open") return openBell(this);
     if (act === "wo-more") return whatsOnAct(this, act);
@@ -806,10 +808,17 @@ export class InfinitixPanel extends HTMLElement {
     }
   }
 
-  _exitToAdmin() {
-    history.pushState(null, "", "/config");
+  /** Open one of Home Assistant's own pages.  Once a super code exists, only a senior technician may: others are asked for the code. */
+  openHA(path = "/config") {
+    if (this._access?.may_open_ha === false) {
+      if (this._access?.has_super && this._tech?.admin) return superLoginModal(this, () => this.openHA(path));
+      return this.toast(this.t("sp_need"), true);
+    }
+    history.pushState(null, "", path);
     window.dispatchEvent(new CustomEvent("location-changed"));
   }
+
+  _exitToAdmin() { this.openHA("/config"); }
   _tabletMenu() {
     const t = this.t;
     this.openModal({
@@ -821,10 +830,12 @@ export class InfinitixPanel extends HTMLElement {
         { id: "design", label: t("dz_title") },
         { id: "settings", label: t("settings") },
         ...(this._tech?.admin && !this._isAdmin ? [{ id: "tech", label: t("tl_title") }] : []),
-        ...(this._isAdmin ? [{ id: "admin", label: t("tl_ha") }] : []),
+        ...(this._isAdmin && this._access?.may_open_ha !== false ? [{ id: "admin", label: t("tl_ha") }] : []),
+        ...(this._isAdmin && this._access?.has_super && !this._access?.super ? [{ id: "sp", label: t("sp_login_btn") }] : []),
         { id: "close", label: t("close"), cls: "primary" },
       ],
       onAction: (id) => {
+        if (id === "sp") superLoginModal(this);
         if (id === "nav") { this._navShown = true; this.render(); }
         if (id === "settings") openSettings(this);
         if (id === "mynotify") myNotifyAct(this, "mn-open", null);

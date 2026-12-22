@@ -1,3 +1,9 @@
+## 0.57.0
+
+**Verified:** Python 250 passed, 2 known environment failures deselected (`test_alarm_flows`, `test_music_assistant_flow_relay_and_admin_only`); 10 new tests in `tests/test_access.py`: the installation form (code too short, codes that differ, no code keeps the old behaviour, only a hash is stored), seeding the code into the store once, sign-in with the code and the 5-attempt lockout (the right code also waits), the hash never reaching the browser, that only a senior technician changes the code, the technician password or the roles, that an administrator set to "regular user" is treated as a member, that a read-only user cannot call any access command. JS 127 passed (5 new in `tests/js/access.test.mjs`: which buttons appear in each state, the technician password panel is locked outside senior mode, strings in Hebrew, English and Russian).
+
+**Not verified:** on a real phone or in the app (the drawer entries, the sign-in dialog, the roles dialog and that every link into the settings is caught were checked in code and unit tests, not clicked); the installation form in a real Home Assistant (checked with the test harness); Russian wording by a native speaker; that an administrator who opens the settings address directly is NOT stopped (by design, the limit is stated in the screen and the changelog).
+
 ## 0.56.4
 
 **Verified:** Python tests for the page transform (15 in test_login_brand.py); the replacement script run in headless Chrome against a stand-in of the error screen that redraws every second like the real one: Hebrew and English text, the countdown kept running, the page direction set to right-to-left on a Hebrew phone.

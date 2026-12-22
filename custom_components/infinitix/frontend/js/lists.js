@@ -94,7 +94,7 @@ export async function listsAct(app, act, el) {
   if (!app._isAdmin) return app.toast(t("admin_only"), true);
   switch (act) {
     case "ls-refresh": s.native = false; return loadLists(app, true);
-    case "ls-native": history.pushState(null, "", "/config/integrations/dashboard/add?domain=local_todo"); return window.dispatchEvent(new CustomEvent("location-changed"));
+    case "ls-native": return app.openHA("/config/integrations/dashboard/add?domain=local_todo");
     case "ls-connect": return change(app, { type: "infinitix/lists/connect", entity_id: eid }, t("ls_connected"));
     case "ls-default": return change(app, { type: "infinitix/lists/set_default", key }, t("ls_default_set"));
     case "ls-reconnect": return el.value ? change(app, { type: "infinitix/lists/reconnect", key, entity_id: el.value }, t("ls_connected")) : undefined;

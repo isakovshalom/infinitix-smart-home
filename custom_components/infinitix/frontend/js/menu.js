@@ -19,6 +19,13 @@ const item = (act, icon, label, extra = "") => `<button class="dm-item" data-act
 
 /** The menu entries, as HTML.  `withRooms` adds the home + room list (the side drawer); the phone "More" page leaves it out
  *  because rooms have their own button in the bottom bar. */
+/** The senior-technician entries: "Technician admin" (Home Assistant) only for a senior technician once a super code exists. */
+function superItems(app, item, t) {
+  const a = app._access || {};
+  if (!a.has_super) return item("tl-ha", "⏏", t("tl_ha"));
+  return a.super ? item("tl-ha", "⏏", t("tl_ha")) + item("sp-lock", "🛡", t("sp_lock_btn")) : item("sp-login", "🛡", t("sp_login_btn"));
+}
+
 export function menuGroups(app, withRooms = true) {
   const { t } = app, cfg = app._vcfg(), admin = app._isAdmin, v = app._view.name;
   const rooms = visibleRooms(cfg);
@@ -27,7 +34,7 @@ export function menuGroups(app, withRooms = true) {
     ${withRooms ? group(t("dm_home"), item("go-home", "⌂", t("home"), v === "home" ? 'aria-current="page"' : "") + rooms.map((r) => item("open-room", "▫", roomName(r, t), `data-room="${esc(r.id)}" ${v === "room" && app._view.room === r.id ? 'aria-current="page"' : ""}`)).join("")) : ""}
     ${group(t("dm_me"), (shoppingEid(app) ? item("mn-shop", "🛒", t("mn_shop")) : "") + (app.can("finance") ? item("ph-open", "🧾", t("ph_title")) : "") + item("sec-open", "🗓", t("sec_title")) + item("nav-security", "🛡", t("nav_security")) + item("ss-open", "🔍", t("ss_title")) + item("pmv-open", "🗺", t("pmp_title"), v === "propmap" ? 'aria-current="page"' : "") + (cameras(cfg).length ? item("cc-open", "📷", t("cc_title"), v === "cameracenter" ? 'aria-current="page"' : "") : "") + (hasEnergy(app) ? item("en-open", "⚡", t("en_title"), v === "energy" ? 'aria-current="page"' : "") : "") + item("mn-open", "🔔", t("mn_title")) + item("tpl-open", "🎨", t("dz_title")) + (canEditHome(app) ? item("ed-toggle", "✎", t("ed_mode"), `aria-pressed="${app._pedit}"`) : ""))}
     ${!admin ? group(t("dm_system"), item("open-settings", "⚙", t("settings"))) : ""}
-    ${admin ? group(t("dm_system"), item("open-settings", "⚙", t("settings")) + item("s-wizard", "✦", t("reopen_wizard")) + item("s-handover", "⇩", t("ho_btn")) + (app._tech?.has_password ? item("tl-lock", "🔒", t("tl_leave")) : "") + item("tl-ha", "⏏", t("tl_ha"))) : ""}
+    ${admin ? group(t("dm_system"), item("open-settings", "⚙", t("settings")) + item("s-wizard", "✦", t("reopen_wizard")) + item("s-handover", "⇩", t("ho_btn")) + (app._tech?.has_password ? item("tl-lock", "🔒", t("tl_leave")) : "") + superItems(app, item, t)) : ""}
     ${group(t("dm_lang"), `<div class="row" role="group" aria-label="${esc(t("dm_lang"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${LANGUAGES.map(([k, n]) => `<button class="chip" data-act="dm-lang" data-lang="${k}" aria-pressed="${app.lang === k}" lang="${k}">${esc(n)}</button>`).join("")}</div>`)}
     ${group(t("dm_device"), `<div class="row" role="group" aria-label="${esc(t("dm_device"))}" style="flex-wrap:wrap;gap:6px;padding-inline:8px">${[["", t("dm_dev_auto")], ["mobile", t("screen_mobile")], ["tablet", t("screen_tablet")], ["desktop", t("screen_desktop")]].map(([k, n]) => `<button class="chip" data-act="dm-device" data-device="${k}" aria-pressed="${(app._ownDevice() || "") === k}">${esc(n)}</button>`).join("")}</div><p class="muted small" style="padding-inline:8px">${esc(t("dm_device_now", { m: t(`screen_${app._curMode || "desktop"}`) }))}</p>`)}
 `;

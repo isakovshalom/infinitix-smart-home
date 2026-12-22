@@ -3,6 +3,14 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.57.0
+
+- Three access levels: regular user, manager and senior technician (INFINITIX staff). A senior technician is whoever enters the **senior technician code**, which is chosen when INFINITIX is installed (an optional step in the installation form, at least 6 characters) and kept only as a salted hash. The code opens the dashboard's ways into the system's advanced settings ("Technician admin" and every link from a screen into them) and the access settings, for 30 minutes of activity.
+- Managers keep the technician dashboard and every technician screen. A senior technician can set another administrator to "regular user", which takes the management screens away from that person (Settings → System → Access levels).
+- Once a senior technician code exists, the technician password can be set, changed, removed or reset only in senior technician mode (a senior technician resets it without knowing the old one). Wrong codes are limited like the technician password: 5 attempts, then 5 minutes.
+- Installations that existed before: no code is set and nothing changes until one is chosen in Settings → System → Access levels.
+- This is a separation inside the INFINITIX dashboard and app. It does not change the system's own permissions: an administrator who types the settings address in the browser still gets there.
+
 ## 0.56.4
 
 - The "cannot connect" screen (shown when the server cannot be reached) no longer names the other product and is in Hebrew on a Hebrew phone: "אין אפשרות להתחבר ל-INFINITIX. מנסה שוב בעוד N שניות... נסה שוב עכשיו". Only the visible words change; the countdown and the retry button work as before. It is part of the loading-screen switch, so it turns off with it.

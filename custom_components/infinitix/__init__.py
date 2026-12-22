@@ -28,8 +28,9 @@ from .energy_guard import EnergyGuard
 from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .storage import ConfigManager
+from .validation import ConfigError, validate_access
 from .scenario_ext import ExtStore
-from . import technician
+from . import access, technician
 from . import permissions
 from .auditlog import AuditLog
 from .secretary import Secretary
@@ -76,11 +77,25 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
+async def _async_seed_super_code(entry: ConfigEntry, manager: ConfigManager) -> None:
+    """Copy the super code chosen during installation (a salted hash) into the configuration store, once."""
+    seed = (entry.data or {}).get("super")
+    if not seed or access.has_super(manager.data):
+        return
+    try:
+        rec = validate_access({"super": seed, "roles": (manager.data.get("access") or {}).get("roles")})
+    except ConfigError:
+        return  # a damaged seed is ignored: the integration still loads, without a super code
+    manager.data["access"] = rec
+    await manager.async_save()
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     domain_data = hass.data.setdefault(DOMAIN, {})
     manager = ConfigManager(hass)
     await manager.async_load()  # raises (entry fails to load) on a newer-than-known schema
     domain_data["manager"] = manager
+    await _async_seed_super_code(entry, manager)
     xstore = ExtStore(hass)  # toggle + groups + extended scenarios, in their own file (older versions never read it)
     await xstore.async_load()
     domain_data["scenario_ext"] = xstore

@@ -2,7 +2,7 @@
 
 import { systemsManagerHTML } from "./systems.js";
 import { renderAuditPanel } from "./auditui.js";
-import { techPasswordPanel, techLoginModal } from "./techlogin.js";
+import { techPasswordPanel, techLoginModal, accessPanel } from "./techlogin.js";
 import { resetScenarios } from "./scenarios.js";
 import { esc, clone } from "./util.js";
 import { LANGUAGES } from "./i18n.js";
@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRow
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.56.4"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.57.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -85,9 +85,10 @@ function techPanels(app) {
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("s_tablet"))}</h2>
       <label class="row"><input type="checkbox" class="chk" data-act="s-hidenav" ${c.tablet.hide_nav ? "checked" : ""}> ${esc(t("hide_nav"))}</label>
       <p class="muted small">${esc(t("sidebar_hint"))}</p>
-      <button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button></div>
+      ${app._access?.may_open_ha === false ? "" : `<button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button>`}</div>
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("hd_title"))}</h2><p class="muted">${esc(t("hd_note"))}</p><button class="btn primary" data-act="s-ha-dash">${esc(t("hd_btn"))}</button></div>
     ${techPasswordPanel(app)}
+    ${accessPanel(app)}
     <p class="muted small">${esc(t("version"))}: ${ver(app)}</p>
     <p class="muted small">${esc(t("about_ha"))}</p>`,
     tools: `    ${renderAuditPanel(app)}

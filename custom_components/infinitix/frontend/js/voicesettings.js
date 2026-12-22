@@ -200,7 +200,7 @@ export async function voiceSettingsAct(app, act, el) {
       put(s.cfg, path, v); s.dirty = true; return app.render();
     }
     case "vs-prov": { const a = s.d.agents.find((x) => x.provider === el.dataset.p); if (a) { s.cfg.conversation.agent_id = a.entity_id; s.dirty = true; } return app.render(); }
-    case "vs-setup": history.pushState(null, "", `/config/integrations/dashboard/add?domain=${s.d.setup_domain[el.dataset.p]}`); return window.dispatchEvent(new CustomEvent("location-changed"));
+    case "vs-setup": return app.openHA(`/config/integrations/dashboard/add?domain=${s.d.setup_domain[el.dataset.p]}`);
     case "vs-wakemodel": { const [e, id] = el.value ? el.value.split("|") : [null, null]; s.cfg.wake_model = { entity_id: e, wake_word_id: id }; s.dirty = true; return app.render(); }
     case "vs-wake-use": { const m = compat(s); if (m) { s.cfg.wake_model = { entity_id: m.entity_id, wake_word_id: m.wake_word_id }; s.dirty = true; } return app.render(); }
     case "vs-q": s.q = el.value; return app.render();
