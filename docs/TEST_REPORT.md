@@ -1,8 +1,8 @@
 ## 0.56.3
 
-**Verified:** Python tests for the page transform (14 in test_login_brand.py); the real sign-in page of the bundled frontend rendered in headless Chrome against a stand-in server (light and dark, Hebrew and English): the notice text and the new look; screenshots checked by eye.
+**Verified:** Python tests for the page transform (14 in test_login_brand.py); the real sign-in page of the bundled frontend rendered in headless Chrome against a stand-in server, light and dark, at 320, 360, 390, 768 and 1440 px: no horizontal scroll at any width, the picture hidden on short screens (430 px high), the error message state and the filled fields; screenshots checked by eye against the two reference images.
 
-**Not verified:** the owner's real server and phone (his Home Assistant 2026.12 may differ from the bundled frontend); other languages than Hebrew and English (the notice may keep the word "Android" there).
+**Not verified:** the owner's real server and phone (his server runs a newer Home Assistant than the bundled frontend, so the page layout may differ); loading and disabled button states and the offline state (the stand-in server cannot show them); other languages than Hebrew and English; people with large system text; the picture is an original drawing and is similar to, not the same as, the reference images (the form is the server's own, restyled, not rebuilt).
 
 ## 0.56.2
 

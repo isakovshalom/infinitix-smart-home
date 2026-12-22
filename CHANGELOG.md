@@ -5,7 +5,8 @@ source of truth is the `VERSION` file. Detailed verification notes per version a
 
 ## 0.56.3
 
-- Sign-in page: new INFINITIX look, light by day and dark by night (follows the phone): brand background, rounded card with a brand border, brand-coloured fields and notice. Colours, radius, shadow and background only; the sign-in itself and the page's layout are untouched, and the original page stays reachable (`?infinitix_original=1`).
+- Sign-in page: new INFINITIX design, light by day and dark by night (follows the phone). Design tokens as CSS variables, a rounded card with a brand border and soft shadow, rounded fields with a brand focus ring, a pill button with a brand gradient, a soft background, the title "ברוכים הבאים" in Hebrew, and a smart-home picture (house with light, Wi-Fi, camera and lock icons) drawn in the code at the bottom. Small calm animations (logo fade, card rise, floating icons) that stop when the phone asks for reduced motion; the picture is hidden on short screens and never covers the form.
+- Colours, radius, shadow, spacing, background and the picture only: the sign-in form, its code and the page layout are the server's own and are not replaced; the original page stays reachable (`?infinitix_original=1`).
 - The notice "this lets <app> access your server" now reads "INFINITIX PRO" in Hebrew and English (0.56.2 left the word "Android" in the Hebrew text).
 
 ## 0.56.2

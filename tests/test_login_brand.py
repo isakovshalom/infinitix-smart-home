@@ -172,5 +172,7 @@ def test_sign_in_page_script_renames_the_app_access_notice():
 
 def test_sign_in_page_has_the_light_and_dark_design():
     out = login_brand.transform_authorize(ORIGINAL, "")
-    assert "--ha-card-border-radius" in out and "radial-gradient" in out and "prefers-color-scheme:dark" in out
+    assert "--infinitix-radius-card:28px" in out and "radial-gradient" in out and "prefers-color-scheme:dark" in out
+    assert 'class="ix-house" aria-hidden="true"' in out  # the smart-home picture is decoration only
+    assert "prefers-reduced-motion:reduce" in out and "max-height:780px" in out  # calm for people who ask for it; hidden on short screens
     assert "Home Assistant" not in out

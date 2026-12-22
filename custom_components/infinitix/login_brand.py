@@ -26,6 +26,7 @@ from aiohttp import web
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
+from . import login_design
 from .const import STATIC_URL
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,39 +74,28 @@ def transform_authorize(html: str, support_url: str = "") -> str | None:
     )
     out = _HEADER_IMG.sub(lambda m: m.group(1) + picture + m.group(2), out, count=1)
     # !important: Home Assistant's own scripts set theme variables as inline styles on the page, which would otherwise win.
+    # The look itself (light/dark, card, fields, button, picture, animations) lives in login_design.py.
     css = (
         f":root{{--primary-color:{BRAND} !important;--mdc-theme-primary:{BRAND} !important;--light-primary-color:{BRAND_LIGHT} !important;"
-        f"--dark-primary-color:{BRAND} !important;--text-primary-color:{NAVY} !important;--mdc-theme-on-primary:{NAVY} !important;"
+        f"--dark-primary-color:{BRAND} !important;--mdc-theme-on-primary:{NAVY} !important;"
         # newer Home Assistant versions colour their buttons from this scale of tokens
         f"--ha-color-primary-30:#0092cc !important;--ha-color-primary-40:{BRAND} !important;--ha-color-primary-50:{BRAND_LIGHT} !important;"
         f"--ha-color-primary-60:#33d6f2 !important;--ha-color-on-primary-loud:{NAVY} !important}}"
-        # design: light by day, dark by night (follows the phone). Only colours, radius, shadow and background; the layout and the sign-in code are untouched.
-        f":root{{--ha-card-border-radius:20px !important;--ha-card-border-color:rgba(0,182,254,.22) !important;"
-        f"--ha-card-box-shadow:0 10px 30px rgba(15,23,43,.08) !important;--ha-color-form-background:#eaf4fb !important}}"
-        f"html,body{{background:linear-gradient(180deg,#f3f9fe 0%,#ffffff 55%) fixed !important}}"
-        f"ha-alert{{--ha-alert-background:rgba(0,182,254,.10);border-radius:14px;font-size:14px}}"
-        f"@media (prefers-color-scheme:dark){{:root{{--primary-background-color:{NAVY} !important;--card-background-color:#12203a !important;"
-        f"--ha-card-background:#12203a !important;--ha-card-border-color:rgba(0,202,236,.28) !important;"
-        f"--ha-card-box-shadow:0 12px 36px rgba(0,182,254,.10) !important;--ha-color-form-background:rgba(255,255,255,.07) !important}}"
-        f"html,body{{background:radial-gradient(120% 70% at 50% 0%,#10284a 0%,{NAVY} 60%) fixed !important}}}}"
-        ".header img{height:44px;width:auto;max-width:100%}"
-        ".ix-foot{width:100%;text-align:center;margin-top:24px;font-size:12px;opacity:.7}"
-        ".ix-foot a{color:inherit}"
-    )
+    ) + login_design.CSS
     out = out.replace("</head>", f"<style id=\"ix-brand\">{css}</style></head>", 1)
     script = (
         "<script>(function(){var S=" + _js_string(support_url) + ";var P=" + _js_string(PRODUCT) + ";var n=0;var APP=/INFINITIXPro/.test(navigator.userAgent);"
         "function walk(r,f){var all=r.querySelectorAll('*');for(var i=0;i<all.length;i++){f(all[i]);if(all[i].shadowRoot)walk(all[i].shadowRoot,f);}}"
         "function fix(){walk(document,function(e){if(e.tagName==='A'&&/home-assistant\\.io\\/docs\\/authentication/i.test(e.getAttribute('href')||'')){"
         "if(S){e.setAttribute('href',S);if(APP)e.removeAttribute('target');}else{e.style.display='none';}}"
-        "if(e.tagName==='HA-ALERT'){var w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),m;while((m=w.nextNode())){var v=m.nodeValue;"
+        "if(e.tagName==='H1'){var w1=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),m1;while((m1=w1.nextNode())){if(/^\\s*\\u05d1\\u05e8\\u05d5\\u05da \\u05d1\\u05d5\\u05d0\\u05da \\u05d4\\u05d1\\u05d9\\u05ea\\u05d4!?\\s*$/.test(m1.nodeValue)){m1.nodeValue='\\u05d1\\u05e8\\u05d5\\u05db\\u05d9\\u05dd \\u05d4\\u05d1\\u05d0\\u05d9\\u05dd';}}}if(e.tagName==='HA-ALERT'){var w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),m;while((m=w.nextNode())){var v=m.nodeValue;"
         "if(/Home\\sAssistant/.test(v)){m.nodeValue=v.replace(/Home\\sAssistant(?:\\s+Companion\\s+app)?(?:\\s+(?:for|\\u05e2\\u05d1\\u05d5\\u05e8))?(?:[\\s\\u200e\\u200f\\u2066-\\u2069]+(?:Android|iOS))?/g,function(x){return /Companion|Android|iOS/.test(x)?(/Companion/.test(x)?P+' app':P):'INFINITIX';});}}}});}"
         "var t=setInterval(function(){n++;if(n<=40||n%4===0){try{fix();}catch(x){}}if(n>1200)clearInterval(t);},250);"
         "var he=/^he/i.test(navigator.language||'');var d=document.createElement('div');d.className='ix-foot';"
         f"d.innerHTML='<a href=\"{LICENSES_URL}\">'+(he?'רישיונות קוד פתוח':'Open-source licenses')+'</a>';"
         "var c=document.querySelector('.content');if(c)c.appendChild(d);})();</script>"
     )
-    return out.replace("</body>", script + "</body>", 1)
+    return out.replace("</body>", login_design.HOUSE_SVG + script + "</body>", 1)
 
 
 _LOCKUP = re.compile(r'<div class="ha-lockup">.*?</div>', re.I | re.S)
