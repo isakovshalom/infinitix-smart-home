@@ -20,6 +20,8 @@ def test_transform_swaps_logo_title_icon_and_keeps_the_login_scripts():
     assert "favicon-192x192.png" not in out and "favicon.ico" not in out
     assert "/infinitix_static/brand/infinitix-logo.png" in out and "prefers-color-scheme: dark" in out
     assert '"https://www.infinitix.co.il"' in out
+    assert 'href="/static/third-party-licenses.txt">' in out and 'third-party-licenses.txt" target' not in out  # same window: a new window shows a black page in the INFINITIX Pro app
+    assert "INFINITIXPro" in out
     assert "<ha-authorize>" in out and "/auth/providers" in out  # the page's own sign-in code is untouched
     for script in __import__("re").findall(r"<script[^>]*>(.*?)</script>", ORIGINAL, flags=16):
         assert script in out

@@ -86,13 +86,13 @@ def transform_authorize(html: str, support_url: str = "") -> str | None:
     )
     out = out.replace("</head>", f"<style id=\"ix-brand\">{css}</style></head>", 1)
     script = (
-        "<script>(function(){var S=" + _js_string(support_url) + ";var n=0;"
+        "<script>(function(){var S=" + _js_string(support_url) + ";var n=0;var APP=/INFINITIXPro/.test(navigator.userAgent);"
         "function walk(r,f){var all=r.querySelectorAll('*');for(var i=0;i<all.length;i++){f(all[i]);if(all[i].shadowRoot)walk(all[i].shadowRoot,f);}}"
         "function fix(){walk(document,function(e){if(e.tagName==='A'&&/home-assistant\\.io\\/docs\\/authentication/i.test(e.getAttribute('href')||'')){"
-        "if(S){e.setAttribute('href',S);}else{e.style.display='none';}}});}"
+        "if(S){e.setAttribute('href',S);if(APP)e.removeAttribute('target');}else{e.style.display='none';}}});}"
         "var t=setInterval(function(){try{fix();}catch(x){}if(++n>40)clearInterval(t);},250);"
         "var he=/^he/i.test(navigator.language||'');var d=document.createElement('div');d.className='ix-foot';"
-        f"d.innerHTML='<a href=\"{LICENSES_URL}\" target=\"_blank\" rel=\"noopener\">'+(he?'רישיונות קוד פתוח':'Open-source licenses')+'</a>';"
+        f"d.innerHTML='<a href=\"{LICENSES_URL}\">'+(he?'רישיונות קוד פתוח':'Open-source licenses')+'</a>';"
         "var c=document.querySelector('.content');if(c)c.appendChild(d);})();</script>"
     )
     return out.replace("</body>", script + "</body>", 1)

@@ -3,6 +3,9 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.56.1
+- Sign-in page: the "Open-source licenses" link opens in the same window (in the INFINITIX Pro app a new window showed a black page); the Help link does the same inside the app.
+
 ## 0.56.0
 - The loading screen that appears right after signing in (and while the app starts) shows the INFINITIX logo instead of the Home Assistant logo and the foundation logo. The page title, tab icon, home-screen title and the store banner of the main page are branded too. Only the start-up markup changes; the application itself is untouched.
 - Separate switch "Brand the loading screen" in Settings > Design (administrators); the main switch, `?infinitix_original=1` and the `infinitix_login_off` file turn it off as well. A changed page layout shows the original page.

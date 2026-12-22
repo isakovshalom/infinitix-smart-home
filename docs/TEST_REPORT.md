@@ -1,3 +1,9 @@
+## 0.56.1 — licenses link in the INFINITIX Pro app
+
+Verified: the licenses file exists in the installed frontend and is served; the link no longer asks for a new window (automated check in `tests/test_login_brand.py`). Python 237 passed (2 known environment failures), JS 122 passed.
+
+Not verified: on a phone. The black page is explained by a link that opens a new window, which the app's web view does not show; this is the likely cause, not something seen. If the page is still black after the update, the next suspect is the plain-text file itself in the app's web view.
+
 ## 0.56.0 — INFINITIX loading screen after sign-in
 
 Verified (repository environment: Home Assistant core 2026.2.3, frontend 20261028.5, headless Chrome):
