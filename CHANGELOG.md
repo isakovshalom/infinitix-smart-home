@@ -3,6 +3,11 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.56.3
+
+- Sign-in page: new INFINITIX look, light by day and dark by night (follows the phone): brand background, rounded card with a brand border, brand-coloured fields and notice. Colours, radius, shadow and background only; the sign-in itself and the page's layout are untouched, and the original page stays reachable (`?infinitix_original=1`).
+- The notice "this lets <app> access your server" now reads "INFINITIX PRO" in Hebrew and English (0.56.2 left the word "Android" in the Hebrew text).
+
 ## 0.56.2
 
 - Sign-in page inside the app: the notice "this lets <app> access your server" now names INFINITIX PRO instead of the other product. Only the visible text changes; the sign-in itself, the app's identity towards the server and the fallbacks are untouched.

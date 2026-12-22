@@ -168,3 +168,9 @@ async def test_a_failure_in_the_index_hook_keeps_the_original_page(hass, hass_cl
 def test_sign_in_page_script_renames_the_app_access_notice():
     out = login_brand.transform_authorize(ORIGINAL, "https://www.infinitix.co.il")
     assert "HA-ALERT" in out and "Home Assistant" not in out  # the notice "this lets <app> access your server" names the brand, not the other product
+
+
+def test_sign_in_page_has_the_light_and_dark_design():
+    out = login_brand.transform_authorize(ORIGINAL, "")
+    assert "--ha-card-border-radius" in out and "radial-gradient" in out and "prefers-color-scheme:dark" in out
+    assert "Home Assistant" not in out

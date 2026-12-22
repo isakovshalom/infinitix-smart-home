@@ -1,3 +1,9 @@
+## 0.56.3
+
+**Verified:** Python tests for the page transform (14 in test_login_brand.py); the real sign-in page of the bundled frontend rendered in headless Chrome against a stand-in server (light and dark, Hebrew and English): the notice text and the new look; screenshots checked by eye.
+
+**Not verified:** the owner's real server and phone (his Home Assistant 2026.12 may differ from the bundled frontend); other languages than Hebrew and English (the notice may keep the word "Android" there).
+
 ## 0.56.2
 
 **Verified:** Python tests for the page transform (13 in test_login_brand.py); the injected script run in headless Chrome on a stand-in page with the notice inside a shadow root: the text became "...INFINITIX PRO ... INFINITIX" and an unrelated alert (wrong password) stayed unchanged.
