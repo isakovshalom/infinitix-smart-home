@@ -1,3 +1,9 @@
+## 0.56.4
+
+**Verified:** Python tests for the page transform (15 in test_login_brand.py); the replacement script run in headless Chrome against a stand-in of the error screen that redraws every second like the real one: Hebrew and English text, the countdown kept running, the page direction set to right-to-left on a Hebrew phone.
+
+**Not verified:** the real error screen on the owner's phone (the exact elements of his server's newer frontend were not seen); languages other than Hebrew and English (they only lose the other product's name).
+
 ## 0.56.3
 
 **Verified:** Python tests for the page transform (14 in test_login_brand.py); the real sign-in page of the bundled frontend rendered in headless Chrome against a stand-in server, light and dark, at 320, 360, 390, 768 and 1440 px: no horizontal scroll at any width, the picture hidden on short screens (430 px high), the error message state and the filled fields; screenshots checked by eye against the two reference images.

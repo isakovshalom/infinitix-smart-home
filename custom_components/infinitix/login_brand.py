@@ -125,7 +125,22 @@ def transform_index(html: str) -> str | None:
         "#ha-launch-screen .ohf-logo{display:none !important}"  # hidden, not removed: the start-up script still looks for its parts
         f"@media (prefers-color-scheme:dark){{#ha-launch-screen{{background-color:{NAVY} !important}}}}"
     )
-    return out.replace("</head>", f'<style id="ix-brand">{css}</style></head>', 1)
+    out = out.replace("</head>", f'<style id="ix-brand">{css}</style></head>', 1)
+    return out.replace("</body>", _INIT_FIX + "</body>", 1) if "</body>" in out else out + _INIT_FIX
+
+
+# The "cannot connect" screen is drawn by the application itself, in English, with the other product's name, because its translations cannot load when the
+# connection is down. Only the visible words are replaced (Hebrew on a Hebrew phone); the retry button and the countdown keep working.
+_INIT_FIX = (
+    "<script>(function(){var he=/^he/i.test(navigator.language||'');"
+    "function fixText(v){v=v.replace(/Unable to connect to Home\\sAssistant\\./,he?'\u05d0\u05d9\u05df \u05d0\u05e4\u05e9\u05e8\u05d5\u05ea \u05dc\u05d4\u05ea\u05d7\u05d1\u05e8 \u05dc-INFINITIX.':'Unable to connect to INFINITIX.');"
+    "v=v.replace(/Retrying in (\\d+) seconds\\.\\.\\./,function(m,n){return he?'\u05de\u05e0\u05e1\u05d4 \u05e9\u05d5\u05d1 \u05d1\u05e2\u05d5\u05d3 '+n+' \u05e9\u05e0\u05d9\u05d5\u05ea...':m;});"
+    "if(he)v=v.replace(/^(\\s*)Retry now(\\s*)$/,'$1\u05e0\u05e1\u05d4 \u05e9\u05d5\u05d1 \u05e2\u05db\u05e9\u05d9\u05d5$2');"
+    "return v.replace(/Home\\sAssistant/g,'INFINITIX');}"
+    "function walk(r){var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),m,c=0;while((m=w.nextNode())){var v=m.nodeValue,n=fixText(v);if(n!==v)m.nodeValue=n;}"
+    "var all=r.querySelectorAll?r.querySelectorAll('*'):[];for(var i=0;i<all.length;i++){if(all[i].shadowRoot)walk(all[i].shadowRoot);}}"
+    "setInterval(function(){try{var e=document.querySelector('ha-init-page');if(e){if(he)e.setAttribute('dir','rtl');walk(e.shadowRoot||e);}}catch(x){}},400);})();</script>"
+)
 
 
 def _js_string(value: str) -> str:

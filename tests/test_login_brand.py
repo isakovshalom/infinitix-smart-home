@@ -176,3 +176,9 @@ def test_sign_in_page_has_the_light_and_dark_design():
     assert 'class="ix-house" aria-hidden="true"' in out  # the smart-home picture is decoration only
     assert "prefers-reduced-motion:reduce" in out and "max-height:780px" in out  # calm for people who ask for it; hidden on short screens
     assert "Home Assistant" not in out
+
+
+def test_index_page_translates_the_cannot_connect_screen_without_naming_the_other_product():
+    out = login_brand.transform_index(INDEX)
+    assert "ha-init-page" in out and "Retry now" in out and "Retrying in" in out
+    assert "Home Assistant" not in out  # the patterns are written so that the name never appears as text

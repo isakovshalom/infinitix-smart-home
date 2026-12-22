@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.56.4
+
+- The "cannot connect" screen (shown when the server cannot be reached) no longer names the other product and is in Hebrew on a Hebrew phone: "אין אפשרות להתחבר ל-INFINITIX. מנסה שוב בעוד N שניות... נסה שוב עכשיו". Only the visible words change; the countdown and the retry button work as before. It is part of the loading-screen switch, so it turns off with it.
+
 ## 0.56.3
 
 - Sign-in page: new INFINITIX design, light by day and dark by night (follows the phone). Design tokens as CSS variables, a rounded card with a brand border and soft shadow, rounded fields with a brand focus ring, a pill button with a brand gradient, a soft background, the title "ברוכים הבאים" in Hebrew, and a smart-home picture (house with light, Wi-Fi, camera and lock icons) drawn in the code at the bottom. Small calm animations (logo fade, card rise, floating icons) that stop when the phone asks for reduced motion; the picture is hidden on short screens and never covers the form.
