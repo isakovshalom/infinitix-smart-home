@@ -1,3 +1,12 @@
+## 0.56.0 — INFINITIX loading screen after sign-in
+
+Verified (repository environment: Home Assistant core 2026.2.3, frontend 20261028.5, headless Chrome):
+- The main page served by a real Home Assistant instance shows the INFINITIX logo (light and dark) on the loading screen; no "Home Assistant" text and no foundation logo are visible; `?infinitix_original=1` shows the original screen. Start-up scripts were blocked in the browser to look at the loading screen alone.
+- Automated (`tests/test_login_brand.py`, 12 passed): the transform keeps the application element and all start-up scripts, gives up on a changed layout, the separate switch, the main switch, the emergency file, and a failure inside the hook all serve the original page.
+- JS suite 121 passed; Python suite 237 passed, 2 known environment failures (`test_alarm_flows`, `test_music_assistant_flow_relay_and_admin_only`).
+
+Not verified: the owner's system (core 2026.12.3), a phone, the INFINITIX Pro app, and the Settings switch on screen. Whether the loading screen of the owner's version has the same markup is shown only after the update (the page then stays original and a warning is logged if not).
+
 ## 0.55.0 — INFINITIX PRO sign-in page and home-screen manifest
 
 Verified (run in the repository environment: Home Assistant core 2026.2.3 with frontend package 20261028.5, headless Chrome):

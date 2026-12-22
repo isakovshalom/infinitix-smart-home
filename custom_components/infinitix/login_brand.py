@@ -10,7 +10,7 @@ Safety rules:
 * any problem (the page layout changed, a read error, the switch is off) serves Home Assistant's original page;
 * ``/auth/authorize?infinitix_original=1`` always shows the original page;
 * a file named ``infinitix_login_off`` in the configuration folder switches the branding off, no login needed;
-* only GET /auth/authorize is answered here; every other request is untouched.
+* only GET /auth/authorize and the start-up markup of the main page are touched; every other request is untouched.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ ICON = f"{STATIC_URL}/brand/login/icon-{{}}.png"
 LICENSES_URL = "/static/third-party-licenses.txt"  # Home Assistant's own list of open-source licenses, kept reachable on purpose
 
 SUPPORT_URL = "https://www.infinitix.co.il"  # the owner's support site; an empty address in the settings hides the Help link instead
-DEFAULTS: dict[str, Any] = {"enabled": True, "support_url": SUPPORT_URL}
+DEFAULTS: dict[str, Any] = {"enabled": True, "support_url": SUPPORT_URL, "launch_screen": True}
 
 _TITLE = re.compile(r"<title>[^<]*</title>", re.I)
 _ICON = re.compile(r'<link rel="icon"[^>]*>', re.I)
@@ -98,6 +98,36 @@ def transform_authorize(html: str, support_url: str = "") -> str | None:
     return out.replace("</body>", script + "</body>", 1)
 
 
+_LOCKUP = re.compile(r'<div class="ha-lockup">.*?</div>', re.I | re.S)
+_ITUNES = re.compile(r'<meta name="apple-itunes-app"[^>]*>', re.I)
+
+
+def transform_index(html: str) -> str | None:
+    """Brand the loading screen and the page title/icons of Home Assistant's main page, or None when the page does not look as expected.
+    Only the static start-up markup changes; the application itself (the <home-assistant> element and its scripts) is untouched."""
+    if not (_TITLE.search(html) and _LOCKUP.search(html) and "</head>" in html):
+        return None
+    out = _TITLE.sub(f"<title>{PRODUCT}</title>", html, count=1)
+    picture = (
+        f'<div class="ha-lockup"><picture><source srcset="{LOGO_DARK}" media="(prefers-color-scheme: dark)">'
+        f'<img class="ix-launch-logo" src="{LOGO}" alt="{PRODUCT}"></picture></div>'
+    )
+    out = _LOCKUP.sub(lambda _m: picture, out, count=1)
+    out = _ICON.sub(f'<link rel="icon" type="image/png" href="{ICON.format(32)}">', out, count=1)
+    out = re.sub(r'<link rel="apple-touch-icon"[^>]*>', f'<link rel="apple-touch-icon" href="{ICON.format(192)}">', out, count=1)
+    out = re.sub(r'<link rel="mask-icon"[^>]*>', "", out, count=1)
+    out = _ITUNES.sub("", out, count=1)  # the store banner that points to the other product's app
+    out = re.sub(r'(<meta name="(?:apple-mobile-web-app-title|application-name)" content=")[^"]*(")', lambda m: m.group(1) + PRODUCT + m.group(2), out)
+    for text in ("Could not load Home Assistant.", "This browser is too old to run Home Assistant."):
+        out = out.replace(text, text.replace("Home Assistant", PRODUCT))
+    css = (
+        ".ix-launch-logo{width:min(72vw,340px);height:auto}"
+        "#ha-launch-screen .ohf-logo{display:none !important}"  # hidden, not removed: the start-up script still looks for its parts
+        f"@media (prefers-color-scheme:dark){{#ha-launch-screen{{background-color:{NAVY} !important}}}}"
+    )
+    return out.replace("</head>", f'<style id="ix-brand">{css}</style></head>', 1)
+
+
 def _js_string(value: str) -> str:
     """A JavaScript string literal that cannot break out of the script tag."""
     return '"' + (value or "").replace("\\", "\\\\").replace('"', '\\"').replace("<", "\\u003c").replace(">", "\\u003e").replace("\n", " ") + '"'
@@ -127,17 +157,21 @@ class LoginBrand:
         self.data: dict[str, Any] = dict(DEFAULTS)
         self._cache: tuple[tuple, str] | None = None
         self.hook_installed = False
+        self.launch_hook_installed = False
+        self.index_layout_ok: bool | None = None
         self.layout_ok: bool | None = None  # None until the page was read once
 
     async def async_load(self) -> None:
         stored = await self._store.async_load() or {}
-        self.data = {"enabled": bool(stored.get("enabled", True)), "support_url": SUPPORT_URL}
+        self.data = {"enabled": bool(stored.get("enabled", True)), "support_url": SUPPORT_URL, "launch_screen": bool(stored.get("launch_screen", True))}
         try:
             self.data["support_url"] = clean_support_url(stored.get("support_url", SUPPORT_URL))
         except ValueError:
             pass
 
-    async def async_update(self, enabled: bool | None = None, support_url: str | None = None) -> None:
+    async def async_update(self, enabled: bool | None = None, support_url: str | None = None, launch_screen: bool | None = None) -> None:
+        if launch_screen is not None:
+            self.data["launch_screen"] = bool(launch_screen)
         if enabled is not None:
             self.data["enabled"] = bool(enabled)
         if support_url is not None:
@@ -147,7 +181,7 @@ class LoginBrand:
         self.apply_manifest()
 
     def status(self) -> dict[str, Any]:
-        return {**self.data, "hook": self.hook_installed, "layout_ok": self.layout_ok}
+        return {**self.data, "hook": self.hook_installed, "launch_hook": self.launch_hook_installed, "layout_ok": self.layout_ok, "index_layout_ok": self.index_layout_ok}
 
     # ---- manifest (official helper of Home Assistant's frontend) ----
     def apply_manifest(self) -> None:
@@ -203,35 +237,74 @@ class LoginBrand:
             return None
         return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
 
+    def _wrap(self, route, make):
+        """Replace the handler of an already registered route by make(original); the only way to wrap a route once the server runs."""
+        if getattr(route.handler, "_ix_wrapped", False):
+            return True
+        wrapped = make(route.handler)
+        wrapped._ix_wrapped = True  # type: ignore[attr-defined]
+        route._handler = wrapped  # noqa: SLF001
+        return True
+
     def install_hook(self) -> None:
-        """Wraps the handler of Home Assistant's own /auth/authorize route. (A middleware cannot be added any more: Home Assistant's web
-        server already runs when integrations load, and its router, unlike its middleware list, accepts changes after the start.)
-        If the route cannot be found or changed, nothing happens and Home Assistant's page is served as before."""
+        """Wraps the handlers of Home Assistant's own /auth/authorize route and of its main page. (A middleware cannot be added any more:
+        the web server already runs when integrations load, and its router, unlike its middleware list, accepts changes after the start.)
+        If a route cannot be found or changed, nothing happens there and Home Assistant's page is served as before."""
         brand = self
+
+        def make_login(original):
+            async def _branded(request: web.Request):
+                try:
+                    resp = await brand.async_page(request)
+                except Exception:  # noqa: BLE001
+                    resp = None
+                return resp if resp is not None else await original(request)
+
+            return _branded
+
+        def make_index(original):
+            async def _index(request: web.Request):
+                resp = await original(request)
+                try:
+                    await brand.async_brand_index(request, resp)
+                except Exception:  # noqa: BLE001 - the original page is already in resp; never fail because of branding
+                    _LOGGER.debug("INFINITIX launch-screen branding skipped", exc_info=True)
+                return resp
+
+            return _index
+
         try:
-            router = self.hass.http.app.router
-            for resource in router.resources():
-                if getattr(resource, "canonical", None) != "/auth/authorize":
-                    continue
-                for route in resource:
-                    if route.method != "GET" or getattr(route.handler, "_ix_wrapped", False):
-                        continue
-                    original = route.handler
-
-                    async def _branded(request: web.Request, _orig=original):
-                        try:
-                            resp = await brand.async_page(request)
-                        except Exception:  # noqa: BLE001
-                            resp = None
-                        return resp if resp is not None else await _orig(request)
-
-                    _branded._ix_wrapped = True  # type: ignore[attr-defined]
-                    route._handler = _branded  # noqa: SLF001 - the only way to wrap a route that is already registered
-                    self.hook_installed = True
+            for resource in self.hass.http.app.router.resources():
+                if getattr(resource, "canonical", None) == "/auth/authorize":
+                    for route in resource:
+                        if route.method == "GET":
+                            self.hook_installed = self._wrap(route, make_login) or self.hook_installed
+                elif getattr(resource, "name", None) == "frontend:index":
+                    for route in resource:
+                        if route.method == "GET":
+                            self.launch_hook_installed = self._wrap(route, make_index) or self.launch_hook_installed
             if not self.hook_installed:
                 _LOGGER.warning("INFINITIX login branding is off: Home Assistant's sign-in route was not found")
+            if not self.launch_hook_installed:
+                _LOGGER.warning("INFINITIX launch-screen branding is off: Home Assistant's main page route was not found")
         except Exception:  # noqa: BLE001
-            _LOGGER.warning("INFINITIX login branding is off: Home Assistant's router changed. The original page is shown.", exc_info=True)
+            _LOGGER.warning("INFINITIX page branding is off: Home Assistant's router changed. The original pages are shown.", exc_info=True)
+
+    async def async_brand_index(self, request: web.Request, resp: web.StreamResponse) -> None:
+        """Brands the start-up screen of the main page in place; leaves anything unexpected as it is."""
+        if not (self.data["enabled"] and self.data["launch_screen"]) or request.query.get("infinitix_original"):
+            return
+        if not isinstance(resp, web.Response) or resp.status != 200 or resp.content_type != "text/html" or not isinstance(resp.text, str):
+            return
+        if await self.hass.async_add_executor_job(self._off_file):
+            return
+        html = transform_index(resp.text)
+        if html is None:
+            self.index_layout_ok = False
+            _LOGGER.warning("INFINITIX launch-screen branding is off: the layout of Home Assistant's main page changed. The original page is shown.")
+            return
+        self.index_layout_ok = True
+        resp.text = html
 
 
 def escape_text(value: str) -> str:  # kept for callers that show the support address

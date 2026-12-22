@@ -2142,7 +2142,7 @@ async def ws_chat_config(hass, connection, msg) -> None:
 def ws_login_brand_get(hass, connection, msg) -> None:
     """Sign-in page branding: the switch, the Help address and whether it is active (administrators only)."""
     brand = hass.data.get(DOMAIN, {}).get("login_brand")
-    connection.send_result(msg["id"], brand.status() if brand else {"enabled": False, "support_url": "", "hook": False, "layout_ok": None})
+    connection.send_result(msg["id"], brand.status() if brand else {"enabled": False, "support_url": "", "hook": False, "launch_hook": False, "layout_ok": None, "index_layout_ok": None, "launch_screen": False})
 
 
 @websocket_api.websocket_command(
@@ -2150,6 +2150,7 @@ def ws_login_brand_get(hass, connection, msg) -> None:
         vol.Required("type"): "infinitix/login_brand/set",
         vol.Optional("enabled"): bool,
         vol.Optional("support_url"): vol.All(str, vol.Length(max=300)),
+        vol.Optional("launch_screen"): bool,
     }
 )
 @_require_tech
@@ -2160,9 +2161,9 @@ async def ws_login_brand_set(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "unavailable", "login branding is not running")
         return
     try:
-        await brand.async_update(msg.get("enabled"), msg.get("support_url"))
+        await brand.async_update(msg.get("enabled"), msg.get("support_url"), msg.get("launch_screen"))
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_url", str(err))
         return
-    _note(hass, connection, "config", "login_brand", f"enabled={brand.data['enabled']}")
+    _note(hass, connection, "config", "login_brand", f"enabled={brand.data['enabled']} launch_screen={brand.data['launch_screen']}")
     connection.send_result(msg["id"], brand.status())

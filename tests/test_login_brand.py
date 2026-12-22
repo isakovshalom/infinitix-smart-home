@@ -105,3 +105,59 @@ async def test_switch_is_admin_only(hass, hass_ws_client, hass_read_only_access_
     assert (await ws.receive_json())["success"] is False
     await ws.send_json({"id": 2, "type": "infinitix/login_brand/get"})
     assert (await ws.receive_json())["success"] is False
+
+
+INDEX = (Path(hass_frontend.where()) / "index.html").read_text(encoding="utf-8")
+
+
+def test_index_transform_brands_the_loading_screen_and_keeps_the_application():
+    out = login_brand.transform_index(INDEX)
+    assert out is not None
+    assert "<title>INFINITIX PRO</title>" in out
+    assert "Home Assistant" not in out and "home-assistant-logo-loading" not in out and "app-id=1099568401" not in out
+    assert "/infinitix_static/brand/infinitix-logo.png" in out
+    assert "<home-assistant></home-assistant>" in out and 'id="ha-launch-screen-info-box"' in out  # the application and its start-up hooks stay
+    assert "ohf-logo{display:none" in out  # the foundation logo is hidden, its markup remains for the start-up script
+    assert "Could not load INFINITIX PRO." in out
+    for script in __import__("re").findall(r"<script[^>]*>(.*?)</script>", INDEX, flags=16):
+        if "Home Assistant" not in script:
+            assert script in out
+
+
+def test_index_transform_gives_up_when_the_layout_changed():
+    assert login_brand.transform_index("<html><head></head><body></body></html>") is None
+    assert login_brand.transform_index(INDEX.replace('class="ha-lockup"', 'class="lockup"')) is None
+
+
+async def test_main_page_loading_screen_is_branded_and_can_be_switched_off(hass, hass_client, hass_ws_client, tmp_path, monkeypatch):
+    monkeypatch.setattr("homeassistant.components.onboarding.async_is_onboarded", lambda _hass: True)
+    await _setup(hass, tmp_path)
+    client = await hass_client()
+    page = await (await client.get("/")).text()
+    assert "<title>INFINITIX PRO</title>" in page and "ix-launch-logo" in page and "<home-assistant>" in page
+    original = await (await client.get("/?infinitix_original=1")).text()
+    assert "<title>Home Assistant</title>" in original
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "infinitix/login_brand/set", "launch_screen": False})
+    r = await ws.receive_json()
+    assert r["success"] and r["result"]["launch_screen"] is False and r["result"]["launch_hook"] is True
+    assert "<title>Home Assistant</title>" in await (await client.get("/")).text()
+    # the sign-in page is a separate switch position: still branded
+    anon = await (await client.get("/auth/authorize")).text()
+    assert "<title>INFINITIX PRO</title>" in anon
+    await ws.send_json({"id": 2, "type": "infinitix/login_brand/set", "launch_screen": True, "enabled": False})
+    assert (await ws.receive_json())["success"]
+    assert "<title>Home Assistant</title>" in await (await client.get("/")).text()  # the main switch turns both off
+    (tmp_path / login_brand.OFF_FILE).write_text("")
+    await ws.send_json({"id": 3, "type": "infinitix/login_brand/set", "enabled": True})
+    assert (await ws.receive_json())["success"]
+    assert "<title>Home Assistant</title>" in await (await client.get("/")).text()  # the emergency file wins
+
+
+async def test_a_failure_in_the_index_hook_keeps_the_original_page(hass, hass_client, tmp_path, monkeypatch):
+    monkeypatch.setattr("homeassistant.components.onboarding.async_is_onboarded", lambda _hass: True)
+    await _setup(hass, tmp_path)
+    client = await hass_client()
+    monkeypatch.setattr(login_brand, "transform_index", lambda html: (_ for _ in ()).throw(RuntimeError("boom")))
+    resp = await client.get("/")
+    assert resp.status == 200 and "<title>Home Assistant</title>" in await resp.text()

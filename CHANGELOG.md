@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.56.0
+- The loading screen that appears right after signing in (and while the app starts) shows the INFINITIX logo instead of the Home Assistant logo and the foundation logo. The page title, tab icon, home-screen title and the store banner of the main page are branded too. Only the start-up markup changes; the application itself is untouched.
+- Separate switch "Brand the loading screen" in Settings > Design (administrators); the main switch, `?infinitix_original=1` and the `infinitix_login_off` file turn it off as well. A changed page layout shows the original page.
+
 ## 0.55.0
 - Sign-in page branding: Home Assistant's sign-in page shows the INFINITIX PRO logo (light and dark), title, tab icon and brand colours, a "Help" link to www.infinitix.co.il, and a link to the open-source licenses. The home-screen name and icons (manifest) are INFINITIX PRO. Signing in itself is not changed.
 - Safe by design: any problem, or a changed page layout, shows Home Assistant's own page. Switch in Settings > Design (administrators), `?infinitix_original=1` on the sign-in address, and an emergency file `infinitix_login_off` in the configuration folder. Needs a Home Assistant restart after the update. See `docs/LOGIN_BRAND.md`.

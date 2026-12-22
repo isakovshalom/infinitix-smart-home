@@ -36,3 +36,11 @@ test("toggle and save send the right commands", async () => {
   await loginBrandAct(app, "lb-save", {});
   assert.deepEqual(calls[1], { type: "infinitix/login_brand/set", support_url: "https://example.com" });
 });
+test("the loading-screen switch has its own command and status", async () => {
+  const { app, calls } = mk(true, S); app._lb = { ...S, launch_screen: true, launch_hook: true, index_layout_ok: true };
+  assert.match(loginBrandHTML(app), /data-act="lb-launch" checked/); assert.match(loginBrandHTML(app), /data-lb-launch-state="lb_ls_on"/);
+  app._lb = { ...S, launch_screen: true, launch_hook: true, index_layout_ok: false };
+  assert.match(loginBrandHTML(app), /data-lb-launch-state="lb_st_layout"/);
+  await loginBrandAct(app, "lb-launch", { checked: false });
+  assert.deepEqual(calls[0], { type: "infinitix/login_brand/set", launch_screen: false });
+});

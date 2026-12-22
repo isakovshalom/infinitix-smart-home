@@ -1,4 +1,4 @@
-# INFINITIX PRO sign-in page (0.55.0)
+# INFINITIX PRO sign-in page and loading screen (0.55.0, 0.56.0)
 
 What changes: Home Assistant's sign-in page (`/auth/authorize`) shows the INFINITIX PRO logo, title, tab icon, brand colours and a Help link to the support site. The home-screen name and icons (`/manifest.json`) are INFINITIX PRO. Signing in, passwords and security are not touched: the page's own scripts do the sign-in.
 
@@ -17,3 +17,7 @@ Undo: switch it off in Settings > Design, or create `infinitix_login_off`, or re
 After every Home Assistant update: open the sign-in page in a private window; Settings > Design shows a warning when the layout changed. The automated test `tests/test_login_brand.py` also checks the page of the installed frontend.
 
 Credits: Home Assistant is open source (Apache-2.0). The sign-in page links to its list of licenses at `/static/third-party-licenses.txt`; the About page keeps the credit.
+
+## Loading screen (0.56.0)
+
+The loading screen shown after signing in is static markup at the top of Home Assistant's main page. The integration wraps the handler of the main page, replaces that markup (logo, title, icons, store banner) in the response and leaves the application untouched. It has its own switch ("Brand the loading screen"); the main switch, `?infinitix_original=1` and the `infinitix_login_off` file turn it off too. A changed layout shows the original page and logs a warning.
