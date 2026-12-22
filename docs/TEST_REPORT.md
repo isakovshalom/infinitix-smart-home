@@ -1,3 +1,18 @@
+## 0.55.0 — INFINITIX PRO sign-in page and home-screen manifest
+
+Verified (run in the repository environment: Home Assistant core 2026.2.3 with frontend package 20261028.5, headless Chrome):
+- A real Home Assistant instance was started with the integration. `/auth/authorize` served the branded page (title, icons, logo in light and dark, brand colours, no "Home Assistant" text anywhere on the page including the form), `?infinitix_original=1` served the original page.
+- Sign-in through the branded page in the browser: correct password (stay signed in on and off) returned an authorization code; a wrong password showed Home Assistant's own error and no code. Phone width and desktop width, Hebrew right-to-left, light and dark were looked at in screenshots.
+- The "forgot password" link and language selector remain; the "Help" link points to the owner's site (hidden when the address is empty); a licenses link was added.
+- The manifest name and icons change, and switching off restores the original values.
+- Fallbacks: a read error, a changed page layout, the switch, and the emergency file each serve the original page (automated tests).
+- Automated: `tests/test_login_brand.py` 8 passed, `tests/js/loginbrand.test.mjs` 3 passed; JS suite 121 passed; Python suite 233 passed, 2 known environment failures (`test_alarm_flows`, `test_music_assistant_flow_relay_and_admin_only`).
+
+Not verified:
+- The owner's system (Home Assistant Supervised, core 2026.12.3). That version is not available in the test environment, so the page layout of his version is checked only when the update runs on his system (the integration then logs a warning and shows the original page if the layout differs).
+- A phone, an installed home-screen shortcut, and the Settings > Design switch on screen (covered by unit tests only).
+- Behaviour behind the owner's HTTPS front door and in the INFINITIX Pro app.
+
 ## 0.54.0 — "Change home address" button inside the INFINITIX Pro app
 
 **Verified**

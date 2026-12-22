@@ -37,6 +37,7 @@ from homeassistant.helpers import (
 from .camera_brands import async_add_brand, catalogue, detect_brand
 from .cameras import CameraError, async_add_camera, async_discover
 from . import scenario_ext_ws
+from .login_brand import clean_support_url
 from . import images, permissions, prefs, receipts, voice_assistant
 from .const import DOMAIN
 from .discovery import (
@@ -150,6 +151,8 @@ def _can(hass: HomeAssistant, connection, key: str) -> bool:
 def async_register_commands(hass: HomeAssistant) -> None:
     for command in (
         ws_get_config,
+        ws_login_brand_get,
+        ws_login_brand_set,
         ws_get_inventory,
         ws_scan,
         ws_save_config,
@@ -2131,3 +2134,35 @@ async def ws_chat_config(hass, connection, msg) -> None:
     await sec.async_save()
     _note(hass, connection, "config", "chat/config", f"{msg['chat']} · {len(members)} people")
     connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/login_brand/get"})
+@websocket_api.require_admin
+@callback
+def ws_login_brand_get(hass, connection, msg) -> None:
+    """Sign-in page branding: the switch, the Help address and whether it is active (administrators only)."""
+    brand = hass.data.get(DOMAIN, {}).get("login_brand")
+    connection.send_result(msg["id"], brand.status() if brand else {"enabled": False, "support_url": "", "hook": False, "layout_ok": None})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/login_brand/set",
+        vol.Optional("enabled"): bool,
+        vol.Optional("support_url"): vol.All(str, vol.Length(max=300)),
+    }
+)
+@_require_tech
+@websocket_api.async_response
+async def ws_login_brand_set(hass, connection, msg) -> None:
+    brand = hass.data.get(DOMAIN, {}).get("login_brand")
+    if brand is None:
+        connection.send_error(msg["id"], "unavailable", "login branding is not running")
+        return
+    try:
+        await brand.async_update(msg.get("enabled"), msg.get("support_url"))
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_url", str(err))
+        return
+    _note(hass, connection, "config", "login_brand", f"enabled={brand.data['enabled']}")
+    connection.send_result(msg["id"], brand.status())

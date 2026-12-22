@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.55.0
+- Sign-in page branding: Home Assistant's sign-in page shows the INFINITIX PRO logo (light and dark), title, tab icon and brand colours, a "Help" link to www.infinitix.co.il, and a link to the open-source licenses. The home-screen name and icons (manifest) are INFINITIX PRO. Signing in itself is not changed.
+- Safe by design: any problem, or a changed page layout, shows Home Assistant's own page. Switch in Settings > Design (administrators), `?infinitix_original=1` on the sign-in address, and an emergency file `infinitix_login_off` in the configuration folder. Needs a Home Assistant restart after the update. See `docs/LOGIN_BRAND.md`.
+
 ## 0.54.0
 - INFINITIX Pro app only: a "Change home address" button in Settings > Design opens the app's address screen.
 

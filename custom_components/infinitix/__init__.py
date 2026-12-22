@@ -34,6 +34,7 @@ from . import permissions
 from .auditlog import AuditLog
 from .secretary import Secretary
 from .images import ImageFileView, ImageUploadView
+from .login_brand import LoginBrand
 from .receipt_view import ReceiptScanView
 from .websocket_api import async_register_commands
 
@@ -62,6 +63,16 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         hass.http.register_view(ImageUploadView())
         hass.http.register_view(ImageFileView())
         domain_data["static_registered"] = True
+    if "login_brand" not in domain_data:
+        # Branding of the sign-in page and the home-screen manifest. It can never stop startup and falls back to Home Assistant's own page.
+        try:
+            brand = LoginBrand(hass)
+            await brand.async_load()
+            brand.install_hook()
+            brand.apply_manifest()
+            domain_data["login_brand"] = brand
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("INFINITIX login branding could not start; Home Assistant's own pages are unchanged", exc_info=True)
     return True
 
 

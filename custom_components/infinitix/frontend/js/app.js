@@ -54,6 +54,7 @@ import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from
 import { pushAct } from "./push.js";
 import { renderCamerasPage, camerasAct, cameraField, resetCameras } from "./cameras.js";
 import { hideAppSplash, changeAddressUrl } from "./appshell.js";
+import { loginBrandAct } from "./loginbrand.js";
 import { renderDesignPage, templateAct, templateOf, picFilterAct } from "./templates.js";
 import { renderSettings, renderManage, settingsAct, settingsField, openSettings, openManage, refreshSuggestions } from "./settings.js";
 
@@ -627,6 +628,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("pm-")) return permsAct(this, act, el);
     if (act.startsWith("au-")) return auditAct(this, act, el);
     if (act.startsWith("sec-")) return secretaryAct(this, act, el);
+    if (act.startsWith("lb-")) return loginBrandAct(this, act, el);
     if (act === "pro-change") { window.location.href = changeAddressUrl(); return undefined; }
     if (act.startsWith("pic-")) return picFilterAct(this, act, el);
     if (act === "ss-q") return undefined;  // typing is handled by _onInput; the box keeps its focus
