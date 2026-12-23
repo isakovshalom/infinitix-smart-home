@@ -25,6 +25,8 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
+from .discovery import all_devices
+
 PROTOCOL_DOMAINS = ("matter", "zha", "mqtt", "lanbon")
 _BASE_TOPIC = re.compile(r"^[A-Za-z0-9_\-/]{1,64}$")
 DURATION_MAX = 254
@@ -77,7 +79,7 @@ def async_status(hass: HomeAssistant) -> dict[str, Any]:
     registry = dr.async_get(hass)
     ent_reg = er.async_get(hass)
     devices: list[dict[str, Any]] = []
-    for dev in registry.devices.values():
+    for dev in all_devices(registry):
         domains = {
             e.domain
             for e_id in dev.config_entries

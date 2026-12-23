@@ -48,7 +48,7 @@ import { systemsPageHTML, systemPageHTML, systemsAct } from "./systems.js";
 import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityPageHTML, morePageHTML } from "./tabs.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
-import { showSplash } from "./splash.js";
+import { showSplash, bootHTML, inApp, leaveBoot } from "./splash.js";
 import { bindEditor, hydrate as hydrateImages, imageAct, subscribeImages } from "./images.js";
 import { renderShoppingPage, shoppingAct, openShopping, subscribeShopping } from "./shopping.js";
 import { pushAct } from "./push.js";
@@ -361,11 +361,13 @@ export class InfinitixPanel extends HTMLElement {
     const key = `${this._view.name}:${this._view.room || ""}:${this._wiz?.step ?? ""}`;
     this.applyTheme();
     let html;
-    if (this._loading) html = `<div class="splash boot" role="presentation"><div class="splash-in"><img class="splash-logo" src="${new URL("../brand/infinitix-logo-dark.png", import.meta.url).href}" alt="INFINITIX"><div class="splash-bar"><i></i></div></div></div>`;   // dark and branded, so no white flash before the configuration arrives
+    if (this._loading) html = bootHTML(inApp(this));   // branded, so nothing else flashes before the configuration arrives
     else if (this._error) html = `<div class="content"><div class="page"><div class="panel"><b>${esc(this.t("load_failed"))}</b><p class="note">${esc(this._error)}</p></div></div></div>`;
     else if (!this._cfg.wizard.completed && !this._isAdmin) html = `<div class="content"><div class="page"><div class="empty">${esc(this.t("setup_needed_user"))}</div></div></div>`;
     else html = this._shell();
+    const boot = this._loading ? null : this._app.querySelector(":scope > .splash.boot");
     this._app.innerHTML = html;
+    if (boot) leaveBoot(this, boot);
     hideAppSplash();   // INFINITIX Pro app only: lets go of its native launch screen as soon as our own dark screen is up
     this._fitDock();
     const sc = this._app.querySelector(".content");

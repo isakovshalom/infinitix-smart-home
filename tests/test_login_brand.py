@@ -119,6 +119,8 @@ def test_index_transform_brands_the_loading_screen_and_keeps_the_application():
     assert "Home Assistant" not in out and "home-assistant-logo-loading" not in out and "app-id=1099568401" not in out
     assert "/infinitix_static/brand/infinitix-logo.png" in out
     assert "<home-assistant></home-assistant>" in out and 'id="ha-launch-screen-info-box"' in out  # the application and its start-up hooks stay
+    assert out.count('class="ix-launch-logo"') == 1 and "infinitix-logo-dark" not in out  # one logo, on white, whatever the computer's own theme is
+    assert "#ha-launch-screen{background-color:#fff" in out and "ix-launch-bar" in out
     assert "ohf-logo{display:none" in out  # the foundation logo is hidden, its markup remains for the start-up script
     assert "Could not load INFINITIX PRO." in out
     for script in __import__("re").findall(r"<script[^>]*>(.*?)</script>", INDEX, flags=16):
@@ -128,7 +130,7 @@ def test_index_transform_brands_the_loading_screen_and_keeps_the_application():
 
 def test_index_transform_gives_up_when_the_layout_changed():
     assert login_brand.transform_index("<html><head></head><body></body></html>") is None
-    assert login_brand.transform_index(INDEX.replace('class="ha-lockup"', 'class="lockup"')) is None
+    assert login_brand.transform_index(INDEX.replace('class="ha-lockup"', 'class="lockup"').replace("ha-launch-screen-spacer-top", "other")) is None
 
 
 async def test_main_page_loading_screen_is_branded_and_can_be_switched_off(hass, hass_client, hass_ws_client, tmp_path, monkeypatch):

@@ -167,12 +167,15 @@ export const CSS = `
 .splash .ix-bg::after { background: rgba(2, 6, 24, .55); }
 .splash-in { position: relative; z-index: 2; display: grid; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
 .splash-logo { width: min(280px, 62vw); height: auto; }
-.splash-t { color: #9fb4cc; letter-spacing: .08em; font-size: var(--ix-fs-sm); }
 .splash-bar { width: 140px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .15); overflow: hidden; } .splash-bar i { display: block; height: 100%; width: 100%; background: #00caec; transform-origin: left; }
-.splash.boot { cursor: default; }
+.splash.boot { cursor: default; } .splash.light { background: #fff; }
+/* the opening screen continues the launch screen before it: same place, same size, no entrance, and the bar goes on from where it was */
+.splash.boot .splash-in { padding: 0; } .splash.boot .splash-bar { position: absolute; top: calc(100% + 16px); } .splash.light .splash-bar { background: rgba(15, 23, 43, .12); }
+.splash.in-app .splash-logo { width: 184px; } .splash.boot .splash-bar i { transform: scaleX(.95); }
 .splash.out { opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) { .splash { transition: opacity .5s; } .splash-logo { animation: spIn .9s cubic-bezier(.2, .7, .2, 1) both; } .splash-bar i { animation: spBar 1.6s ease-out both; } }
+@media (prefers-reduced-motion: no-preference) { .splash { transition: opacity .5s; } .splash-logo { animation: spIn .9s cubic-bezier(.2, .7, .2, 1) both; } .splash-bar i { animation: spBar 1.6s ease-out both; } .splash.boot { transition-duration: .25s; } .splash.boot .splash-logo { animation: none; } .splash.boot .splash-bar i { animation: spBarOn 1.4s ease-out both; } }
 @keyframes spIn { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes spBarOn { from { transform: scaleX(.6); } to { transform: scaleX(.95); } }
 @keyframes spBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .hero.hero-img { min-height: 190px; padding: var(--ix-sp-5); border-radius: var(--ix-radius-lg); align-items: flex-end; }
 .hero.hero-img .date, .hero.hero-img .weather, .hero.hero-img .clock, .hero.hero-img .greet { color: #fff; text-shadow: 0 1px 4px rgba(2, 6, 24, .65); }

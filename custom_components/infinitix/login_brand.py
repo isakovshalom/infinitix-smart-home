@@ -98,7 +98,7 @@ def transform_authorize(html: str, support_url: str = "") -> str | None:
     return out.replace("</body>", login_design.HOUSE_SVG + script + "</body>", 1)
 
 
-_LOCKUP = re.compile(r'<div class="ha-lockup">.*?</div>', re.I | re.S)
+_LOCKUP = re.compile(r'<div class="ha-lockup">.*?</div>|(?<=<div class="ha-launch-screen-spacer-top"></div>)<svg\b.*?</svg>', re.I | re.S)  # second form: versions before the lock-up
 _ITUNES = re.compile(r'<meta name="apple-itunes-app"[^>]*>', re.I)
 
 
@@ -109,8 +109,7 @@ def transform_index(html: str) -> str | None:
         return None
     out = _TITLE.sub(f"<title>{PRODUCT}</title>", html, count=1)
     picture = (
-        f'<div class="ha-lockup"><picture><source srcset="{LOGO_DARK}" media="(prefers-color-scheme: dark)">'
-        f'<img class="ix-launch-logo" src="{LOGO}" alt="{PRODUCT}"></picture></div>'
+        f'<div class="ha-lockup"><span class="ix-launch"><img class="ix-launch-logo" src="{LOGO}" alt="{PRODUCT}"><span class="ix-launch-bar"><i></i></span></span></div>'
     )
     out = _LOCKUP.sub(lambda _m: picture, out, count=1)
     out = _ICON.sub(f'<link rel="icon" type="image/png" href="{ICON.format(32)}">', out, count=1)
@@ -121,9 +120,19 @@ def transform_index(html: str) -> str | None:
     for text in ("Could not load Home Assistant.", "This browser is too old to run Home Assistant."):
         out = out.replace(text, text.replace("Home Assistant", PRODUCT))
     css = (
-        ".ix-launch-logo{width:min(72vw,340px);height:auto}"
+        # white, with one logo in the exact middle: the panel's own opening screen (frontend/js/splash.js) continues it without a jump
+        "#ha-launch-screen{background-color:#fff !important;color:#212121}"
+        # it stays solid until it is taken away: fading would show the page underneath before the panel's opening screen is up
+        "#ha-launch-screen.removing{opacity:1 !important}"
+        "#ha-launch-screen .ha-lockup{position:absolute;inset:0;justify-content:center;animation:none !important}"
+        ".ix-launch{position:relative;display:grid;justify-items:center}.ix-launch-logo{display:block;width:min(280px,62vw);height:auto}"
+        ".ix-launch-bar{position:absolute;top:calc(100% + 16px);width:140px;height:3px;border-radius:2px;overflow:hidden;background:rgba(15,23,43,.12)}"
+        ".ix-launch-bar i{display:block;height:100%;background:#00caec;transform:scaleX(.6);transform-origin:left}"
+        "@media (prefers-reduced-motion:no-preference){.ix-launch-bar i{animation:ix-launch-bar 1.6s ease-out both}}"
+        "@keyframes ix-launch-bar{from{transform:scaleX(0)}}"
+        # "Loading data" is not needed for a second or two; the same box also reports real problems, so it only comes late
+        "#ha-launch-screen-info-box{animation:ix-launch-late .3s 4s both !important}@keyframes ix-launch-late{from{visibility:hidden}to{visibility:visible}}"
         "#ha-launch-screen .ohf-logo{display:none !important}"  # hidden, not removed: the start-up script still looks for its parts
-        f"@media (prefers-color-scheme:dark){{#ha-launch-screen{{background-color:{NAVY} !important}}}}"
     )
     out = out.replace("</head>", f'<style id="ix-brand">{css}</style></head>', 1)
     return out.replace("</body>", _INIT_FIX + "</body>", 1) if "</body>" in out else out + _INIT_FIX

@@ -232,6 +232,11 @@ def find_missing_entities(config: dict[str, Any], inventory: dict[str, Any]) -> 
 # ---------------------------------------------------------------------------
 
 
+def all_devices(registry: Any) -> list[Any]:
+    """Every device entry.  Iterating ``registry.devices`` gives ids in older versions of Home Assistant and the entries in newer ones."""
+    return [registry.devices[d] if isinstance(d, str) else d for d in registry.devices]
+
+
 def collect_inventory(hass, user=None) -> dict[str, Any]:
     """Read registries and states from HA and build the inventory.
 
@@ -255,7 +260,7 @@ def collect_inventory(hass, user=None) -> dict[str, Any]:
             "manufacturer": d.manufacturer,
             "model": d.model,
         }
-        for d in dr.async_get(hass).devices
+        for d in all_devices(dr.async_get(hass))
     ]
     reg_rows = [
         {

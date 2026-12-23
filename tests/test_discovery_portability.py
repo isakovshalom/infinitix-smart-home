@@ -105,3 +105,14 @@ def test_validation_drops_garbage():
 
 def test_migrate_fills_missing_keys():
     assert migrate_data({"home": {"name": "x", "language": "he", "screen": "tablet"}}, 1)["rooms"] == []
+
+
+def test_all_devices_reads_both_forms_of_the_device_registry():
+    """Older Home Assistant versions iterate ids, newer ones iterate the entries (0.61.0)."""
+    from types import SimpleNamespace
+
+    from custom_components.infinitix.discovery import all_devices
+
+    a, b = SimpleNamespace(id="a"), SimpleNamespace(id="b")
+    assert all_devices(SimpleNamespace(devices={"a": a, "b": b})) == [a, b]
+    assert all_devices(SimpleNamespace(devices=[a, b])) == [a, b]

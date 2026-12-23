@@ -3,6 +3,12 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.61.0
+
+- One opening screen instead of three. In a browser: one INFINITIX logo on white with a loading bar, from the first moment until the home is drawn, whatever the computer's own light / dark setting is. In the app: the same logo on dark. The slogan and the fixed 1.8 second wait are gone, so the home appears as soon as it is ready. A home that chose its own opening picture in Settings still sees it for a moment.
+- The dashboard now tells the app when the home is drawn (message `infinitix/ready`), so a matching version of the INFINITIX Pro app keeps its own launch screen up until then. Other apps ignore the message.
+- Fixed: on Home Assistant 2026.2 the dashboard could not load its device list, and the launch screen kept the original logo.
+
 ## 0.60.0
 
 - The technician menu is reorganised by what the technician wants to do: Dashboard, Assets and systems, Users and permissions, Notifications, Voice assistant, Logs and backup, Technician settings. The old "Technical tools" tab is gone because nothing was left in it: the voice assistant settings have their own tab, the activity log and export / import are together in "Logs and backup", and the shopping lists connection moved to "Assets and systems" (it is a setting of the home, not a technician tool). Every card, button and rule is unchanged; only the place moved.

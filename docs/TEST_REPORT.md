@@ -1,3 +1,9 @@
+## 0.61.0
+
+**Verified:** Python 253 passed, 2 known environment failures deselected; JS 133 passed. On a real Home Assistant 2026.12.3 (throw-away sandbox, headless Chrome, an empty home) the opening was recorded frame by frame: browser with a light and with a dark system setting shows one logo in one place on white until the home fades in, with no other screen between; with a simulated companion app the message `infinitix/ready` is sent about 0.15-0.25 s after Home Assistant's own `frontend/loaded`.
+
+**Not verified:** a real phone, a real home with many devices, a slow connection (if the dashboard's files arrive late, Home Assistant's own empty page can show briefly), Safari and Firefox. The two fixes for Home Assistant 2026.2 were checked by unit test and on the page markup, not by a full run. In a dark-mode browser the browser's own blank page is dark for an instant before the first paint.
+
 ## 0.60.0
 
 **Verified:** Python 252 passed, 2 known environment failures deselected (the backend is unchanged); JS 130 passed, 0 failed. Two tests replace the earlier menu tests: the menu order (and that the old tools tab is gone), and that each of eight panels (permissions, access levels, technician password, push, shopping notifications, voice settings, activity log, shopping lists) appears in exactly one tab, with export / import beside the log and the personal notifications button only in Notifications.
