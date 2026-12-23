@@ -7,20 +7,20 @@ const app = (access, tech = { admin: true, has_password: true }) => ({ t: (k) =>
 
 test("without a super code the panel offers to set one and nothing else", () => {
   const h = accessPanel(app({ has_super: false, super: false }));
-  assert.match(h, /sp_not_set/); assert.match(h, /data-act="sp-set"/);
-  assert.doesNotMatch(h, /sp-roles|sp-remove|sp-login/);
+  assert.match(h, /sp_not_set/); assert.match(h, /data-act="acc-set"/);
+  assert.doesNotMatch(h, /acc-roles|acc-remove|acc-login/);
 });
 
 test("with a super code but outside super mode only the sign-in is offered", () => {
   const h = accessPanel(app({ has_super: true, super: false }));
-  assert.match(h, /data-act="sp-login"/);
-  assert.doesNotMatch(h, /sp-roles|sp-set|sp-remove/);
+  assert.match(h, /data-act="acc-login"/);
+  assert.doesNotMatch(h, /acc-roles|acc-set|acc-remove/);
 });
 
 test("in super mode the roles, change, remove and leave buttons appear", () => {
   const h = accessPanel(app({ has_super: true, super: true }));
-  for (const a of ["sp-roles", "sp-set", "sp-remove", "sp-lock"]) assert.match(h, new RegExp(`data-act="${a}"`));
-  assert.doesNotMatch(h, /sp-login/);
+  for (const a of ["acc-roles", "acc-set", "acc-remove", "acc-lock"]) assert.match(h, new RegExp(`data-act="${a}"`));
+  assert.doesNotMatch(h, /acc-login/);
 });
 
 test("the technician password cannot be changed or removed outside super mode once a super code exists", () => {
@@ -34,4 +34,16 @@ test("every senior-technician string exists in Hebrew, English and Russian", () 
   const keys = (l) => Object.keys(TECH_STRINGS[l]).filter((k) => k.startsWith("sp_")).sort();
   assert.deepEqual(keys("en"), keys("he")); assert.deepEqual(keys("ru"), keys("he"));
   assert.ok(keys("he").length >= 30);
+});
+
+import fs from "node:fs";
+test("no access action shares its name with an action that app.js handles earlier (the spaces selector once swallowed a button)", () => {
+  const js = "custom_components/infinitix/frontend/js/";
+  const appSrc = fs.readFileSync(js + "app.js", "utf8");
+  const taken = new Set([...appSrc.matchAll(/act === "([a-z0-9-]+)"/g)].map((m) => m[1]));
+  const mine = new Set();
+  for (const f of ["techlogin.js", "menu.js"]) for (const m of fs.readFileSync(js + f, "utf8").matchAll(/(?:data-act="|case "|item\(")((?:acc|sp)-[a-z]+)"/g)) mine.add(m[1]);
+  assert.ok(mine.size >= 5);
+  for (const a of mine) { assert.ok(a.startsWith("acc-"), a); assert.ok(!taken.has(a), `${a} is already handled in app.js`); }
+  assert.match(appSrc, /act\.startsWith\("acc-"\)\) return techAct/);
 });

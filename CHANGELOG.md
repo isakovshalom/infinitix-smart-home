@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.57.2
+
+- Fixed: in Settings → System → Access levels the buttons (set the senior technician code, sign in, change, remove, manager levels) did nothing. Their internal names clashed with the spaces selector, which swallowed the click. The buttons now have their own names, and a test fails if an access button ever shares a name with an action handled earlier.
+
 ## 0.57.1
 
 - New switch in Settings → System, "Open INFINITIX first on every device": it sets the system-wide default dashboard to INFINITIX, so opening the system from a computer's browser lands in INFINITIX and not in the regular dashboard (the Android app already opened INFINITIX). A person who chose another dashboard in their own profile keeps their choice. Turning it off removes only a value that points at INFINITIX. Off by default; needs a system version with a system-wide default dashboard (2025.12 or later), otherwise the screen says so.

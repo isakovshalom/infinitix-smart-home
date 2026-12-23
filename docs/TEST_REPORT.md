@@ -1,3 +1,9 @@
+## 0.57.2
+
+**Verified:** Python 252 passed, 2 known environment failures deselected; JS 128 passed, 0 failed (1 new: no access button shares a name with an action that `app.js` handles earlier, and the router sends every `acc-` action to the technician handler). The cause was found from the owner's screenshot: the screen was drawn correctly, the click was swallowed by an older handler.
+
+**Not verified:** clicking the buttons on a real phone. 0.57.0 shipped with this bug because the unit tests rendered the panel but never routed a click through `app.js`; the new test closes that gap for name clashes only, not for the dialogs themselves (their helpers and strings were checked to exist in code).
+
 ## 0.57.1
 
 **Verified:** Python 252 passed, 2 known environment failures deselected; 2 new tests in `tests/test_default_panel.py` (turning it on keeps unrelated system settings, turning it off removes only an INFINITIX value and never someone else's default, read-only users are refused); JS 127 passed. The frontend bundled with the test environment (20261028.5) was read: it chooses the page to open as the user's own profile choice, then the system-wide value, then the browser's stored choice.

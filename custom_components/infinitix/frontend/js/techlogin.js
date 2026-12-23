@@ -154,10 +154,10 @@ export function accessPanel(app) {
   const t = app.t, a = app._access || {};
   const state = !a.has_super ? t("sp_not_set") : a.super ? t("sp_active") : t("sp_is_set");
   const buttons = !a.has_super
-    ? `<button class="btn primary" data-act="sp-set">${esc(t("sp_set"))}</button>`
+    ? `<button class="btn primary" data-act="acc-set">${esc(t("sp_set"))}</button>`
     : a.super
-      ? `<button class="btn primary" data-act="sp-roles">${esc(t("sp_roles"))}</button><button class="btn" data-act="sp-set">${esc(t("sp_change"))}</button><button class="btn" data-act="sp-remove">${esc(t("sp_remove"))}</button><button class="btn" data-act="sp-lock">${esc(t("sp_lock_btn"))}</button>`
-      : `<button class="btn primary" data-act="sp-login">${esc(t("sp_login_btn"))}</button>`;
+      ? `<button class="btn primary" data-act="acc-roles">${esc(t("sp_roles"))}</button><button class="btn" data-act="acc-set">${esc(t("sp_change"))}</button><button class="btn" data-act="acc-remove">${esc(t("sp_remove"))}</button><button class="btn" data-act="acc-lock">${esc(t("sp_lock_btn"))}</button>`
+      : `<button class="btn primary" data-act="acc-login">${esc(t("sp_login_btn"))}</button>`;
   return `<div class="panel"><h2 style="margin-block-start:0">${esc(t("sp_panel"))}</h2>
     <p class="muted small">${esc(state)}</p><div class="row">${buttons}</div><p class="muted small">${esc(t("sp_honest"))}</p></div>`;
 }
@@ -226,11 +226,11 @@ export async function rolesModal(app) {
 
 export function techAct(app, act) {
   switch (act) {
-    case "sp-login": return superLoginModal(app);
-    case "sp-lock": return superLock(app);
-    case "sp-set": return superSetModal(app);
-    case "sp-remove": return superRemoveModal(app);
-    case "sp-roles": return rolesModal(app);
+    case "acc-login": return superLoginModal(app);
+    case "acc-lock": return superLock(app);
+    case "acc-set": return superSetModal(app);
+    case "acc-remove": return superRemoveModal(app);
+    case "acc-roles": return rolesModal(app);
     case "tl-login": return techLoginModal(app);
     case "tl-lock": return techLock(app);
     case "tl-set": return techSetModal(app);

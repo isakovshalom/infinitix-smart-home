@@ -660,7 +660,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("ed-")) return editAct(this, act, el);
     if (act.startsWith("vc-")) return voiceAct(this, act, el);
     if (act.startsWith("vs-")) return voiceSettingsAct(this, act, el);
-    if (act.startsWith("tl-") || act.startsWith("sp-")) return techAct(this, act);
+    if (act.startsWith("tl-") || act.startsWith("acc-")) return techAct(this, act);
     if (act === "wx-open") return openWeekly(this);
     if (act === "bell-open") return openBell(this);
     if (act === "wo-more") return whatsOnAct(this, act);

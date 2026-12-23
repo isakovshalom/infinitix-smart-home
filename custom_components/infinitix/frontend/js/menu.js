@@ -23,7 +23,7 @@ const item = (act, icon, label, extra = "") => `<button class="dm-item" data-act
 function superItems(app, item, t) {
   const a = app._access || {};
   if (!a.has_super) return item("tl-ha", "⏏", t("tl_ha"));
-  return a.super ? item("tl-ha", "⏏", t("tl_ha")) + item("sp-lock", "🛡", t("sp_lock_btn")) : item("sp-login", "🛡", t("sp_login_btn"));
+  return a.super ? item("tl-ha", "⏏", t("tl_ha")) + item("acc-lock", "🛡", t("sp_lock_btn")) : item("acc-login", "🛡", t("sp_login_btn"));
 }
 
 export function menuGroups(app, withRooms = true) {
