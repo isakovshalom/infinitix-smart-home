@@ -47,3 +47,11 @@ test("no access action shares its name with an action that app.js handles earlie
   for (const a of mine) { assert.ok(a.startsWith("acc-"), a); assert.ok(!taken.has(a), `${a} is already handled in app.js`); }
   assert.match(appSrc, /act\.startsWith\("acc-"\)\) return techAct/);
 });
+
+import { techNav } from "../../custom_components/infinitix/frontend/js/techdash.js";
+test("the technician menu has a users and permissions entry between the tools and the settings", () => {
+  const h = techNav({ t: (k) => k, _tech: { has_password: false } }, "users");
+  const order = ["td_tools", "td_users", "td_settings"].map((k) => h.indexOf(k));
+  assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], order.join());
+  assert.match(h, /data-tab="users"[^>]*aria-current="page"|aria-current="page"[^>]*data-tab="users"/);
+});

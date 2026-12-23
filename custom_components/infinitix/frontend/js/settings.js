@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRow
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.57.2"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.58.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -102,15 +102,12 @@ function techPanels(app) {
       ${app._access?.may_open_ha === false ? "" : `<button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button>`}</div>
     ${defaultPanelPanel(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("hd_title"))}</h2><p class="muted">${esc(t("hd_note"))}</p><button class="btn primary" data-act="s-ha-dash">${esc(t("hd_btn"))}</button></div>
-    ${techPasswordPanel(app)}
-    ${accessPanel(app)}
     <p class="muted small">${esc(t("version"))}: ${ver(app)}</p>
     <p class="muted small">${esc(t("about_ha"))}</p>`,
     tools: `    ${renderAuditPanel(app)}
 
     ${renderPush(app)}
     ${renderListsPanel(app)}
-    ${renderPermsPanel(app)}
     ${renderVoiceSettings(app)}
     ${renderShopNotify(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("export"))} / ${esc(t("import"))}</h2>
@@ -119,6 +116,10 @@ function techPanels(app) {
         <button class="btn" data-act="s-import-pick">${esc(t("import"))}</button>
         <input type="file" accept="application/json,.json" data-act="s-import-file" hidden></div></div>
     ${app._import ? renderImport(app) : ""}`,
+    users: `    <div class="panel"><h2 style="margin-block-start:0">${esc(t("td_users"))}</h2><p class="muted">${esc(t("td_users_note"))}</p></div>
+    ${renderPermsPanel(app)}
+    ${accessPanel(app)}
+    ${techPasswordPanel(app)}`,
     assets: `    <div class="panel"><h2 style="margin-block-start:0">${esc(t("manage_entities"))}</h2>
       <div class="row"><button class="btn primary" data-act="s-manage">${esc(t("manage_entities"))}</button>
         <button class="btn" data-act="s-wizard">${esc(t("reopen_wizard"))}</button>

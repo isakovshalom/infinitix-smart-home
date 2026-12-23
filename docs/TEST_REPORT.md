@@ -1,3 +1,9 @@
+## 0.58.0
+
+**Verified:** Python 252 passed, 2 known environment failures deselected (the backend is unchanged); JS 129 passed, 0 failed (1 new: the technician menu lists "Users and permissions" between the tools and the settings and marks it as the current page).
+
+**Not verified:** how the new tab looks and behaves on a phone or in the app (it reuses three existing panels and their buttons, but it was not opened in a browser); that the Hebrew, English and Russian note fits the screen.
+
 ## 0.57.2
 
 **Verified:** Python 252 passed, 2 known environment failures deselected; JS 128 passed, 0 failed (1 new: no access button shares a name with an action that `app.js` handles earlier, and the router sends every `acc-` action to the technician handler). The cause was found from the owner's screenshot: the screen was drawn correctly, the click was swallowed by an older handler.

@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.58.0
+
+- The technician menu has a new entry, "Users and permissions", between "Technical tools" and "Technician settings". It gathers everything about who can do what, in one place and in this order: Permissions and users (moved from Technical tools), Access levels and the technician password (both moved from Technician settings). Nothing else changes: the same buttons, permissions and rules, only the place.
+
 ## 0.57.2
 
 - Fixed: in Settings → System → Access levels the buttons (set the senior technician code, sign in, change, remove, manager levels) did nothing. Their internal names clashed with the spaces selector, which swallowed the click. The buttons now have their own names, and a test fails if an access button ever shares a name with an action handled earlier.
