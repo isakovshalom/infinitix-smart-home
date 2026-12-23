@@ -1,3 +1,9 @@
+## 0.59.0
+
+**Verified:** Python 252 passed, 2 known environment failures deselected (the backend is unchanged); JS 130 passed, 0 failed (1 new: the Notifications tab follows Users and permissions, holds the push card, the shopping notifications card and the button to the personal screen, and those no longer appear under Technical tools or Assets and systems).
+
+**Not verified:** how the new tab looks on a phone or in the app (it reuses the existing cards; it was not opened in a browser); the Russian wording by a native speaker.
+
 ## 0.58.0
 
 **Verified:** Python 252 passed, 2 known environment failures deselected (the backend is unchanged); JS 129 passed, 0 failed (1 new: the technician menu lists "Users and permissions" between the tools and the settings and marks it as the current page).

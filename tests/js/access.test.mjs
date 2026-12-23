@@ -55,3 +55,14 @@ test("the technician menu has a users and permissions entry between the tools an
   assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], order.join());
   assert.match(h, /data-tab="users"[^>]*aria-current="page"|aria-current="page"[^>]*data-tab="users"/);
 });
+
+test("the notifications tab sits after users and permissions in the technician menu", () => {
+  const h = techNav({ t: (k) => k, _tech: { has_password: false } }, "notify");
+  const order = ["td_users", "td_notify", "td_settings"].map((k) => h.indexOf(k));
+  assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], order.join());
+  const src = fs.readFileSync("custom_components/infinitix/frontend/js/settings.js", "utf8");
+  const tab = (name) => src.slice(src.indexOf(`    ${name}: \``), src.indexOf("`,", src.indexOf(`    ${name}: \``)));
+  assert.match(tab("notify"), /renderPush\(app\)[\s\S]*renderShopNotify\(app\)[\s\S]*s-mynotify/);
+  assert.doesNotMatch(tab("tools"), /renderPush|renderShopNotify/);
+  assert.doesNotMatch(tab("assets"), /s-mynotify/);
+});

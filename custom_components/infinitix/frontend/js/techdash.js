@@ -25,7 +25,7 @@ export function techNav(app, tab) {
   const { t } = app;
   const navBtn = (key, label, act = "s-td") => `<button class="td-nav ${tab === key ? "on" : ""}" data-act="${act}" data-tab="${key}" ${tab === key ? 'aria-current="page"' : ""}>${esc(label)}</button>`;
   return `<nav class="td-side" aria-label="${esc(t("st_tech"))}">${navBtn("dash", t("td_title"))}<button class="td-nav ${tab === "wizard" ? "on" : ""}" data-act="s-wizard" ${tab === "wizard" ? 'aria-current="page"' : ""}>${esc(t("reopen_wizard"))}</button>
-    ${navBtn("assets", t("td_assets"))}${navBtn("tools", t("td_tools"))}${navBtn("users", t("td_users"))}${navBtn("settings", t("td_settings"))}
+    ${navBtn("assets", t("td_assets"))}${navBtn("tools", t("td_tools"))}${navBtn("users", t("td_users"))}${navBtn("notify", t("td_notify"))}${navBtn("settings", t("td_settings"))}
     ${app._tech?.has_password ? `<button class="td-nav" data-act="tl-lock">${esc(t("tl_leave"))}</button>` : `<button class="td-nav" data-act="s-tab" data-tab="">${esc(t("back"))}</button>`}</nav>`;
 }
 

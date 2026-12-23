@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.59.0
+
+- The technician menu has a new entry, "Notifications", after "Users and permissions". It gathers the phone-push services for security alerts and the shopping-list notifications (both moved from Technical tools), a short note that a notification is chosen by the type of sensor and not by a single sensor, and a button that opens "My phone notifications" (the personal screen stays where it was; its old button in Assets and systems was removed so it appears once). The notification rules themselves do not change.
+
 ## 0.58.0
 
 - The technician menu has a new entry, "Users and permissions", between "Technical tools" and "Technician settings". It gathers everything about who can do what, in one place and in this order: Permissions and users (moved from Technical tools), Access levels and the technician password (both moved from Technician settings). Nothing else changes: the same buttons, permissions and rules, only the place.

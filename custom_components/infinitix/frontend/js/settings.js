@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRow
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.58.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.59.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -106,16 +106,18 @@ function techPanels(app) {
     <p class="muted small">${esc(t("about_ha"))}</p>`,
     tools: `    ${renderAuditPanel(app)}
 
-    ${renderPush(app)}
     ${renderListsPanel(app)}
     ${renderVoiceSettings(app)}
-    ${renderShopNotify(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("export"))} / ${esc(t("import"))}</h2>
       <div class="row"><button class="btn" data-act="s-export" data-structure="0">${esc(t("export_design"))}</button>
         <button class="btn" data-act="s-export" data-structure="1">${esc(t("export_all"))}</button>
         <button class="btn" data-act="s-import-pick">${esc(t("import"))}</button>
         <input type="file" accept="application/json,.json" data-act="s-import-file" hidden></div></div>
     ${app._import ? renderImport(app) : ""}`,
+    notify: `    <div class="panel"><h2 style="margin-block-start:0">${esc(t("td_notify"))}</h2><p class="muted">${esc(t("td_notify_note"))}</p></div>
+    ${renderPush(app)}
+    ${renderShopNotify(app)}
+    <div class="panel"><div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">${esc(t("mn_title"))}</h2><p class="muted small" style="margin:4px 0 0">${esc(t("td_notify_mine"))}</p></div><button class="btn" data-act="s-mynotify">${esc(t("td_notify_open"))}</button></div></div>`,
     users: `    <div class="panel"><h2 style="margin-block-start:0">${esc(t("td_users"))}</h2><p class="muted">${esc(t("td_users_note"))}</p></div>
     ${renderPermsPanel(app)}
     ${accessPanel(app)}
@@ -127,7 +129,6 @@ function techPanels(app) {
         <button class="btn" data-act="s-pairing">${esc(t("pr_title"))}</button>
         <button class="btn" data-act="s-energymgmt">${esc(t("em_title"))}</button>
         <button class="btn" data-act="s-media">${esc(t("md_title"))}</button>
-        <button class="btn" data-act="s-mynotify">${esc(t("mn_title"))}</button>
         <button class="btn" data-act="s-alarm">${esc(t("al_title"))}</button>
         <button class="btn" data-act="s-scenarios">${esc(t("sc_title"))}</button>
         <button class="btn" data-act="s-handover">${esc(t("ho_btn"))}</button></div>

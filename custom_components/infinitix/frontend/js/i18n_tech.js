@@ -136,7 +136,11 @@ export const TECH_STRINGS = {
   "dp_unsupported": "הגרסה של המערכת אצלך לא תומכת בברירת מחדל כללית. אפשר לבחור לוח ברירת מחדל בפרופיל האישי, בהגדרות הדפדפן.",
   "dp_saved": "נשמר. ייתכן שצריך לרענן את הדף.",
   "td_users": "משתמשים והרשאות",
-  "td_users_note": "כאן מנהלים מי רואה ומי יכול לשנות מה. הכרטיס הראשון קובע רמות לבני הבית. \"רמות גישה\" קובע מי מהמנהלים הוא טכנאי בכיר. סיסמת הטכנאי נועלת את מסכי הניהול."
+  "td_users_note": "כאן מנהלים מי רואה ומי יכול לשנות מה. הכרטיס הראשון קובע רמות לבני הבית. \"רמות גישה\" קובע מי מהמנהלים הוא טכנאי בכיר. סיסמת הטכנאי נועלת את מסכי הניהול.",
+  "td_notify": "התראות",
+  "td_notify_note": "ההתראה נבחרת לפי סוג החיישן, לא לפי חיישן בודד. למשל תנועה, דלת, עשן או נזילה. כל משתמש בוחר לעצמו אילו קטגוריות לקבל.",
+  "td_notify_mine": "קטגוריות וכללים אישיים",
+  "td_notify_open": "פתיחה"
  },
  "en": {
   "wst_title": "Work process",
@@ -274,7 +278,11 @@ export const TECH_STRINGS = {
   "dp_unsupported": "Your system version has no system-wide default dashboard. You can pick a default dashboard in your own profile, under browser settings.",
   "dp_saved": "Saved. You may need to refresh the page.",
   "td_users": "Users and permissions",
-  "td_users_note": "Here you manage who can see and change what. The first card sets levels for household members. \"Access levels\" sets which administrators are senior technicians. The technician password locks the management screens."
+  "td_users_note": "Here you manage who can see and change what. The first card sets levels for household members. \"Access levels\" sets which administrators are senior technicians. The technician password locks the management screens.",
+  "td_notify": "Notifications",
+  "td_notify_note": "A notification is chosen by the type of sensor, not by a single sensor: motion, door, smoke or leak, for example. Each person picks the categories they want.",
+  "td_notify_mine": "Personal categories and rules",
+  "td_notify_open": "Open"
  },
  "ru": {
   "wst_title": "Процесс работы",
@@ -412,6 +420,10 @@ export const TECH_STRINGS = {
   "dp_unsupported": "Ваша версия системы не поддерживает общую панель по умолчанию. Панель можно выбрать в своём профиле, в настройках браузера.",
   "dp_saved": "Сохранено. Возможно, нужно обновить страницу.",
   "td_users": "Пользователи и права",
-  "td_users_note": "Здесь управляют тем, кто что видит и меняет. Первая карточка задаёт уровни для домочадцев. «Уровни доступа» определяют, кто из администраторов старший техник. Пароль техника блокирует экраны управления."
+  "td_users_note": "Здесь управляют тем, кто что видит и меняет. Первая карточка задаёт уровни для домочадцев. «Уровни доступа» определяют, кто из администраторов старший техник. Пароль техника блокирует экраны управления.",
+  "td_notify": "Уведомления",
+  "td_notify_note": "Уведомление выбирается по типу датчика, а не по отдельному датчику: движение, дверь, дым или протечка. Каждый выбирает нужные ему категории.",
+  "td_notify_mine": "Личные категории и правила",
+  "td_notify_open": "Открыть"
  }
 };
