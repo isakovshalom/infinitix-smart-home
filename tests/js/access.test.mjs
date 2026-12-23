@@ -49,20 +49,26 @@ test("no access action shares its name with an action that app.js handles earlie
 });
 
 import { techNav } from "../../custom_components/infinitix/frontend/js/techdash.js";
-test("the technician menu has a users and permissions entry between the tools and the settings", () => {
-  const h = techNav({ t: (k) => k, _tech: { has_password: false } }, "users");
-  const order = ["td_tools", "td_users", "td_settings"].map((k) => h.indexOf(k));
-  assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], order.join());
-  assert.match(h, /data-tab="users"[^>]*aria-current="page"|aria-current="page"[^>]*data-tab="users"/);
+const SETTINGS = () => fs.readFileSync("custom_components/infinitix/frontend/js/settings.js", "utf8");
+const tabSrc = (name) => { const src = SETTINGS(), at = src.indexOf(`    ${name}: \``); assert.ok(at > 0, `tab ${name} missing`); return src.slice(at, src.indexOf("`,", at)); };
+
+test("the technician menu is organised by what the technician wants to do", () => {
+  const h = techNav({ t: (k) => k, _tech: { has_password: false } }, "voice");
+  const keys = ["td_assets", "td_users", "td_notify", "td_voice", "td_logs", "td_settings"];
+  const order = keys.map((k) => h.indexOf(k));
+  assert.ok(order.every((i) => i > 0) && order.every((v, i) => !i || order[i - 1] < v), order.join());
+  assert.doesNotMatch(h, /td_tools/);  // the old "Technical tools" tab is gone: nothing is left in it
+  assert.match(h, /data-tab="voice"[^>]*aria-current="page"|aria-current="page"[^>]*data-tab="voice"/);
 });
 
-test("the notifications tab sits after users and permissions in the technician menu", () => {
-  const h = techNav({ t: (k) => k, _tech: { has_password: false } }, "notify");
-  const order = ["td_users", "td_notify", "td_settings"].map((k) => h.indexOf(k));
-  assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], order.join());
-  const src = fs.readFileSync("custom_components/infinitix/frontend/js/settings.js", "utf8");
-  const tab = (name) => src.slice(src.indexOf(`    ${name}: \``), src.indexOf("`,", src.indexOf(`    ${name}: \``)));
-  assert.match(tab("notify"), /renderPush\(app\)[\s\S]*renderShopNotify\(app\)[\s\S]*s-mynotify/);
-  assert.doesNotMatch(tab("tools"), /renderPush|renderShopNotify/);
-  assert.doesNotMatch(tab("assets"), /s-mynotify/);
+test("every panel is in exactly one tab", () => {
+  const where = {};
+  const panels = { renderPermsPanel: "users", accessPanel: "users", techPasswordPanel: "users", renderPush: "notify", renderShopNotify: "notify", renderVoiceSettings: "voice", renderAuditPanel: "logs", renderListsPanel: "assets" };
+  for (const [fn, tab] of Object.entries(panels)) {
+    const found = ["assets", "users", "notify", "voice", "logs", "settings"].filter((n) => tabSrc(n).includes(`${fn}(app)`));
+    assert.deepEqual(found, [tab], `${fn} should be only in ${tab}, found in ${found}`);
+  }
+  assert.match(tabSrc("notify"), /s-mynotify/); assert.doesNotMatch(tabSrc("assets"), /s-mynotify/);
+  assert.match(tabSrc("logs"), /s-export[\s\S]*s-import-pick/);
+  assert.doesNotMatch(SETTINGS(), /\n    tools: `/);
 });

@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.60.0
+
+- The technician menu is reorganised by what the technician wants to do: Dashboard, Assets and systems, Users and permissions, Notifications, Voice assistant, Logs and backup, Technician settings. The old "Technical tools" tab is gone because nothing was left in it: the voice assistant settings have their own tab, the activity log and export / import are together in "Logs and backup", and the shopping lists connection moved to "Assets and systems" (it is a setting of the home, not a technician tool). Every card, button and rule is unchanged; only the place moved.
+
 ## 0.59.0
 
 - The technician menu has a new entry, "Notifications", after "Users and permissions". It gathers the phone-push services for security alerts and the shopping-list notifications (both moved from Technical tools), a short note that a notification is chosen by the type of sensor and not by a single sensor, and a button that opens "My phone notifications" (the personal screen stays where it was; its old button in Assets and systems was removed so it appears once). The notification rules themselves do not change.

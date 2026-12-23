@@ -1,3 +1,9 @@
+## 0.60.0
+
+**Verified:** Python 252 passed, 2 known environment failures deselected (the backend is unchanged); JS 130 passed, 0 failed. Two tests replace the earlier menu tests: the menu order (and that the old tools tab is gone), and that each of eight panels (permissions, access levels, technician password, push, shopping notifications, voice settings, activity log, shopping lists) appears in exactly one tab, with export / import beside the log and the personal notifications button only in Notifications.
+
+**Not verified:** how any of the tabs look on a phone or in the app (existing cards were moved, nothing was opened in a browser); the Russian wording by a native speaker; that no other screen sends the user to the removed "tools" tab (searched the code: none does).
+
 ## 0.59.0
 
 **Verified:** Python 252 passed, 2 known environment failures deselected (the backend is unchanged); JS 130 passed, 0 failed (1 new: the Notifications tab follows Users and permissions, holds the push card, the shopping notifications card and the button to the personal screen, and those no longer appear under Technical tools or Assets and systems).

@@ -140,7 +140,9 @@ export const TECH_STRINGS = {
   "td_notify": "התראות",
   "td_notify_note": "ההתראה נבחרת לפי סוג החיישן, לא לפי חיישן בודד. למשל תנועה, דלת, עשן או נזילה. כל משתמש בוחר לעצמו אילו קטגוריות לקבל.",
   "td_notify_mine": "קטגוריות וכללים אישיים",
-  "td_notify_open": "פתיחה"
+  "td_notify_open": "פתיחה",
+  "td_voice": "עוזר קולי",
+  "td_logs": "יומנים וגיבוי"
  },
  "en": {
   "wst_title": "Work process",
@@ -282,7 +284,9 @@ export const TECH_STRINGS = {
   "td_notify": "Notifications",
   "td_notify_note": "A notification is chosen by the type of sensor, not by a single sensor: motion, door, smoke or leak, for example. Each person picks the categories they want.",
   "td_notify_mine": "Personal categories and rules",
-  "td_notify_open": "Open"
+  "td_notify_open": "Open",
+  "td_voice": "Voice assistant",
+  "td_logs": "Logs and backup"
  },
  "ru": {
   "wst_title": "Процесс работы",
@@ -424,6 +428,8 @@ export const TECH_STRINGS = {
   "td_notify": "Уведомления",
   "td_notify_note": "Уведомление выбирается по типу датчика, а не по отдельному датчику: движение, дверь, дым или протечка. Каждый выбирает нужные ему категории.",
   "td_notify_mine": "Личные категории и правила",
-  "td_notify_open": "Открыть"
+  "td_notify_open": "Открыть",
+  "td_voice": "Голосовой помощник",
+  "td_logs": "Журналы и резервные копии"
  }
 };

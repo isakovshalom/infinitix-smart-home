@@ -18,7 +18,7 @@ import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRow
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.59.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.60.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -104,10 +104,9 @@ function techPanels(app) {
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("hd_title"))}</h2><p class="muted">${esc(t("hd_note"))}</p><button class="btn primary" data-act="s-ha-dash">${esc(t("hd_btn"))}</button></div>
     <p class="muted small">${esc(t("version"))}: ${ver(app)}</p>
     <p class="muted small">${esc(t("about_ha"))}</p>`,
-    tools: `    ${renderAuditPanel(app)}
+    voice: `    ${renderVoiceSettings(app)}`,
+    logs: `    ${renderAuditPanel(app)}
 
-    ${renderListsPanel(app)}
-    ${renderVoiceSettings(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("export"))} / ${esc(t("import"))}</h2>
       <div class="row"><button class="btn" data-act="s-export" data-structure="0">${esc(t("export_design"))}</button>
         <button class="btn" data-act="s-export" data-structure="1">${esc(t("export_all"))}</button>
@@ -137,6 +136,7 @@ function techPanels(app) {
         <button class="btn" data-act="s-add-new">${esc(t("add_new"))}</button><button class="btn" data-act="s-dismiss-new">${esc(t("dismiss"))}</button></div>` : ""}
       ${s?.missing?.length ? `<div class="row" style="margin-block-start:8px"><span class="badge warn">${esc(t("missing_entities", { n: s.missing.length }))}</span>
         <button class="btn" data-act="s-remove-missing">${esc(t("remove"))}</button></div>` : ""}</div>
+    ${renderListsPanel(app)}
 `,
   };
 }
