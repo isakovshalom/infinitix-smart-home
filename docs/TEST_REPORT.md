@@ -1,3 +1,9 @@
+## 0.62.0
+
+**Verified:** Python 262 passed, 2 known environment failures (login page tests, they fail the same way on 0.61.0). New tests run against Home Assistant's own MQTT integration: location, times and weather are published, the panel's own shutters are left out, only listed shutters can be moved, malformed and retained commands are ignored, nothing happens without MQTT, and Home Assistant accepts the entities a panel announces.
+
+**Not verified:** a real home with a real wall panel, a real broker, the Jewish calendar around holidays, more than 24 shutters.
+
 ## 0.61.0
 
 **Verified:** Python 253 passed, 2 known environment failures deselected; JS 133 passed. On a real Home Assistant 2026.12.3 (throw-away sandbox, headless Chrome, an empty home) the opening was recorded frame by frame: browser with a light and with a dark system setting shows one logo in one place on white until the home fades in, with no other screen between; with a simulated companion app the message `infinitix/ready` is sent about 0.15-0.25 s after Home Assistant's own `frontend/loaded`.

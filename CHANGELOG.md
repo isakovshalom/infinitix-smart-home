@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.62.0
+
+- INFINITIX wall panels (touch switches): when the home has MQTT, the integration sends the panels the home's location, today's weather, candle lighting and havdalah times, the list of shutters and the time, and carries out open / close / stop of a listed shutter that a panel asks for. Homes without MQTT are not affected. No password or token is sent.
+
 ## 0.61.0
 
 - One opening screen instead of three. In a browser: one INFINITIX logo on white with a loading bar, from the first moment until the home is drawn, whatever the computer's own light / dark setting is. In the app: the same logo on dark. The slogan and the fixed 1.8 second wait are gone, so the home appears as soon as it is ready. A home that chose its own opening picture in Settings still sees it for a moment.

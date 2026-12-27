@@ -27,6 +27,7 @@ from .scenarios import JEWISH_DOMAIN, ScenarioRunner
 from .energy_guard import EnergyGuard
 from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
+from .wall_panel import WallPanelBridge
 from .storage import ConfigManager
 from .validation import ConfigError, validate_access
 from .scenario_ext import ExtStore
@@ -128,15 +129,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     notifier = SecurityNotifier(hass, manager)
     domain_data["push"] = notifier
     entry.async_on_unload(notifier.async_stop)
+    panels = WallPanelBridge(hass, domain_data["runner"].jewish_entity)
+    entry.async_on_unload(panels.async_stop)
     if hass.state is CoreState.running:
         watcher.async_start()
         notifier.async_start()
         guard.async_start()
+        entry.async_create_background_task(hass, panels.async_start(), "infinitix_wall_panels")
     else:
         async def _shop_started(_event: Event) -> None:
             watcher.async_start()
             notifier.async_start()
             guard.async_start()
+            entry.async_create_background_task(hass, panels.async_start(), "infinitix_wall_panels")
 
         entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _shop_started))
     return True
