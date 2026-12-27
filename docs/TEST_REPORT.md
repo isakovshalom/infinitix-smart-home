@@ -1,3 +1,19 @@
+## 0.63.0
+
+Branch `wall-panel-pairing`, not released. The code came from the owner's ZIP; the `.patch` with the author's own tests was not attached, so the tests here were written anew.
+
+**Passed:** Python 309 (32 new, against a simulated panel over real HTTP), JS 137. In a throw-away lab with a real Mosquitto 2.0.18 that asks Home Assistant's real `/api/hassio_auth` view for every login (as the add-on does through the Supervisor), and a simulated panel (mDNS, HTTP, MQTT):
+- Home Assistant 2026.12.3: update from 0.62.1 keeps the installation and the wall panel switch; adding INFINITIX twice is refused; the panel is discovered; the Hebrew texts were read on screen; the same digits appear on both sides; a refused request leaves no login; the panel's password cannot sign in to Home Assistant ("User is not active").
+- Home Assistant 2026.2.3: all of the pairing, and the panel's password opens the broker but not Home Assistant.
+
+**Failed:** Home Assistant 2026.12.3: the panel's password does **not** open the broker. `/api/hassio_auth` answers 404 for a deactivated user (new in 2026.12.0; absent in 2026.11.0).
+
+**Fixed on this branch:** in Hebrew the digits were shown with their halves swapped ("349 572" as "572 349"); an unused login stayed behind; a refusal with a plain text body was reported as "does not answer"; an answer that arrived in pieces was cut; the model name from the network could carry a Markdown link.
+
+**Known failures, not new:** 2 sign-in page tests fail on GitHub; 2 tests (alarm, music) fail in this environment and are deselected.
+
+**Not verified:** a real wall panel and its firmware, Home Assistant OS with the real Supervisor and Mosquitto add-on, IPv6, several network segments.
+
 ## 0.62.1
 
 **Verified:** Python 277 passed, 2 known environment failures deselected; JS 137 passed. On a real Home Assistant 2026.12.3 (throw-away sandbox) with a real Mosquitto 2.0.18 broker and five simulated covers (shutter, gate, garage, door, no type): 0.62.0 stored all five and the exact location; after updating to 0.62.1 the broker kept only an empty list; switched on, only the shutter was listed and moved, and the four others did not react to commands; the cover without a type worked only after it was marked; with all five marked, the gate, garage and door still did not react; the switch survived a restart; switched off, `infinitix/covers` was `[]`, `infinitix/site` was gone, nothing was sent for 65 seconds and commands had no effect. The settings panel was used in Chrome at phone width in Hebrew.

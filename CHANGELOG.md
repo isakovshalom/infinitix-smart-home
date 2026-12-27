@@ -3,6 +3,17 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.63.0
+
+Not released. **Blocked on Home Assistant 2026.12.0 and later with the Mosquitto add-on**, see below.
+
+- A new INFINITIX wall panel appears by itself in Home Assistant as a discovered device. The installer checks that the same six digits are on both screens, and the broker's details go to the panel encrypted. No address or password is typed.
+- With Home Assistant's own Mosquitto add-on every panel gets its own login, which cannot sign in to Home Assistant. With another broker the panel gets the login that Home Assistant itself uses.
+- Adding a panel turns on the wall panel switch in the technician settings.
+- A login made for a panel that refused, expired or was never approved is deleted.
+- INFINITIX itself can still be added only once.
+- Known problem: from 2026.12.0 Home Assistant refuses a deactivated user on the add-on login check (home-assistant/core#189230), and a panel's login is exactly that. The panel receives its details and the broker answers "not authorised".
+
 ## 0.62.1
 
 - Wall panels: gates, garage doors and doors are never sent to the panels, and a command to move one is refused. The same goes for a group that contains one.

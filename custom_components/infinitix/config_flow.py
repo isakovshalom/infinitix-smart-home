@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -33,6 +34,15 @@ class InfinitixConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _pairing: panel_pairing.Pairing | None = None
     _panel: dict[str, Any]
+    _login: dict[str, str] | None = None
+    _unused = False  # a login exists and the panel certainly did not take it
+    _doubt = False  # an answer was lost, so the panel may have taken it
+
+    @callback
+    def async_remove(self) -> None:
+        """The window was closed. A login that nobody uses does not stay behind."""
+        if self._unused:
+            self.hass.async_create_task(panel_pairing.async_revoke(self.hass, self._panel["id"]))
 
     # -- a wall panel found on the network.  It becomes an MQTT device, so this flow ends without an entry of its own.
     async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
@@ -46,7 +56,7 @@ class InfinitixConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="panel_paired")
         if self.hass.data.get(DOMAIN, {}).get("wall_panel") is None:
             return self.async_abort(reason="setup_first")
-        model = str(info.get("model") or "")[:16]
+        model = re.sub(r"[^A-Za-z0-9 ._-]", "", str(info.get("model") or ""))[:16]  # shown as Markdown; anyone on the network can send it
         self._panel = {"id": panel_id, "model": model, "host": str(discovery_info.host), "port": discovery_info.port}
         self.context["title_placeholders"] = {"name": f"{model} {panel_id}".strip()}
         return await self.async_step_panel()
@@ -77,12 +87,19 @@ class InfinitixConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             panel_id = self._panel["id"]
+            if (bridge := self.hass.data.get(DOMAIN, {}).get("wall_panel")) is None:
+                return self.async_abort(reason="setup_first")
             try:
-                login = await panel_pairing.async_login(self.hass, panel_id, self._panel["host"])
+                if self._login is None:
+                    self._login = await panel_pairing.async_login(self.hass, panel_id, self._panel["host"])
+                    self._unused = True
                 async with panel_pairing.OnlineWatch(self.hass, panel_id) as watch:
-                    state = await self._pairing.finish_when_approved(login)
+                    self._unused, doubt, self._doubt = False, self._doubt, True
+                    state = await self._pairing.finish_when_approved(self._login)
+                    self._doubt = doubt
+                    self._unused = state != "ok" and not doubt
                     if state == "ok":
-                        await self.hass.data[DOMAIN]["wall_panel"].async_set(enabled=True)
+                        await bridge.async_set(enabled=True)
                         return self.async_abort(reason="panel_added" if await watch.wait() else "panel_not_online")
             except panel_pairing.PairingError as err:
                 errors["base"] = err.reason
@@ -93,7 +110,7 @@ class InfinitixConfigFlow(ConfigFlow, domain=DOMAIN):
                     return self.async_abort(reason="panel_refused" if state == "refused" else "panel_expired")
                 errors["base"] = "panel_waiting"
         return self.async_show_form(
-            step_id="panel_code", data_schema=vol.Schema({}), errors=errors, description_placeholders={"code": self._pairing.code}
+            step_id="panel_code", data_schema=vol.Schema({}), errors=errors, description_placeholders={"code": f"\u2066{self._pairing.code}\u2069"},  # left to right: in Hebrew "349 572" would be shown as "572 349"
         )
 
     async def async_step_user(

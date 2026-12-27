@@ -31,6 +31,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 PANEL_ID = re.compile(r"[0-9a-f]{6}")
 INTERNAL = frozenset({"core-mosquitto", "localhost", "127.0.0.1", "::1"})
 TIMEOUT = ClientTimeout(total=8)
+MAX_ANSWER = 2048
 APPROVAL_S = 20  # how long one press of Submit waits for the tap on the panel
 ONLINE_S = 40
 
@@ -60,11 +61,18 @@ class Pairing:
     async def _post(self, step: str, data: dict[str, Any]) -> dict[str, Any]:
         try:
             async with async_get_clientsession(self.hass).post(self._url + step, json=data, timeout=TIMEOUT, allow_redirects=False) as answer:
-                body = json.loads((await answer.content.read(2048)).decode())
-                if answer.status == 200 and isinstance(body, dict):
-                    return body
-                raise PairingError({403: "panel_closed", 409: "panel_busy"}.get(answer.status, "panel_error"))
-        except (ClientError, TimeoutError, ValueError) as err:
+                if answer.status != 200:  # the body of a refusal may be plain text
+                    raise PairingError({403: "panel_closed", 409: "panel_busy"}.get(answer.status, "panel_error"))
+                raw = b""
+                async for part in answer.content.iter_chunked(1024):  # one read may return only the first piece
+                    raw += part
+                    if len(raw) > MAX_ANSWER:
+                        raise PairingError("panel_error")
+                body = json.loads(raw.decode())
+                if not isinstance(body, dict):
+                    raise PairingError("panel_error")
+                return body
+        except (ClientError, TimeoutError, ValueError, RecursionError) as err:
             raise PairingError("cannot_connect") from err
 
     async def start(self, name: str) -> str:
@@ -167,6 +175,14 @@ async def _own_login(hass: HomeAssistant, panel_id: str) -> tuple[str, str]:
         await hass.auth.async_link_user(user, credentials)
         await hass.auth.async_deactivate_user(user)
     return username, password
+
+
+async def async_revoke(hass: HomeAssistant, panel_id: str) -> None:
+    """Delete the login that was made for a panel that did not take it."""
+    provider = auth_ha.async_get_provider(hass)
+    for credentials in await provider.async_credentials():
+        if credentials.data["username"] == _username(panel_id) and (user := await hass.auth.async_get_user_by_credentials(credentials)):
+            await hass.auth.async_remove_user(user)
 
 
 class OnlineWatch:
