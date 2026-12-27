@@ -15,10 +15,11 @@ import { renderTechDashboard } from "./techdash.js";
 import { renderVoiceSettings } from "./voicesettings.js";
 import { renderPush } from "./push.js";
 import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRowField } from "./picker.js";
+import { wallPanelHTML, wallPanelAct } from "./wallpanel.js";
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.62.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.62.1"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -101,6 +102,7 @@ function techPanels(app) {
       <p class="muted small">${esc(t("sidebar_hint"))}</p>
       ${app._access?.may_open_ha === false ? "" : `<button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button>`}</div>
     ${defaultPanelPanel(app)}
+    ${wallPanelHTML(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("hd_title"))}</h2><p class="muted">${esc(t("hd_note"))}</p><button class="btn primary" data-act="s-ha-dash">${esc(t("hd_btn"))}</button></div>
     <p class="muted small">${esc(t("version"))}: ${ver(app)}</p>
     <p class="muted small">${esc(t("about_ha"))}</p>`,
@@ -266,6 +268,7 @@ export async function settingsAct(app, act, el) {
       if (app._tech?.admin) return techLoginModal(app, () => { app._stTab = "tech"; app.render(); });  // the technician password is asked here
       return app.toast(t("admin_only"), true);
     }
+    case "s-wp-toggle": case "s-wp-cover": return wallPanelAct(app, act, el);
     case "s-dp-toggle": {
       try {
         app._dp = await app.callWS({ type: "infinitix/default_panel/set", enabled: !app._dp?.enabled });

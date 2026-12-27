@@ -130,6 +130,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     domain_data["push"] = notifier
     entry.async_on_unload(notifier.async_stop)
     panels = WallPanelBridge(hass, domain_data["runner"].jewish_entity)
+    await panels.async_load()
+    domain_data["wall_panel"] = panels
     entry.async_on_unload(panels.async_stop)
     if hass.state is CoreState.running:
         watcher.async_start()
@@ -203,6 +205,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("runner", None)
     hass.data[DOMAIN].pop("shopping", None)
     hass.data[DOMAIN].pop("push", None)
+    hass.data[DOMAIN].pop("wall_panel", None)
     hass.data[DOMAIN].pop("energy_guard", None)
     hass.data[DOMAIN].pop("manager", None)
     hass.data[DOMAIN].pop("audit", None)
@@ -214,3 +217,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Removing the integration deletes the stored configuration."""
     await ConfigManager(hass).async_remove()
+    await WallPanelBridge(hass, lambda _domain, _key: None).async_remove()

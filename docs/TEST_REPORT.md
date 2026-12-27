@@ -1,3 +1,9 @@
+## 0.62.1
+
+**Verified:** Python 277 passed, 2 known environment failures deselected; JS 137 passed. On a real Home Assistant 2026.12.3 (throw-away sandbox) with a real Mosquitto 2.0.18 broker and five simulated covers (shutter, gate, garage, door, no type): 0.62.0 stored all five and the exact location; after updating to 0.62.1 the broker kept only an empty list; switched on, only the shutter was listed and moved, and the four others did not react to commands; the cover without a type worked only after it was marked; with all five marked, the gate, garage and door still did not react; the switch survived a restart; switched off, `infinitix/covers` was `[]`, `infinitix/site` was gone, nothing was sent for 65 seconds and commands had no effect. The settings panel was used in Chrome at phone width in Hebrew.
+
+**Not verified:** a real wall panel, a real shutter or gate, a broker that goes away while the switch is being turned off (tested only with a simulated broker).
+
 ## 0.62.0
 
 **Verified:** Python 262 passed, 2 known environment failures (login page tests, they fail the same way on 0.61.0). New tests run against Home Assistant's own MQTT integration: location, times and weather are published, the panel's own shutters are left out, only listed shutters can be moved, malformed and retained commands are ignored, nothing happens without MQTT, and Home Assistant accepts the entities a panel announces.

@@ -75,7 +75,7 @@ def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = 
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get",
 })
 
 
@@ -216,6 +216,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_tech_set,
         ws_default_panel_get,
         ws_default_panel_set,
+        ws_wall_panel_get,
+        ws_wall_panel_set,
         ws_access_super_login,
         ws_access_super_lock,
         ws_access_set_super,
@@ -1394,6 +1396,37 @@ async def ws_default_panel_set(hass, connection, msg) -> None:
     await store.async_set_item("core", core)
     _note(hass, connection, "config", "default_panel/set", f"enabled={msg['enabled']}")
     connection.send_result(msg["id"], _default_panel_state(store))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/wall_panel/get"})
+@_require_tech
+@callback
+def ws_wall_panel_get(hass, connection, msg) -> None:
+    """The bridge to the INFINITIX wall panels: the switch and the covers that need a decision."""
+    bridge = hass.data[DOMAIN].get("wall_panel")
+    if bridge is None:
+        connection.send_error(msg["id"], "unavailable", "the wall panel bridge is not running")
+        return
+    connection.send_result(msg["id"], bridge.status())
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/wall_panel/set",
+        vol.Optional("enabled"): bool,
+        vol.Optional("covers"): vol.All([vol.All(str, vol.Length(max=255))], vol.Length(max=200)),
+    }
+)
+@_require_tech
+@websocket_api.async_response
+async def ws_wall_panel_set(hass, connection, msg) -> None:
+    bridge = hass.data[DOMAIN].get("wall_panel")
+    if bridge is None:
+        connection.send_error(msg["id"], "unavailable", "the wall panel bridge is not running")
+        return
+    await bridge.async_set(msg.get("enabled"), msg.get("covers"))
+    _note(hass, connection, "config", "wall_panel/set", f"enabled={bridge.settings['enabled']} chosen={len(bridge.settings['covers'])}")
+    connection.send_result(msg["id"], bridge.status())
 
 
 # ---- access levels: super code and roles -----------------------------------------------------------------------

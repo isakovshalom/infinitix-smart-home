@@ -7,13 +7,23 @@ import pytest
 from homeassistant.core import SupportsResponse
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_mqtt_message, async_fire_time_changed, async_mock_service
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message, async_fire_time_changed, async_mock_service
 
-from custom_components.infinitix.wall_panel import WallPanelBridge, _clip
+from custom_components.infinitix.const import DOMAIN
+from custom_components.infinitix.wall_panel import WallPanelBridge, _clip, valid
 
 
 def sent(mqtt_mock, topic):
     return [json.loads(c.args[1]) for c in mqtt_mock.async_publish.call_args_list if c.args[0] == topic]
+
+
+def raw(mqtt_mock):
+    """Every message as (topic, payload, retain)."""
+    return [(c.args[0], c.args[1], c.args[3]) for c in mqtt_mock.async_publish.call_args_list]
+
+
+async def settle(hass):
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 @pytest.fixture
@@ -24,9 +34,10 @@ async def bridge(hass, mqtt_mock):
     ids = {k: reg.async_get_or_create("sensor", "jewish_calendar", f"x-{k}").entity_id for k in ("upcoming_candle_lighting", "upcoming_havdalah")}
     hass.states.async_set(ids["upcoming_candle_lighting"], "2027-01-01T14:06:00+00:00")
     hass.states.async_set(ids["upcoming_havdalah"], "2027-01-02T15:25:00+00:00")
-    hass.states.async_set("cover.salon", "open", {"friendly_name": "תריס סלון", "current_position": 40})
-    hass.states.async_set("cover.kitchen", "closed", {"friendly_name": "תריס מטבח"})
+    hass.states.async_set("cover.salon", "open", {"friendly_name": "תריס סלון", "current_position": 40, "device_class": "shutter"})
+    hass.states.async_set("cover.kitchen", "closed", {"friendly_name": "תריס מטבח", "device_class": "blind"})
     b = WallPanelBridge(hass, lambda domain, key: ids.get(key))
+    b.settings = valid({"enabled": True})
     yield b
     b.async_stop()
 
@@ -39,7 +50,7 @@ async def test_site_has_location_times_and_weather(hass, mqtt_mock, bridge):
     hass.services.async_register("weather", "get_forecasts", lambda call: {"weather.home": {"forecast": days}}, supports_response=SupportsResponse.ONLY)
     await bridge.async_start()
     site = sent(mqtt_mock, "infinitix/site")[-1]
-    assert (site["lat"], site["lon"], site["tz"]) == (31.778, 35.235, "Asia/Jerusalem")
+    assert (site["lat"], site["lon"], site["tz"]) == (31.78, 35.24, "Asia/Jerusalem")
     assert site["candles"] == int(datetime.fromisoformat("2027-01-01T14:06:00+00:00").timestamp())
     assert site["havdalah"] - site["candles"] == 25 * 3600 + 19 * 60
     assert site["utc_offset"] in (120, 180)
@@ -50,6 +61,7 @@ async def test_site_has_location_times_and_weather(hass, mqtt_mock, bridge):
 
 async def test_no_weather_and_no_calendar_still_publishes(hass, mqtt_mock):
     b = WallPanelBridge(hass, lambda domain, key: None)
+    b.settings = valid({"enabled": True})
     await b.async_start()
     site = sent(mqtt_mock, "infinitix/site")[-1]
     assert site["weather"] is None and site["candles"] == 0 and site["havdalah"] == 0
@@ -78,10 +90,10 @@ async def test_weather_that_appears_later_is_sent_at_once(hass, mqtt_mock, bridg
 
 async def test_covers_list_hides_the_panels_own_shutters(hass, mqtt_mock, bridge):
     own = er.async_get(hass).async_get_or_create("cover", "mqtt", "infx_a1b2c3_shutter1").entity_id
-    hass.states.async_set(own, "open")
+    hass.states.async_set(own, "open", {"device_class": "shutter"})
     await bridge.async_start()
     assert sent(mqtt_mock, "infinitix/covers")[-1] == [{"e": "cover.kitchen", "n": "תריס מטבח", "p": 0}, {"e": "cover.salon", "n": "תריס סלון", "p": 40}]
-    hass.states.async_set("cover.salon", "closed", {"friendly_name": "תריס סלון", "current_position": 0})
+    hass.states.async_set("cover.salon", "closed", {"friendly_name": "תריס סלון", "current_position": 0, "device_class": "shutter"})
     await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
     await hass.async_block_till_done()
@@ -105,6 +117,7 @@ async def test_commands(hass, mqtt_mock, bridge):
 
 async def test_without_mqtt_nothing_happens(hass):
     b = WallPanelBridge(hass, lambda domain, key: None)
+    b.settings = valid({"enabled": True})
     await b.async_start()
     assert not b._unsubs
 
@@ -164,3 +177,195 @@ async def test_home_assistant_accepts_what_a_panel_announces(hass, mqtt_mock):
     async_fire_mqtt_message(hass, "homeassistant/light/infx_a1b2c3/light1/config", "")
     await hass.async_block_till_done()
     assert reg.async_get(light) is None
+
+
+# ---- 0.62.1: gates, covers without a type, the location and the switch
+
+
+async def command(hass, entity_id, action="open"):
+    async_fire_mqtt_message(hass, "infinitix/panel/a1b2c3/cover", json.dumps({"entity_id": entity_id, "action": action}))
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("kind", ["gate", "garage", "door"])
+async def test_gates_and_doors_are_never_listed_or_moved_even_when_chosen(hass, mqtt_mock, bridge, kind):
+    calls = [async_mock_service(hass, "cover", f"{a}_cover") for a in ("open", "close", "stop")]
+    hass.states.async_set("cover.entrance", "closed", {"friendly_name": "כניסה", "device_class": kind})
+    await bridge.async_set(covers=["cover.entrance"])
+    await settle(hass)
+    assert [c["e"] for c in sent(mqtt_mock, "infinitix/covers")[-1]] == ["cover.kitchen", "cover.salon"]
+    for action in ("open", "close", "stop"):
+        await command(hass, "cover.entrance", action)
+    assert not any(calls)
+    assert bridge.status()["blocked"] == ["כניסה"] and bridge.status()["choices"] == []
+
+
+async def test_a_gate_known_only_to_the_registry_or_inside_a_group_is_blocked(hass, mqtt_mock, bridge):
+    opened = async_mock_service(hass, "cover", "open_cover")
+    reg = er.async_get(hass)
+    gate = reg.async_get_or_create("cover", "demo", "g", original_device_class="gate").entity_id
+    hass.states.async_set(gate, "closed")  # the state itself does not say what it is
+    hass.states.async_set("cover.all", "closed", {"device_class": "shutter", "entity_id": ["cover.salon", "cover.inner"]})
+    hass.states.async_set("cover.inner", "closed", {"entity_id": [gate, "cover.all"]})  # nested, and pointing back
+    await bridge.async_set(covers=[gate, "cover.all", "cover.inner"])
+    await settle(hass)
+    assert [c["e"] for c in bridge.covers()] == ["cover.kitchen", "cover.salon"]
+    for eid in (gate, "cover.all", "cover.inner"):
+        await command(hass, eid)
+    assert not opened
+
+
+async def test_a_shutter_that_becomes_a_gate_is_blocked_at_once(hass, mqtt_mock, bridge):
+    opened = async_mock_service(hass, "cover", "open_cover")
+    await bridge.async_start()
+    hass.states.async_set("cover.salon", "open", {"device_class": "gate"})
+    await command(hass, "cover.salon")
+    assert not opened
+
+
+@pytest.mark.parametrize("attributes", [{}, {"device_class": "something_new"}])
+async def test_a_cover_without_a_known_type_appears_only_when_chosen(hass, mqtt_mock, bridge, attributes):
+    opened = async_mock_service(hass, "cover", "open_cover")
+    hass.states.async_set("cover.mystery", "closed", {"friendly_name": "לא ידוע", **attributes})
+    await bridge.async_start()
+    assert "cover.mystery" not in [c["e"] for c in sent(mqtt_mock, "infinitix/covers")[-1]]
+    assert bridge.status()["choices"] == [{"entity_id": "cover.mystery", "name": "לא ידוע", "chosen": False}]
+    await command(hass, "cover.mystery")
+    assert not opened
+    await bridge.async_set(covers=["cover.mystery"])
+    await settle(hass)
+    assert "cover.mystery" in [c["e"] for c in sent(mqtt_mock, "infinitix/covers")[-1]]
+    await command(hass, "cover.mystery")
+    assert len(opened) == 1
+    await bridge.async_set(covers=[])
+    await settle(hass)
+    assert "cover.mystery" not in [c["e"] for c in sent(mqtt_mock, "infinitix/covers")[-1]]
+    await command(hass, "cover.mystery")
+    assert len(opened) == 1
+
+
+async def test_location_has_two_digits_and_the_messages_keep_their_shape(hass, mqtt_mock, bridge):
+    await bridge.async_start()
+    site = sent(mqtt_mock, "infinitix/site")[-1]
+    assert (site["lat"], site["lon"]) == (31.78, 35.24)
+    assert list(site) == ["v", "lat", "lon", "tz", "utc_offset", "candles", "havdalah", "weather"] and site["v"] == 1
+    assert all(list(c) == ["e", "n", "p"] for c in sent(mqtt_mock, "infinitix/covers")[-1])
+    assert {t for t, _, _ in raw(mqtt_mock)} == {"infinitix/site", "infinitix/covers", "infinitix/time"}
+
+
+async def test_turning_off_clears_the_broker_and_stops_everything(hass, mqtt_mock, bridge):
+    opened = async_mock_service(hass, "cover", "open_cover")
+    await bridge.async_start()
+    mqtt_mock.async_publish.reset_mock()
+    await bridge.async_set(enabled=False)
+    await settle(hass)
+    assert raw(mqtt_mock) == [("infinitix/covers", "[]", True), ("infinitix/site", "", True)]
+    mqtt_mock.async_publish.reset_mock()
+    await command(hass, "cover.salon")
+    hass.states.async_set("cover.salon", "closed", {"device_class": "shutter"})
+    for minutes in (1, 11, 61):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minutes))
+        await settle(hass)
+    assert not opened and raw(mqtt_mock) == []
+    # and on again: everything is sent anew, although nothing changed
+    await bridge.async_set(enabled=True)
+    await settle(hass)
+    assert [t for t, _, _ in raw(mqtt_mock)] == ["infinitix/site", "infinitix/covers", "infinitix/time"]
+    await command(hass, "cover.salon")
+    assert len(opened) == 1
+
+
+async def test_a_message_on_its_way_is_not_sent_after_turning_off(hass, mqtt_mock, bridge):
+    import asyncio
+
+    gate = asyncio.Event()
+
+    async def slow(_call):
+        await gate.wait()
+        return {}
+
+    hass.states.async_set("weather.home", "sunny", {"temperature": 20, "temperature_unit": "°C"})
+    hass.services.async_register("weather", "get_forecasts", slow, supports_response=SupportsResponse.ONLY)
+    tick = hass.async_create_task(bridge._tick())
+    await asyncio.sleep(0)
+    await bridge.async_set(enabled=False)
+    await settle_until(lambda: len(raw(mqtt_mock)) == 2)
+    gate.set()
+    await tick
+    assert raw(mqtt_mock) == [("infinitix/covers", "[]", True), ("infinitix/site", "", True)]
+
+
+async def settle_until(check):
+    import asyncio
+
+    for _ in range(200):
+        if check():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("timed out")
+
+
+async def test_clearing_is_tried_again_when_the_broker_is_away(hass, mqtt_mock, bridge):
+    from homeassistant.exceptions import HomeAssistantError
+
+    await bridge.async_start()
+    mqtt_mock.async_publish.side_effect = HomeAssistantError("away")
+    await bridge.async_set(enabled=False)
+    await settle(hass)
+    assert bridge.settings["clean"] is False
+    mqtt_mock.async_publish.side_effect = None
+    mqtt_mock.async_publish.reset_mock()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await settle(hass)
+    assert raw(mqtt_mock) == [("infinitix/covers", "[]", True), ("infinitix/site", "", True)] and bridge.settings["clean"] is True
+
+
+async def _setup(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data={}, title="INFINITIX Smart Home")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await settle(hass)
+    return entry
+
+
+async def test_off_by_default_and_what_0620_left_is_removed_once(hass, mqtt_mock):
+    hass.states.async_set("cover.salon", "open", {"device_class": "shutter"})
+    entry = await _setup(hass)
+    assert hass.data[DOMAIN]["wall_panel"].status()["enabled"] is False
+    assert raw(mqtt_mock) == [("infinitix/covers", "[]", True), ("infinitix/site", "", True)]
+    mqtt_mock.async_publish.reset_mock()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    assert raw(mqtt_mock) == []
+
+
+async def test_the_technician_switch_is_saved_and_survives_a_reload(hass, mqtt_mock, hass_ws_client):
+    hass.states.async_set("cover.salon", "open", {"device_class": "shutter"})
+    hass.states.async_set("cover.mystery", "open")
+    entry = await _setup(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "infinitix/wall_panel/set", "enabled": True, "covers": ["cover.mystery", "light.x"]})
+    assert (await ws.receive_json())["result"]["enabled"] is True
+    await settle(hass)
+    mqtt_mock.async_publish.reset_mock()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    assert ("infinitix/covers", "[]", True) not in raw(mqtt_mock)
+    assert [c["e"] for c in sent(mqtt_mock, "infinitix/covers")[-1]] == ["cover.mystery", "cover.salon"]
+    await ws.send_json({"id": 2, "type": "infinitix/wall_panel/get"})
+    r = (await ws.receive_json())["result"]
+    assert r == {"enabled": True, "mqtt": True, "running": True, "listed": 2, "choices": [{"entity_id": "cover.mystery", "name": "mystery", "chosen": True}], "blocked": []}
+
+
+async def test_only_the_technician_may_see_or_change_the_switch(hass, mqtt_mock, hass_ws_client, hass_read_only_access_token):
+    await _setup(hass)
+    ro = await hass_ws_client(hass, hass_read_only_access_token)
+    for i, msg in enumerate(({"type": "infinitix/wall_panel/get"}, {"type": "infinitix/wall_panel/set", "enabled": True}), 1):
+        await ro.send_json({"id": i, **msg})
+        assert (await ro.receive_json())["error"]["code"] == "unauthorized"
+    assert hass.data[DOMAIN]["wall_panel"].on is False
+
+
+def test_damaged_settings_mean_off():
+    for bad in (None, [], {"enabled": "yes", "covers": "cover.a"}, {"covers": [1, "lock.x"]}):
+        assert valid(bad) == {"enabled": False, "covers": [], "clean": False}

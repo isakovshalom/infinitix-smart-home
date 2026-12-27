@@ -3,6 +3,13 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.62.1
+
+- Wall panels: gates, garage doors and doors are never sent to the panels, and a command to move one is refused. The same goes for a group that contains one.
+- Wall panels: a cover without a type may be a gate, so it is sent only when the technician marks it (Technician settings > Settings).
+- Wall panels: the home's location is sent with two decimals (about 1 km) instead of three.
+- Wall panels: a switch in the technician settings, **off by default**. A home that already uses panels with 0.62.0 has to turn it on once after this update. Turning it off empties the panels' shutter list, deletes the stored home details from the MQTT broker and stops the clock and the commands. Topics and message structure are unchanged.
+
 ## 0.62.0
 
 - INFINITIX wall panels (touch switches): when the home has MQTT, the integration sends the panels the home's location, today's weather, candle lighting and havdalah times, the list of shutters and the time, and carries out open / close / stop of a listed shutter that a panel asks for. Homes without MQTT are not affected. No password or token is sent.
