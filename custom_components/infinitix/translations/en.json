@@ -8,15 +8,38 @@
           "super_code": "Super code (optional)",
           "super_code_repeat": "Repeat the super code"
         }
+      },
+      "panel": {
+        "title": "INFINITIX wall panel found",
+        "description": "Panel **{id}** ({model}) is on your network and waits to be added.\n\nStand next to it: the next step shows a number that also has to appear on its screen."
+      },
+      "panel_code": {
+        "title": "Compare the numbers",
+        "description": "The panel now shows a number. Is it the same?\n\n# {code}\n\nIf it is, tap **Yes, the same number** on the panel, then submit here. If the numbers differ, tap **No** on the panel and close this window."
       }
     },
     "abort": {
-      "single_instance_allowed": "INFINITIX Smart Home is already set up."
+      "single_instance_allowed": "INFINITIX Smart Home is already set up.",
+      "panel_added": "The panel is added. It appears under MQTT, with its lights, shutters and settings.",
+      "panel_not_online": "The panel received the details but has not connected to the MQTT broker yet. Its screen shows the reason under INFINITIX settings.",
+      "panel_refused": "The request was refused on the panel.",
+      "panel_expired": "The request has expired. Start again.",
+      "panel_paired": "This panel is already connected.",
+      "panel_unsupported": "This panel's software does not match this version.",
+      "setup_first": "Set up INFINITIX Smart Home first."
     },
     "error": {
       "super_too_short": "At least 6 characters.",
-      "super_mismatch": "The two codes do not match."
-    }
+      "super_mismatch": "The two codes do not match.",
+      "mqtt_missing": "MQTT is not working here. Install the Mosquitto broker add-on and the MQTT integration, then try again.",
+      "mqtt_unsupported": "The panel can use only a broker in the home, on port 1883 without TLS.",
+      "cannot_connect": "The panel does not answer. Check that it is on and on the same network.",
+      "panel_closed": "The panel is not waiting to be added. Open Automatic connection on it.",
+      "panel_busy": "The panel is busy with another request. Try again in a moment.",
+      "panel_error": "The panel gave an unexpected answer. Try again.",
+      "panel_waiting": "Not approved on the panel yet. Tap **Yes, the same number** on it, then submit again."
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {
