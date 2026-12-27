@@ -125,7 +125,7 @@ async def test_home_assistant_accepts_what_a_panel_announces(hass, mqtt_mock):
     announce("light", "light1", {"name": "ספוטים", "state_topic": f"{base}/light/1/state", "command_topic": f"{base}/light/1/set"})
     announce("cover", "shutter1", {"name": "תריס סלון", "state_topic": f"{base}/shutter/1/state", "command_topic": f"{base}/shutter/1/set", "position_topic": f"{base}/shutter/1/position", "device_class": "shutter"})
     announce("switch", "lock", {"name": "נעילת מסך", "state_topic": f"{base}/lock/state", "command_topic": f"{base}/lock/set"})
-    announce("device_automation", "scene1", {"automation_type": "trigger", "type": "button_short_press", "subtype": "ערב סרט", "payload": "scene1", "topic": f"{base}/event"})
+    announce("device_automation", "scene1", {"automation_type": "trigger", "type": "button_short_press", "subtype": "scene1", "payload": "scene1", "topic": f"{base}/event"})
     await hass.async_block_till_done()
     async_fire_mqtt_message(hass, f"{base}/status", "online")
     async_fire_mqtt_message(hass, f"{base}/light/1/state", "ON")
@@ -144,7 +144,23 @@ async def test_home_assistant_accepts_what_a_panel_announces(hass, mqtt_mock):
 
     device = reg.async_get(light).device_id
     found = await async_get_device_automations(hass, DeviceAutomationType.TRIGGER, [device])
-    assert any(t.get("subtype") == "ערב סרט" for t in found[device])
+    assert any(t.get("subtype") == "scene1" for t in found[device])
+    # a name and an icon changed on the panel reach Home Assistant, on the same entity
+    announce("light", "light1", {"name": "פינת קפה", "icon": "mdi:coffee", "state_topic": f"{base}/light/1/state", "command_topic": f"{base}/light/1/set"})
+    template = "{% if value == 'scene1' %}{\"event_type\":\"press\"}{% endif %}"
+    announce("event", "scene1", {"name": "ערב סרט", "icon": "mdi:movie", "state_topic": f"{base}/event", "event_types": ["press"], "value_template": template})
+    await hass.async_block_till_done()
+    async_fire_mqtt_message(hass, f"{base}/status", "online")
+    await hass.async_block_till_done()
+    assert reg.async_get_entity_id("light", "mqtt", "infx_a1b2c3_light1") == light
+    assert hass.states.get(light).attributes["friendly_name"].endswith("פינת קפה") and hass.states.get(light).attributes["icon"] == "mdi:coffee"
+    scene = reg.async_get_entity_id("event", "mqtt", "infx_a1b2c3_scene1")
+    async_fire_mqtt_message(hass, f"{base}/event", "scene2")
+    await hass.async_block_till_done()
+    assert hass.states.get(scene).state == "unknown"
+    async_fire_mqtt_message(hass, f"{base}/event", "scene1")
+    await hass.async_block_till_done()
+    assert hass.states.get(scene).attributes["event_type"] == "press"
     async_fire_mqtt_message(hass, "homeassistant/light/infx_a1b2c3/light1/config", "")
     await hass.async_block_till_done()
     assert reg.async_get(light) is None
