@@ -5,7 +5,7 @@
 import { esc } from "./util.js";
 import { UNASSIGNED, roomName } from "./logic.js";
 
-const fresh = () => ({ brands: null, brand: null, method: null, discovering: false, searched: false, devices: [], form: null, adding: false, error: null, added: [] });
+const fresh = () => ({ brands: null, brand: null, method: null, discovering: false, searched: false, devices: [], form: null, picked: null, adding: false, error: null, added: [] });
 
 export const camState = (app) => (app._cam ||= fresh());
 export const resetCameras = (app) => { app._cam = fresh(); };
@@ -40,22 +40,23 @@ export function renderCameras(app) {
     <div class="row"><button class="btn primary" data-act="c-discover" ${c.discovering ? "disabled" : ""}>${esc(c.discovering ? t("cam_searching") : t("cam_search"))}</button>
     <button class="btn" data-act="c-manual">${esc(t("cam_add_manual"))}</button></div>`;
 
+  const f = c.form;
+  if (c.error && !f) html += `<p class="note" role="alert">${esc(c.error)}</p>`;
   if (c.searched && !c.discovering) {
     html += c.devices.length
       ? `<h2>${esc(t("cam_found", { n: c.devices.length }))}</h2><div class="elist">${c.devices.map((d, i) => `<div class="erow" data-dev="${i}"><span></span>
           <div class="meta"><div class="nm">${esc(d.name)}${d.brand ? ` <span class="badge">${esc(c.brands?.find((b) => b.id === d.brand)?.name || d.brand)}</span>` : ""}</div><div class="id">${esc(d.host)}:${esc(d.port)}${d.hardware ? ` · ${esc(d.hardware)}` : ""}</div></div>
-          <div class="acts"><button class="btn" data-act="c-pick">${esc(t("cam_use"))}</button></div></div>`).join("")}</div>`
+          <div class="acts"><button class="btn" data-act="c-pick">${esc(t(f && c.picked === `${d.host}:${d.port}` ? "cam_picked" : "cam_use"))}</button></div></div>`).join("")}</div>`
       : `<p class="note">${esc(t("cam_none_found"))}</p>`;
   }
 
-  const f = c.form;
   if (f) {
     const fields = f.brand ? (brand?.fields?.[f.method] || []) : ["host", "port", "username", "password"];
     const show = (k) => fields.includes(k);
     const inp = (k, label, type = "text", extra = "") => `<div class="field"><label class="label" for="cam-${k}">${esc(label)}</label>
       <input id="cam-${k}" class="input" type="${type}" data-field="c.${k}" value="${esc(f[k] ?? "")}" ${extra}></div>`;
     const methods = f.brand ? brand?.methods || [] : [];
-    html += `<h2>${esc(f.brand ? brand?.name || f.brand : t("cam_add_manual"))}</h2>
+    html += `<h2 id="cam-form" tabindex="-1">${esc(f.brand ? brand?.name || f.brand : t(c.picked ? "cam_add_picked" : "cam_add_manual"))}</h2>
       ${f.detected ? `<p class="muted small">${esc(t("cam_detected", { brand: brand?.name || f.brand }))}</p>` : ""}
       ${methods.length > 1 ? `<div class="field"><label class="label" for="cam-method">${esc(t("cam_method"))}</label>
         <select id="cam-method" data-act="c-method">${methods.map((m) => `<option value="${m}" ${m === f.method ? "selected" : ""}>${esc(t(`cam_m_${m}`))}</option>`).join("")}</select></div>` : ""}
@@ -82,6 +83,14 @@ export function renderCameras(app) {
   return `${html}</div>`;
 }
 
+/** The form opens under the brands and the list of found cameras, often below the visible part of the screen: go there. */
+function showForm(app) {
+  app.render();
+  const title = app._app?.querySelector("#cam-form");
+  title?.scrollIntoView({ block: "start" });
+  title?.focus({ preventScroll: true });
+}
+
 const blankForm = (app, extra = {}) => ({ name: "", host: "", port: 80, username: "", password: "", channel: 1, camera_id: "", room: roomOptions(app)[0]?.[0] ?? UNASSIGNED, ...extra });
 
 function openBrand(app, id, extra = {}, method = null) {
@@ -106,19 +115,19 @@ export function cameraField(app, field, el) {
 export async function camerasAct(app, act, el) {
   const { t } = app, c = camState(app);
   if (act === "c-back") { app._go({ name: "settings" }); return; }
-  if (act === "c-manual") { c.brand = null; c.form = blankForm(app); c.error = null; return app.render(); }
-  if (act === "c-brand") { openBrand(app, el.dataset.brand); return app.render(); }
+  if (act === "c-manual") { c.brand = null; c.picked = null; c.form = blankForm(app); c.error = null; return showForm(app); }
+  if (act === "c-brand") { c.picked = null; openBrand(app, el.dataset.brand); return showForm(app); }
   if (act === "c-method") {
     const b = c.brands.find((x) => x.id === c.form.brand);
     c.form.method = el.value; c.form.port = el.value === "rtsp" ? (b.port === 7001 ? 7001 : 554) : b.port;
     return app.render();
   }
-  if (act === "c-cancel") { c.form = null; c.error = null; return app.render(); }
+  if (act === "c-cancel") { c.form = null; c.picked = null; c.error = null; return app.render(); }
   if (act === "c-pick") {
     const d = c.devices[Number(el.closest("[data-dev]").dataset.dev)];
-    c.form = blankForm(app, { name: d.name, host: d.host, port: d.port }); c.error = null; c.brand = null;
+    c.form = blankForm(app, { name: d.name, host: d.host, port: d.port }); c.error = null; c.brand = null; c.picked = `${d.host}:${d.port}`;
     if (d.brand && c.brands?.some((b) => b.id === d.brand)) openBrand(app, d.brand, { name: d.name, host: d.host, port: d.port, detected: true }, "onvif");
-    return app.render();
+    return showForm(app);
   }
   if (act === "c-discover") {
     c.discovering = true; c.error = null; app.render();
@@ -145,7 +154,7 @@ export async function camerasAct(app, act, el) {
         cfg.entities[eid] ||= { card: "camera", name: null, icon: null, room, hidden: false, favorite: false, size: "m", order: order++ };
         c.added.push({ name: app._invMap.get(eid)?.name || eid, entity_id: eid });
       }
-      if (r.entity_ids.length) { c.form = null; app.toast(t("cam_added")); }
+      if (r.entity_ids.length) { c.form = null; c.devices = c.devices.filter((d) => d.host !== f.host.trim()); c.picked = null; app.toast(t("cam_added")); }
       if (app._wiz) app.workChanged(); else app.persistSoon(true);
     } catch (err) {
       f.password = "";

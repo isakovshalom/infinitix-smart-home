@@ -19,7 +19,7 @@ import { wallPanelHTML, wallPanelAct } from "./wallpanel.js";
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.62.1"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.62.2"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {

@@ -1,3 +1,9 @@
+## 0.62.2
+
+**Verified:** Python 281 and JS 140 passed (2 known environment failures deselected). Adding a camera also worked on a real Home Assistant 2026.2.3, whose form still has the name. In Chrome against a real Home Assistant 2026.12.3 with four simulated ONVIF cameras found over WS-Discovery: 0.62.1 reproduced both faults (the form opened below the screen; "Schema validation failed at 'name'"); with 0.62.2 "Select" goes to the form, and the camera is added under its Hebrew name in the chosen room. Also checked: empty name, adding through a brand, an already added camera, a wrong password, a camera without H.264. The Hikvision, Reolink, Uniview RTSP and Nx forms are accepted by 2026.12.3 up to the connection itself.
+
+**Not verified:** a real camera; live video.
+
 ## 0.62.1
 
 **Verified:** Python 277 passed, 2 known environment failures deselected; JS 137 passed. On a real Home Assistant 2026.12.3 (throw-away sandbox) with a real Mosquitto 2.0.18 broker and five simulated covers (shutter, gate, garage, door, no type): 0.62.0 stored all five and the exact location; after updating to 0.62.1 the broker kept only an empty list; switched on, only the shutter was listed and moved, and the four others did not react to commands; the cover without a type worked only after it was marked; with all five marked, the gate, garage and door still did not react; the switch survived a restart; switched off, `infinitix/covers` was `[]`, `infinitix/site` was gone, nothing was sent for 65 seconds and commands had no effect. The settings panel was used in Chrome at phone width in Hebrew.

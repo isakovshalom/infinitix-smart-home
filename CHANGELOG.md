@@ -3,6 +3,12 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.62.2
+
+- Fixed: adding an ONVIF camera failed on Home Assistant 2026.12 and later ("Schema validation failed at 'name'"). Home Assistant removed the name from its form; INFINITIX now sends only what the form asks for and gives the camera the typed name afterwards.
+- Fixed: "Select" on a found camera seemed to do nothing, because the form opened below the visible part of the screen. The screen now goes to the form, and the chosen camera is marked.
+- The low resolution streams that Home Assistant disables are no longer added to the room, and a failed network search shows its reason.
+
 ## 0.62.1
 
 - Wall panels: gates, garage doors and doors are never sent to the panels, and a command to move one is refused. The same goes for a group that contains one.

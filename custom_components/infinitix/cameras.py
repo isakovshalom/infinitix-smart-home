@@ -19,7 +19,7 @@ import asyncio
 import logging
 from typing import Any
 
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
@@ -115,7 +115,9 @@ async def async_add_camera(hass: HomeAssistant, data: dict[str, Any]) -> dict[st
         result = await flow.async_configure(flow_id, {"auto": False})
         if result["type"] != FlowResultType.FORM or result["step_id"] != "configure":
             raise CameraError("unexpected_flow", f"{result['type']} {result.get('step_id')}")
-        result = await flow.async_configure(flow_id, conf)
+        # Only what this Home Assistant's form asks for: 2026.12 dropped "name" and refuses the whole form when it is sent.
+        asked = {str(key) for key in result["data_schema"].schema}
+        result = await flow.async_configure(flow_id, {k: v for k, v in conf.items() if k in asked})
     except CameraError:
         flow.async_abort(flow_id)
         raise
@@ -127,8 +129,10 @@ async def async_add_camera(hass: HomeAssistant, data: dict[str, Any]) -> dict[st
     rtype = result["type"]
     if rtype == FlowResultType.CREATE_ENTRY:
         entry_id = result["result"].entry_id
+        if "name" not in asked and conf["name"] != conf["host"]:  # the address stands in for an empty name
+            await _async_rename(hass, result["result"], conf["name"])
         entities = await _async_wait_for_camera_entities(hass, entry_id)
-        return {"entry_id": entry_id, "title": result.get("title"), "entity_ids": entities}
+        return {"entry_id": entry_id, "title": result["result"].title, "entity_ids": entities}
 
     if rtype == FlowResultType.FORM:
         # Wrong credentials / port etc.: HA reports it as form errors.  Abort the
@@ -145,6 +149,13 @@ async def async_add_camera(hass: HomeAssistant, data: dict[str, Any]) -> dict[st
     raise CameraError("unexpected_flow", str(rtype))
 
 
+async def _async_rename(hass: HomeAssistant, entry: ConfigEntry, name: str) -> None:
+    """Give the camera the name that was typed; Home Assistant named it after its maker and model."""
+    title = f"{name} - {entry.unique_id}" if entry.unique_id else name
+    hass.config_entries.async_update_entry(entry, title=title, data={**entry.data, "name": name})
+    await hass.config_entries.async_reload(entry.entry_id)  # the entities take their names when the entry is set up
+
+
 async def _async_wait_for_camera_entities(hass: HomeAssistant, entry_id: str) -> list[str]:
     """The entry sets up asynchronously; wait briefly for its camera entities."""
     registry = er.async_get(hass)
@@ -152,7 +163,7 @@ async def _async_wait_for_camera_entities(hass: HomeAssistant, entry_id: str) ->
         found = [
             e.entity_id
             for e in er.async_entries_for_config_entry(registry, entry_id)
-            if e.domain == "camera"
+            if e.domain == "camera" and not e.disabled_by  # the low resolution streams are disabled by default
         ]
         if found:
             return sorted(found)
