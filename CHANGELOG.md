@@ -3,6 +3,14 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.64.0
+
+- New: the INFINITIX Knob (firmware 0.3.0 or newer) connects straight to this system, without MQTT. Technician settings > Settings > "INFINITIX knobs": a switch, **off by default**, the one-time approval of a new knob by six digits, and removing one.
+- What a knob shows is chosen on the knob's own management page: up to 12 lights, switches and shutters. The page gets the list from here.
+- Every message is encrypted with a key that only that knob has. A knob can move only the devices chosen for it. Gates, garage doors, doors, locks, alarms, relays and covers whose name says so, and covers without a type (unless marked for the wall panels) are never offered and are refused on every command.
+- The address answers only inside the home and never to a web page. Protocol: `docs/KNOB_PROTOCOL.md`.
+- 0.63.0 (adding wall panels without a password) is still a separate branch and is not part of this version.
+
 ## 0.62.2
 
 - Fixed: adding an ONVIF camera failed on Home Assistant 2026.12 and later ("Schema validation failed at 'name'"). Home Assistant removed the name from its form; INFINITIX now sends only what the form asks for and gives the camera the typed name afterwards.

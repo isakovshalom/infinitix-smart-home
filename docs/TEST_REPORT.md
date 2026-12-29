@@ -1,3 +1,9 @@
+## 0.64.0
+
+**Verified:** Python 294 and JS 144 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox with demo devices) the knob firmware's own C code (`link.c`, built for a PC) paired, listed the devices, chose three, dimmed a light, moved a shutter and saw it move; a repeated message and a wrong key were cut off; a gate and a garage door were not offered. The knob's management page ran in Chrome at phone width on top of that connection: finding the system, pairing, choosing, ordering, naming, disconnecting. The approval card was used in Chrome in Hebrew. The tests cover gates and doors by type, name, device and group, commands for unlisted devices, both people having to agree, a knob that leaves in the middle, malformed input, a browser with an Origin header, turning the switch off, and removing a knob.
+
+**Not verified:** a real knob over Wi-Fi against a real home, finding the system over the network from the knob, more than one knob at once, a system that is reachable only over https (not supported by firmware 0.3.0), a home behind a reverse proxy.
+
 ## 0.62.2
 
 **Verified:** Python 281 and JS 140 passed (2 known environment failures deselected). Adding a camera also worked on a real Home Assistant 2026.2.3, whose form still has the name. In Chrome against a real Home Assistant 2026.12.3 with four simulated ONVIF cameras found over WS-Discovery: 0.62.1 reproduced both faults (the form opened below the screen; "Schema validation failed at 'name'"); with 0.62.2 "Select" goes to the form, and the camera is added under its Hebrew name in the chosen room. Also checked: empty name, adding through a brand, an already added camera, a wrong password, a camera without H.264. The Hikvision, Reolink, Uniview RTSP and Nx forms are accepted by 2026.12.3 up to the connection itself.

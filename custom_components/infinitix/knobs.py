@@ -399,7 +399,7 @@ class KnobHub:
                         await channel.send({"t": "refused"})
                         return
             old = self.settings["knobs"].get(knob_id) or {}
-            self.settings["knobs"][knob_id] = {"name": name, "model": model, "key": key.hex(), "items": old.get("items", []), "seen": None}
+            self.settings["knobs"][knob_id] = {"name": old.get("name") or name, "model": model, "key": key.hex(), "items": old.get("items", []), "seen": None}
             await self._save()
             if link := self.links.get(knob_id):
                 await link.channel._ws.close()  # noqa: SLF001 - it was opened with the old key

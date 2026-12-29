@@ -26,7 +26,7 @@ export function knobsHTML(app) {
   if (s.enabled) watch(app);
   const t = (k, v) => esc(app.t(k, v));
   const w = s.waiting;
-  const ask = w?.code ? `<div class="note" role="alert" data-kn-ask><b>${t(w.known ? "kn_again" : "kn_new")}</b><div dir="ltr" style="font-size:44px;font-weight:700;letter-spacing:4px;text-align:center;margin:10px 0">${esc(w.code.slice(0, 3))} ${esc(w.code.slice(3))}</div>
+  const ask = w?.code ? `<div class="note" role="alert" data-kn-ask style="color:var(--ix-text)"><b>${t(w.known ? "kn_again" : "kn_new")}</b><div dir="ltr" style="font-size:44px;font-weight:700;letter-spacing:4px;text-align:center;margin:10px 0">${esc(w.code.slice(0, 3))} ${esc(w.code.slice(3))}</div>
     <p>${t("kn_compare")}</p><div class="row"><button class="btn primary" data-act="s-kn-approve" data-code="${esc(w.code)}">${t("kn_same")}</button><button class="btn" data-act="s-kn-refuse" data-code="${esc(w.code)}">${t("kn_other")}</button></div></div>` : "";
   const rows = s.knobs.map((k) => `<div class="row" style="min-height:52px;justify-content:space-between;gap:12px"><span><b>${esc(k.name || app.t("kn_unnamed"))}</b> <small class="muted">${t(k.online ? "kn_online" : "kn_offline")}${k.online && k.version ? `, <bdi>${esc(k.version)}</bdi>` : ""}, ${t("kn_items", { n: k.items })}</small></span>
     ${app._knAsk === k.id ? `<span class="row"><button class="btn danger" data-act="s-kn-forget" data-id="${esc(k.id)}">${t("kn_remove_yes")}</button><button class="btn" data-act="s-kn-ask" data-id="">${t("cancel")}</button></span>` : `<button class="btn" data-act="s-kn-ask" data-id="${esc(k.id)}">${t("kn_remove")}</button>`}</div>`).join("");
