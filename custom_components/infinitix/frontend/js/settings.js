@@ -16,6 +16,7 @@ import { renderVoiceSettings } from "./voicesettings.js";
 import { renderPush } from "./push.js";
 import { initPicker, renderPicker, renderPickerList, pickerAct, setField, setRowField } from "./picker.js";
 import { wallPanelHTML, wallPanelAct } from "./wallpanel.js";
+import { knobsHTML, knobsAct } from "./knobs.js";
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
@@ -103,6 +104,7 @@ function techPanels(app) {
       ${app._access?.may_open_ha === false ? "" : `<button class="btn" data-act="tl-ha">${esc(t("tl_ha"))}</button>`}</div>
     ${defaultPanelPanel(app)}
     ${wallPanelHTML(app)}
+    ${knobsHTML(app)}
     <div class="panel"><h2 style="margin-block-start:0">${esc(t("hd_title"))}</h2><p class="muted">${esc(t("hd_note"))}</p><button class="btn primary" data-act="s-ha-dash">${esc(t("hd_btn"))}</button></div>
     <p class="muted small">${esc(t("version"))}: ${ver(app)}</p>
     <p class="muted small">${esc(t("about_ha"))}</p>`,
@@ -268,6 +270,7 @@ export async function settingsAct(app, act, el) {
       if (app._tech?.admin) return techLoginModal(app, () => { app._stTab = "tech"; app.render(); });  // the technician password is asked here
       return app.toast(t("admin_only"), true);
     }
+    case "s-kn-toggle": case "s-kn-approve": case "s-kn-refuse": case "s-kn-ask": case "s-kn-forget": return knobsAct(app, act, el);
     case "s-wp-toggle": case "s-wp-cover": return wallPanelAct(app, act, el);
     case "s-dp-toggle": {
       try {

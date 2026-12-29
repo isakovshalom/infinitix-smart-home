@@ -75,7 +75,7 @@ def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = 
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get",
 })
 
 
@@ -218,6 +218,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_default_panel_set,
         ws_wall_panel_get,
         ws_wall_panel_set,
+        ws_knobs_get,
+        ws_knobs_set,
         ws_access_super_login,
         ws_access_super_lock,
         ws_access_set_super,
@@ -1427,6 +1429,47 @@ async def ws_wall_panel_set(hass, connection, msg) -> None:
     await bridge.async_set(msg.get("enabled"), msg.get("covers"))
     _note(hass, connection, "config", "wall_panel/set", f"enabled={bridge.settings['enabled']} chosen={len(bridge.settings['covers'])}")
     connection.send_result(msg["id"], bridge.status())
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/knobs/get"})
+@_require_tech
+@callback
+def ws_knobs_get(hass, connection, msg) -> None:
+    """The INFINITIX knobs: the switch, the one that waits for approval and the approved ones."""
+    if (hub := hass.data[DOMAIN].get("knobs")) is None:
+        connection.send_error(msg["id"], "unavailable", "the knobs are not running")
+        return
+    connection.send_result(msg["id"], hub.status())
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/knobs/set",
+        vol.Exclusive("enabled", "what"): bool,
+        vol.Exclusive("approve", "what"): vol.All(str, vol.Length(max=6)),
+        vol.Exclusive("refuse", "what"): vol.All(str, vol.Length(max=6)),
+        vol.Exclusive("forget", "what"): vol.All(str, vol.Length(max=12)),
+    }
+)
+@_require_tech
+@websocket_api.async_response
+async def ws_knobs_set(hass, connection, msg) -> None:
+    if (hub := hass.data[DOMAIN].get("knobs")) is None:
+        connection.send_error(msg["id"], "unavailable", "the knobs are not running")
+        return
+    ok = True
+    if "enabled" in msg:
+        await hub.async_enable(msg["enabled"])
+    elif "approve" in msg or "refuse" in msg:
+        ok = hub.async_answer(msg.get("approve", msg.get("refuse")), "approve" in msg)
+    elif "forget" in msg:
+        ok = await hub.async_forget(msg["forget"])
+    what = next((k for k in ("enabled", "approve", "refuse", "forget") if k in msg), "")
+    _note(hass, connection, "config", "knobs/set", f"{what}={msg.get(what) if what in ('enabled', 'forget') else ''}", ok=ok)
+    if not ok:
+        connection.send_error(msg["id"], "gone", "this request is no longer open")
+        return
+    connection.send_result(msg["id"], hub.status())
 
 
 # ---- access levels: super code and roles -----------------------------------------------------------------------

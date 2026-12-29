@@ -8,7 +8,7 @@ from pathlib import Path
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
@@ -28,6 +28,7 @@ from .energy_guard import EnergyGuard
 from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .wall_panel import WallPanelBridge
+from .knobs import KnobHub, KnobView
 from .storage import ConfigManager
 from .validation import ConfigError, validate_access
 from .scenario_ext import ExtStore
@@ -64,6 +65,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         hass.http.register_view(ReceiptScanView())
         hass.http.register_view(ImageUploadView())
         hass.http.register_view(ImageFileView())
+        hass.http.register_view(KnobView())
         domain_data["static_registered"] = True
     if "login_brand" not in domain_data:
         # Branding of the sign-in page and the home-screen manifest. It can never stop startup and falls back to Home Assistant's own page.
@@ -133,6 +135,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await panels.async_load()
     domain_data["wall_panel"] = panels
     entry.async_on_unload(panels.async_stop)
+    knobs = KnobHub(hass, manager, lambda: set(panels.settings["covers"]))
+    await knobs.async_load()
+    domain_data["knobs"] = knobs
+
+    async def _stop_knobs(_event: Event) -> None:
+        await knobs.async_stop()
+
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stop_knobs))
     if hass.state is CoreState.running:
         watcher.async_start()
         notifier.async_start()
@@ -206,6 +216,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("shopping", None)
     hass.data[DOMAIN].pop("push", None)
     hass.data[DOMAIN].pop("wall_panel", None)
+    if knobs := hass.data[DOMAIN].pop("knobs", None):
+        await knobs.async_stop()
     hass.data[DOMAIN].pop("energy_guard", None)
     hass.data[DOMAIN].pop("manager", None)
     hass.data[DOMAIN].pop("audit", None)
@@ -218,3 +230,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Removing the integration deletes the stored configuration."""
     await ConfigManager(hass).async_remove()
     await WallPanelBridge(hass, lambda _domain, _key: None).async_remove()
+    await KnobHub(hass, None).async_remove()
