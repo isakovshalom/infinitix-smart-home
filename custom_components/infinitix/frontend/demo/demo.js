@@ -50,6 +50,10 @@ const VOICE = { enabled: true, name: "רוני", activation: "button", wake_phra
   conversation: { agent_id: null, secondary_agent_id: null, native_fallback: true, timeout: 20 }, pipeline_id: null, stt_entity: null, tts_entity: null, tts_voice: null, tts_enabled: true,
   satellites: [], test_entity: "light.living", confirm: { light: "now", switch: "now", climate: "now", media_player: "now", lock: "confirm", alarm_control_panel: "confirm", cover: "confirm", scene: "now", todo: "now" } };
 const VPUB = () => ({ enabled: VOICE.enabled, name: VOICE.name, activation: VOICE.activation, language: VOICE.language, tts_enabled: VOICE.tts_enabled, pipeline_id: VOICE.pipeline_id, has_wake: false, tts_voice: null, allowed: true });
+const CAR = { enabled: true, demo: true, vehicles: [], found: [{ device_id: "d1", make: "chery", via: "Chery Connect", name: "Chery Tiggo 8 PHEV", model: "TIGGO 8", keys: 21 }], alerts: ["charge_done", "low_battery", "low_fuel", "tire", "v12", "docs", "unlocked"],
+  colors: ["white", "black", "gray", "silver", "blue", "red", "green", "other"], keys: { odometer: "km", fuel: "pct", locked: "locked" }, domains: { km: ["sensor"], pct: ["sensor"], locked: ["lock", "binary_sensor"] },
+  makes: { chery: { name: "Chery", types: ["petrol", "phev", "ev"], models: ["Tiggo 8 PHEV", "Tiggo 7"] }, tesla: { name: "Tesla", types: ["ev"], models: ["Model 3", "Model Y"] } },
+  platforms: { chery_connect: { make: "chery", name: "Chery Connect", url: "https://github.com/ziv-daniel/hass-chery-connect-il", installed: true }, tesla_fleet: { make: "tesla", name: "Tesla Fleet", url: "https://www.home-assistant.io/integrations/tesla_fleet/", installed: false } } };
 const VEXP = {}; const VDIAG = []; const VCLAIM = new Set();
 const FIN = () => IS_ADMIN || window.__fin === true;
 const techErr = (code, message = "") => Object.assign(new Error(message || code), { code }); // #member shows what a household member sees
@@ -146,7 +150,7 @@ function makeHass() {
       await delay(60);
       switch (msg.type) {
         case "infinitix/get_config": { const mgr = IS_ADMIN && (!TECH.has || TECH.unlocked); const cfgOut = clone(stored); if (!FIN()) { delete cfgOut.prices; delete cfgOut.purchases; cfgOut.shopping = { ...(cfgOut.shopping || {}), budget: null }; }
-          return { config: cfgOut, is_admin: mgr, perms: { scan: true, finance: FIN(), voice: true, design: true, layout: true, rooms: true, scenes: true }, tech: { admin: IS_ADMIN, has_password: TECH.has, unlocked: mgr }, options: {} }; }
+          return { config: cfgOut, is_admin: mgr, perms: { scan: true, finance: FIN(), voice: true, design: true, layout: true, rooms: true, scenes: true, car: true, car_location: true }, car: CAR.enabled, tech: { admin: IS_ADMIN, has_password: TECH.has, unlocked: mgr }, options: {} }; }
         case "logbook/get_events": { // demo only: invented history for the first few entities
           const ids = (msg.entity_ids || []).slice(0, 9), now = Date.now() / 1000, sts = ["on", "off", "on", "off", "on", "off", "on", "off", "on"];
           return ids.map((eid, i) => ({ when: now - (i + 1) * 1450 - (i > 6 ? 86400 : 0), entity_id: eid, state: eid.startsWith("lock.") ? "locked" : eid.startsWith("cover.") ? "open" : eid.startsWith("climate.") ? "cool" : eid.startsWith("media_player.") ? "playing" : sts[i] }));
@@ -222,6 +226,11 @@ function makeHass() {
           { id: "u1", name: "דנה כהן", is_admin: true, active: true, overrides: {}, effective: { scan: true, finance: true, voice: true } },
           ...[["u2", "יוסי כהן"], ["u3", "נועה כהן"]].map(([id, name]) => ({ id, name, is_admin: false, active: true, overrides: PERMS.users[id] || {}, effective: { ...PERMS.defaults, ...(PERMS.users[id] || {}) } }))] } : { mine: { scan: true, finance: false, voice: true }, keys: ["scan", "finance", "voice"] };
         case "infinitix/permissions/set": { if (msg.defaults) Object.assign(PERMS.defaults, msg.defaults); if (msg.user_id) { if (msg.perms) PERMS.users[msg.user_id] = msg.perms; else delete PERMS.users[msg.user_id]; } return { defaults: PERMS.defaults, users: PERMS.users }; }
+        case "infinitix/car/get": return { enabled: CAR.enabled, demo: CAR.demo, vehicles: [] };
+        case "infinitix/car/admin": return clone(CAR);
+        case "infinitix/car/set": { for (const k of ["enabled", "demo"]) if (k in msg) CAR[k] = msg[k]; if (msg.forget) CAR.vehicles = CAR.vehicles.filter((c) => c.id !== msg.forget); return clone(CAR); }
+        case "infinitix/car/preview": return { values: { odometer: { v: 12458, u: "km", q: "ok", src: "Chery Connect" }, fuel: { v: 65, u: "%", q: "ok", src: "Chery Connect" }, locked: { q: "unsupported" } }, auto: { odometer: "sensor.a", fuel: "sensor.b" } };
+        case "infinitix/car/save": { const c = { ...msg.car, id: msg.car.id || "abcd1234", connections: [{ name: "Chery Connect", state: "ok" }], trips: 0 }; CAR.vehicles = [...CAR.vehicles.filter((x) => x.id !== c.id), c]; return clone(CAR); }
         case "infinitix/image/set_scene": { (stored.images ||= {})[msg.key] = { scene: msg.scene, ...Object.fromEntries(Object.entries(msg.params || {})), v: 1 }; return { key: msg.key }; }
         case "infinitix/image/params": { const e = (stored.images ||= {})[msg.key]; if (!e) throw new Error("no picture"); Object.assign(e, msg.params); return { key: msg.key }; }
         case "infinitix/prefs/get": return { prefs: stored.__prefs || { template: null, anim: "full", layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [] } };

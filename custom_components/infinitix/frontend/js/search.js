@@ -29,7 +29,7 @@ export function searchResults(app, q) {
   for (const r of visibleRooms(cfg)) if (matches(roomName(r, t), q)) res.rooms.push({ id: r.id, name: roomName(r, t) });
   for (const s of app._quick?.list || []) if (matches(s.name, q)) res.scenes.push({ eid: "", name: s.name, sub: t("nav_scenes"), room: "", card: "scenario" });
   for (const i of secState(app).data?.items || []) if (matches(`${i.title} ${i.note} ${i.place}`, q)) res.secretary.push(i);
-  const pages = [["sec-open", t("sec_title")], ["mn-shop", t("mn_shop")], ["nav-scenes", t("nav_scenes")], ["nav-security", t("nav_security")], ["nav-rooms", t("rooms")], ["mn-open", t("mn_title")], ["go-design", t("dz_title")]];
+  const pages = [["sec-open", t("sec_title")], ["mn-shop", t("mn_shop")], ["nav-scenes", t("nav_scenes")], ["nav-security", t("nav_security")], ["nav-rooms", t("rooms")], ...(app._carOn ? [["car-open", t("car_title")]] : []), ["mn-open", t("mn_title")], ["go-design", t("dz_title")]];
   for (const [act, label] of pages) if (matches(label, q)) res.pages.push({ act, label });
   return res;
 }

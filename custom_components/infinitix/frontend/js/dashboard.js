@@ -14,6 +14,7 @@ import { logCardHTML } from "./sheets.js";
 import { shopWidgetHTML } from "./shopsmart.js";
 import { displayName, addRoomTile, editBanner, roomTools } from "./prefs.js";
 import { bgHTML, editBtn } from "./images.js";
+import { carTileHTML } from "./car.js";
 import { defaultKind } from "./scenes.js";
 import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes, visibleEntities, visibleRooms } from "./logic.js";
 
@@ -55,6 +56,7 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
         <div class="date" data-date>${esc(formatDate(now, app.lang))}${cfg.home.name ? ` · ${esc(cfg.home.name)}` : ""}</div></div>
       <div class="row" style="gap:16px">${weatherHTML(app, cfg)}<div class="clock" data-clock aria-live="off">${esc(formatClock(now, app.lang))}</div></div>
     </div>` : ""}
+    ${app._carOn && hero ? carTileHTML(app) : ""}
     ${alertsHTML(app)}
     ${hero ? statusHTML(app, cfg) : ""}
     ${hero || roomsGrid ? `<div class="home-scenes">${quickHTML(app)}</div>` : ""}

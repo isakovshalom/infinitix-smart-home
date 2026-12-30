@@ -1,0 +1,16 @@
+# INFINITIX CAR: the page
+
+Source: the owner's brief and four reference pictures (tablet dark, tablet light, phone dark, phone light), December 2026.
+
+| Width of the panel | Layout |
+|---|---|
+| under 640 px | phone: header, hero, cards in rows of two and four, fixed bottom bar with 6 entries, safe area |
+| 640 to 1099 px | portrait tablet: menu on the left, cards in rows of two, scrolls |
+| 1100 px and more | wall screen: menu on the left, everything on one screen without scrolling (checked at 1280×800, 1672×941, 1920×1080) |
+
+Dark and light are two different arrangements, as in the references. The look follows INFINITIX and can be changed for the car page only (saved on that device).
+The menu is on the left in every language; the text inside the cards follows the language (Hebrew RTL, English and Russian LTR).
+
+Pages: overview, status, charging, location and trips, maintenance, energy, automations (phone alerts), settings (pressure unit, look, link to managing cars).
+
+Rules: display only, no command is ever sent to a car. A missing value is a word (not supported, not set up, waiting for data, disconnected, hidden), never a zero. A value older than 60 minutes gets a clock mark, is never green and never raises an alert.

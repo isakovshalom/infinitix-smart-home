@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from typing import Any
 
-KEYS = ("scan", "finance", "voice", "design", "layout", "rooms", "scenes")
-DEFAULTS = {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True}  # a normal user may scan and talk, but does not see prices / budget / spending
+KEYS = ("scan", "finance", "voice", "design", "layout", "rooms", "scenes", "car", "car_location")
+DEFAULTS = {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True, "car": False, "car_location": False}  # a normal user may scan and talk, but does not see prices / budget / spending
 MAX_USERS = 200
 # Ready-made permission levels for the user table (administrators are a Home Assistant group, not a level here).
 LEVELS: dict[str, dict[str, bool]] = {
-    "guest": {"scan": False, "finance": False, "voice": True, "design": False, "layout": False, "rooms": False, "scenes": False},
-    "member": {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True},
+    "guest": {"scan": False, "finance": False, "voice": True, "design": False, "layout": False, "rooms": False, "scenes": False, "car": False, "car_location": False},
+    "member": {"scan": True, "finance": False, "voice": True, "design": False, "layout": True, "rooms": True, "scenes": True, "car": False, "car_location": False},
     "trusted": {k: True for k in KEYS},
 }
 
@@ -53,8 +53,8 @@ def allowed(data: dict[str, Any], user, key: str) -> bool:
 
 
 def level_of(perms: dict[str, bool]) -> str | None:
-    """Name of the ready-made level these effective permissions equal exactly, else None (customised)."""
-    return next((name for name, lv in LEVELS.items() if all(bool(perms.get(k)) == v for k, v in lv.items())), None)
+    """Name of the ready-made level these effective permissions equal, else None (customised).  The car permissions are given person by person and do not change the name."""
+    return next((name for name, lv in LEVELS.items() if all(bool(perms.get(k)) == v for k, v in lv.items() if not k.startswith("car"))), None)
 
 
 def forget_user(data: dict[str, Any], user_id: str) -> bool:

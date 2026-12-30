@@ -1,0 +1,193 @@
+"""INFINITIX CAR (vehicles.py): finding a car's entities, honest values, privacy, trips and alerts."""
+
+from datetime import timedelta
+
+import pytest
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
+
+from custom_components.infinitix.const import DOMAIN
+from custom_components.infinitix.vehicles import valid, valid_vehicle
+
+CHERY = {
+    "sensor.odometer": ("12458", "km"), "sensor.fuel_level": ("65", "%"), "sensor.range": ("640", "km"), "sensor.battery_voltage": ("12.8", "V"), "sensor.speed": ("0", "km/h"),
+    "sensor.tyre_pressure_front_left": ("34", "psi"), "sensor.tyre_pressure_front_right": ("2.34", "bar"), "sensor.tyre_pressure_rear_left": ("28", "psi"), "sensor.tyre_pressure_rear_right": ("34", "psi"),
+    "binary_sensor.engine_on": ("off", None), "device_tracker.location": ("home", None),
+}
+IPOINTER = {"sensor.ev_battery_level": ("78", "%"), "sensor.electric_range": ("72", "km"), "binary_sensor.charging": ("off", None)}
+
+
+@pytest.fixture
+async def hub(hass, hass_storage):
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass, "http", {})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return hass.data[DOMAIN]["car"]
+
+
+def make(hass, platform, states, name="Chery Tiggo 8 PHEV", vin="V1"):
+    entry = MockConfigEntry(domain=platform, data={}, unique_id=vin)
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={(platform, vin)}, name=name, model="TIGGO 8")
+    ids = {}
+    for key, (state, unit) in states.items():
+        domain, tkey = key.split(".")
+        # the entity id is on purpose not the key: a renamed entity must still be found
+        e = er.async_get(hass).async_get_or_create(domain, platform, f"{vin}-{tkey}", device_id=device.id, translation_key=tkey, suggested_object_id=f"renamed_{len(ids)}", config_entry=entry)
+        attrs = {"unit_of_measurement": unit} if unit else {}
+        if domain == "device_tracker":
+            attrs = {"latitude": 32.08, "longitude": 34.78, "address": "רחוב 1"}
+        hass.states.async_set(e.entity_id, state, attrs)
+        ids[key] = e.entity_id
+    return device.id, ids
+
+
+def car(device=None, **more):
+    return {"make": "chery", "model": "Tiggo 8 PHEV", "type": "phev", "device_id": device, **more}
+
+
+async def add(hub, raw):
+    await hub.async_switch("enabled", True)
+    return await hub.async_save(raw)
+
+
+async def test_finds_reads_and_converts(hass, hub):
+    device, _ = make(hass, "chery_connect", {**CHERY, **IPOINTER})
+    assert [(f["device_id"], f["make"], f["via"]) for f in hub.found()] == [(device, "chery", "Chery Connect")]
+    await add(hub, car(device, tire={"front": 34, "rear": 34}))
+    assert hub.found() == []
+    c = hub.public()["vehicles"][0]
+    v = c["values"]
+    assert (v["battery"]["v"], v["battery"]["src"], v["battery"]["q"]) == (78, "iPointer", "ok")
+    assert (v["fuel"]["v"], v["fuel"]["src"]) == (65, "Chery Connect")
+    assert (v["total_range"]["v"], v["total_range"]["src"]) == (712, "calc")
+    assert v["tire_fr"]["v"] == 33.9 and v["tire_fr"]["st"] == "ok" and v["tire_rl"]["st"] == "low"
+    assert v["door_fl"] == {"q": "unsupported"} and v["locked"] == {"q": "unsupported"} and v["climate"] == {"q": "unsupported"}
+    assert [(a["k"], a["wheel"]) for a in c["alerts"]] == [("tire_low", "rl")]
+    assert c["connections"] == [{"name": "Chery Connect", "state": "ok"}, {"name": "iPointer", "state": "ok"}]
+
+
+async def test_missing_is_never_zero_or_good(hass, hub):
+    device, ids = make(hass, "chery_connect", CHERY)
+    hass.states.async_set(ids["sensor.fuel_level"], "unknown")
+    hass.states.async_set(ids["sensor.odometer"], "unavailable")
+    hass.states.async_set(ids["sensor.battery_voltage"], "nan")
+    await add(hub, car(device))
+    c = hub.public()["vehicles"][0]
+    v = c["values"]
+    assert "v" not in v["fuel"] and v["fuel"]["q"] == "unavailable"
+    assert v["odometer"] == {"q": "offline", "src": "Chery Connect"}
+    assert "v" not in v["v12"] and v["battery"] == {"q": "unset"} and "v" not in v["total_range"]
+    assert v["tire_rl"]["st"] is None and c["alerts"] == []  # no recommended pressure was entered
+    assert c["connections"][1] == {"name": "iPointer", "state": "missing"}
+
+
+async def test_old_values_are_marked_and_do_not_alert(hass, hub, freezer):
+    device, _ = make(hass, "chery_connect", CHERY)
+    await add(hub, car(device, tire={"front": 34, "rear": 34}))
+    assert hub.public()["vehicles"][0]["alerts"]
+    freezer.tick(timedelta(hours=2))
+    c = hub.public()["vehicles"][0]
+    assert c["values"]["tire_rl"]["q"] == "stale" and c["alerts"] == [] and c["connections"][0]["state"] == "stale"
+
+
+async def test_tesla_covers_lock_and_timestamps(hass, hub):
+    soon = (dt_util.utcnow() + timedelta(minutes=90)).isoformat()
+    device, ids = make(hass, "tesla_fleet", {
+        "sensor.vehicle_state_odometer": ("100", "mi"), "sensor.charge_state_charging_state": ("charging", None), "lock.vehicle_state_locked": ("unlocked", None),
+        "binary_sensor.vehicle_state_df": ("on", None), "cover.vehicle_state_rt": ("closed", None), "climate.driver_temp": ("off", None),
+    }, "Model Y", "T1")
+    left = er.async_get(hass).async_get_or_create("sensor", "tesla_fleet", "T1-left", device_id=device, translation_key="charge_state_minutes_to_full_charge")
+    hass.states.async_set(left.entity_id, soon, {"device_class": "timestamp"})
+    await add(hub, {"make": "tesla", "model": "Model Y", "type": "ev", "device_id": device})
+    v = hub.public()["vehicles"][0]["values"]
+    assert v["odometer"]["v"] == 160.9 and v["charging"]["v"] is True and v["locked"]["v"] is False
+    assert v["door_fl"]["v"] is True and v["trunk"]["v"] is False and v["climate"]["v"] is False and v["charge_left"]["v"] in (89, 90)
+    assert "fuel" not in v and "engine" not in v
+
+
+async def test_only_chery_and_tesla(hass, hub):
+    for bad in ({"make": "byd", "model": "x", "type": "ev"}, {"make": "tesla", "model": "x", "type": "phev"}, {"make": "chery", "model": "", "type": "ev"}, car(map={"battery": "light.x"}), car(map={"evil": "sensor.x"})):
+        with pytest.raises(ValueError):
+            valid_vehicle(bad)
+    device, _ = make(hass, "chery_connect", CHERY)
+    with pytest.raises(ValueError):
+        await add(hub, {"make": "tesla", "model": "Model 3", "type": "ev", "device_id": device})
+    await add(hub, car(device))
+    with pytest.raises(ValueError):
+        await hub.async_save(car(device))
+    assert valid({"enabled": 1, "vehicles": [{"make": "byd"}, car()]})["vehicles"][0]["make"] == "chery"
+
+
+async def test_own_mapping_and_manual_dates(hass, hub):
+    device, _ = make(hass, "chery_connect", CHERY)
+    hass.states.async_set("sensor.wallbox", "3600", {"unit_of_measurement": "W"})
+    await add(hub, car(device, map={"charge_power": "sensor.wallbox", "v12": ""}, docs={"insurance_date": "2020-01-01", "service_km": 13000}))
+    c = hub.public()["vehicles"][0]
+    assert (c["values"]["charge_power"]["v"], c["values"]["charge_power"]["src"]) == (3.6, "Home Assistant")
+    assert c["values"]["v12"] == {"q": "unsupported"} and c["values"]["insurance_date"]["src"] == "manual" and c["values"]["service_left"]["v"] == 542
+    assert [(a["k"], a["level"]) for a in c["alerts"]] == [("insurance_date", "danger"), ("service_km", "warn")]
+
+
+async def test_trips_need_tracking_and_measure_distance(hass, hub, freezer):
+    device, ids = make(hass, "chery_connect", CHERY)
+    vid = await add(hub, car(device))
+    hass.states.async_set(ids["binary_sensor.engine_on"], "on")
+    await tick(hass, freezer, 2)
+    hass.states.async_set(ids["sensor.odometer"], "12470", {"unit_of_measurement": "km"})
+    hass.states.async_set(ids["device_tracker.location"], "work", {"latitude": 1.0, "longitude": 2.0})
+    await tick(hass, freezer, 1200)
+    hass.states.async_set(ids["binary_sensor.engine_on"], "off")
+    await tick(hass, freezer, 2)
+    trip = hub.public()["vehicles"][0]["trips"][0]
+    assert (trip["km"], trip["min"], trip["from"], trip["to"]) == (12.0, 20, "home", "work")
+    hidden = hub.public(location=False)["vehicles"][0]
+    assert "from" not in hidden["trips"][0] and hidden["values"]["location"] == {"q": "private"}
+    await hub.async_save({**hub.data["vehicles"][0], "track": False})
+    assert hub.data["trips"] == {} and hub.public()["vehicles"][0]["values"]["location"] == {"q": "private"}
+    assert await hub.async_forget(vid) and not await hub.async_forget(vid)
+
+
+async def tick(hass, freezer, seconds):
+    await hass.async_block_till_done()  # the state change first starts its short delay
+    freezer.tick(timedelta(seconds=seconds))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+async def test_alert_once_when_charging_ends(hass, hub, freezer, monkeypatch):
+    calls = async_mock_service(hass, "notify", "mobile_app_a")
+    monkeypatch.setattr("custom_components.infinitix.vehicles.recipients", lambda hass, data, cat, **k: ["notify.mobile_app_a"] if cat == "car" else [])
+    device, ids = make(hass, "chery_connect", {**CHERY, **IPOINTER})
+    await add(hub, car(device))
+    for state in ("on", "unavailable", "on", "off", "off"):
+        hass.states.async_set(ids["binary_sensor.charging"], state)
+        await tick(hass, freezer, 2)
+    assert len(calls) == 1 and "78%" in calls[0].data["message"]
+
+
+async def test_permissions_over_the_websocket(hass, hub, hass_ws_client, hass_admin_user, hass_read_only_access_token):
+    device, _ = make(hass, "chery_connect", CHERY)
+    admin = await hass_ws_client(hass)
+
+    async def ask(ws, **msg):
+        await ws.send_json_auto_id(msg)
+        return await ws.receive_json()
+
+    assert (await ask(admin, type="infinitix/car/set", enabled=True))["success"]
+    r = await ask(admin, type="infinitix/car/save", car=car(device))
+    assert r["success"] and len(r["result"]["vehicles"]) == 1
+    assert not (await ask(admin, type="infinitix/car/save", car={"make": "byd", "model": "a", "type": "ev"}))["success"]
+    assert (await ask(admin, type="infinitix/get_config"))["result"]["car"] is True
+    user = await hass_ws_client(hass, hass_read_only_access_token)
+    for kind in ("get", "subscribe", "admin"):
+        assert (await ask(user, type=f"infinitix/car/{kind}"))["error"]["code"] == "unauthorized"
+    assert (await ask(user, type="infinitix/get_config"))["result"]["car"] is False
+    hass.data[DOMAIN]["manager"].data["permissions"] = {"defaults": {"car": True}, "users": {}}
+    got = (await ask(user, type="infinitix/car/get"))["result"]["vehicles"][0]
+    assert got["values"]["location"] == {"q": "private"} and got["values"]["fuel"]["v"] == 65
+    assert (await ask(user, type="infinitix/car/set", enabled=False))["error"]["code"] == "unauthorized"

@@ -1,0 +1,72 @@
+"""Which entity of a car integration is which value (INFINITIX CAR).
+
+INFINITIX never talks to a car maker's cloud.  It reads entities that an installed integration already created; this table says
+where to look, by the entity's translation key, so renamed entities are still found.  Only makes listed here can be added.
+The keys were read from hass-chery-connect-il 0.3.1 and from Home Assistant 2026.12.3 (tesla_fleet, teslemetry, tessie).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+# value key -> kind.  Kinds: see vehicles._normal
+KEYS: dict[str, str] = {
+    "battery": "pct", "ev_range": "km", "fuel": "pct", "fuel_range": "km", "total_range": "km", "odometer": "km", "speed": "kph",
+    "charging": "charging", "charge_state": "text", "charge_power": "kw", "charge_left": "min", "charge_energy": "kwh", "charge_volt": "v", "charge_amp": "a", "plugged": "bool",
+    "v12": "v", "engine": "bool", "locked": "locked",
+    "door_fl": "open", "door_fr": "open", "door_rl": "open", "door_rr": "open", "window_fl": "open", "window_fr": "open", "window_rl": "open", "window_rr": "open", "trunk": "open", "hood": "open",
+    "tire_fl": "psi", "tire_fr": "psi", "tire_rl": "psi", "tire_rr": "psi", "tire_warn": "bool",
+    "temp_in": "temp", "temp_out": "temp", "temp_set": "temp", "climate": "climate",
+    "location": "location", "dist_today": "km", "dist_month": "km", "last_trip": "time", "cons_kwh": "num", "cons_l": "num",
+    "service_date": "date", "licence_date": "date", "insurance_date": "date",
+}
+# What a person may point to an entity of their own (a wall charger's meter, for example).
+DOMAINS: dict[str, tuple[str, ...]] = {
+    "pct": ("sensor",), "km": ("sensor",), "kph": ("sensor",), "text": ("sensor",), "kw": ("sensor",), "min": ("sensor",), "kwh": ("sensor",), "v": ("sensor",), "a": ("sensor",),
+    "psi": ("sensor",), "temp": ("sensor",), "date": ("sensor",), "time": ("sensor",), "num": ("sensor",), "bool": ("binary_sensor",), "charging": ("binary_sensor", "sensor"),
+    "open": ("binary_sensor", "cover"), "locked": ("lock", "binary_sensor"), "climate": ("climate", "binary_sensor"), "location": ("device_tracker",),
+}
+
+_TESLA: dict[str, tuple[str, ...]] = {
+    "battery": ("sensor.charge_state_battery_level", "sensor.charge_state_usable_battery_level"), "ev_range": ("sensor.charge_state_battery_range",),
+    "odometer": ("sensor.vehicle_state_odometer",), "speed": ("sensor.drive_state_speed",),
+    "charging": ("sensor.charge_state_charging_state",), "charge_state": ("sensor.charge_state_charging_state",), "charge_power": ("sensor.charge_state_charger_power",),
+    "charge_left": ("sensor.charge_state_minutes_to_full_charge",), "charge_energy": ("sensor.charge_state_charge_energy_added",), "charge_volt": ("sensor.charge_state_charger_voltage",),
+    "charge_amp": ("sensor.charge_state_charger_actual_current",), "plugged": ("binary_sensor.charge_state_conn_charge_cable",), "locked": ("lock.vehicle_state_locked",),
+    "door_fl": ("binary_sensor.vehicle_state_df",), "door_fr": ("binary_sensor.vehicle_state_pf",), "door_rl": ("binary_sensor.vehicle_state_dr",), "door_rr": ("binary_sensor.vehicle_state_pr",),
+    "window_fl": ("binary_sensor.vehicle_state_fd_window",), "window_fr": ("binary_sensor.vehicle_state_fp_window",), "window_rl": ("binary_sensor.vehicle_state_rd_window",), "window_rr": ("binary_sensor.vehicle_state_rp_window",),
+    "trunk": ("cover.vehicle_state_rt",), "hood": ("cover.vehicle_state_ft",),
+    "tire_fl": ("sensor.vehicle_state_tpms_pressure_fl",), "tire_fr": ("sensor.vehicle_state_tpms_pressure_fr",), "tire_rl": ("sensor.vehicle_state_tpms_pressure_rl",), "tire_rr": ("sensor.vehicle_state_tpms_pressure_rr",),
+    "temp_in": ("sensor.climate_state_inside_temp",), "temp_out": ("sensor.climate_state_outside_temp",), "temp_set": ("sensor.climate_state_driver_temp_setting",),
+    "climate": ("climate.driver_temp", "climate.primary"), "location": ("device_tracker.location",),
+}
+
+# platform (integration domain) -> profile
+PLATFORMS: dict[str, dict[str, Any]] = {
+    "chery_connect": {
+        "make": "chery", "name": "Chery Connect", "url": "https://github.com/ziv-daniel/hass-chery-connect-il",
+        # The battery of a plug-in hybrid comes from iPointer; the integration creates these entities only when they are real.
+        "second": {"name": "iPointer", "keys": ("battery", "ev_range", "charging", "charge_state", "charge_left")},
+        "map": {
+            "battery": ("sensor.ev_battery_level",), "ev_range": ("sensor.electric_range",), "fuel": ("sensor.fuel_level",), "fuel_range": ("sensor.range",), "odometer": ("sensor.odometer",), "speed": ("sensor.speed",),
+            "charging": ("binary_sensor.charging",), "charge_state": ("sensor.charge_status",), "charge_left": ("sensor.charge_time_remaining",), "v12": ("sensor.battery_voltage",), "engine": ("binary_sensor.engine_on",),
+            "tire_fl": ("sensor.tyre_pressure_front_left",), "tire_fr": ("sensor.tyre_pressure_front_right",), "tire_rl": ("sensor.tyre_pressure_rear_left",), "tire_rr": ("sensor.tyre_pressure_rear_right",), "tire_warn": ("binary_sensor.tyre_pressure_low",),
+            "location": ("device_tracker.location",), "dist_today": ("sensor.distance_today",), "dist_month": ("sensor.distance_this_month",), "last_trip": ("sensor.last_trip",),
+            "service_date": ("sensor.next_service",), "licence_date": ("sensor.licence_date",), "insurance_date": ("sensor.insurance_date",),
+        },
+    },
+    "tesla_fleet": {"make": "tesla", "name": "Tesla Fleet", "url": "https://www.home-assistant.io/integrations/tesla_fleet/", "map": _TESLA},
+    "teslemetry": {"make": "tesla", "name": "Teslemetry", "url": "https://www.home-assistant.io/integrations/teslemetry/", "map": _TESLA},
+    "tessie": {"make": "tesla", "name": "Tessie", "url": "https://www.home-assistant.io/integrations/tessie/", "map": _TESLA},
+}
+
+MAKES: dict[str, dict[str, Any]] = {
+    "chery": {"name": "Chery", "types": ("petrol", "phev", "ev"), "models": ("Tiggo 8 PHEV", "Tiggo 8", "Tiggo 7 PHEV", "Tiggo 7", "Tiggo 4")},
+    "tesla": {"name": "Tesla", "types": ("ev",), "models": ("Model 3", "Model Y", "Model S", "Model X")},
+}
+TYPES = ("ev", "phev", "petrol")
+# Values that a car of this type cannot have; they are left out instead of shown as missing.
+NOT_FOR: dict[str, tuple[str, ...]] = {
+    "ev": ("fuel", "fuel_range", "cons_l", "engine"), "phev": (),
+    "petrol": ("battery", "ev_range", "charging", "charge_state", "charge_power", "charge_left", "charge_energy", "charge_volt", "charge_amp", "plugged", "cons_kwh"),
+}

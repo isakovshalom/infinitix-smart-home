@@ -1,3 +1,9 @@
+## 0.65.0
+
+**Verified:** Python 304 and JS 152 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox) with a stand-in integration that creates entities with the Chery Connect keys: the car was found and added in Chrome through the five steps, a changed value appeared by itself, an unavailable one became "disconnected", a low tire raised the alert on the home tile. The tests cover units, missing and old values, only Chery and Tesla, own entities, trips, one message when charging ends, and what a user without the location permission receives. Screens: `docs/car/INFINITIX_CAR_VISUAL_TEST_REPORT.md`.
+
+**Not verified:** a real car, the real Chery Connect or any Tesla integration, a message on a real phone, trips of a real drive (Chery Connect refreshes every 10 minutes, so times are rough), Russian on screen.
+
 ## 0.64.0
 
 **Verified:** Python 294 and JS 144 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox with demo devices) the knob firmware's own C code (`link.c`, built for a PC) paired, listed the devices, chose three, dimmed a light, moved a shutter and saw it move; a repeated message and a wrong key were cut off; a gate and a garage door were not offered. The knob's management page ran in Chrome at phone width on top of that connection: finding the system, pairing, choosing, ordering, naming, disconnecting. The approval card was used in Chrome in Hebrew. The tests cover gates and doors by type, name, device and group, commands for unlisted devices, both people having to agree, a knob that leaves in the middle, malformed input, a browser with an Origin header, turning the switch off, and removing a knob.

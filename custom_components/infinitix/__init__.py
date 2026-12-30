@@ -29,6 +29,7 @@ from .security_push import SecurityNotifier
 from .shopping_notify import ShoppingWatcher
 from .wall_panel import WallPanelBridge
 from .knobs import KnobHub, KnobView
+from .vehicles import VehicleHub
 from .storage import ConfigManager
 from .validation import ConfigError, validate_access
 from .scenario_ext import ExtStore
@@ -138,6 +139,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     knobs = KnobHub(hass, manager, lambda: set(panels.settings["covers"]))
     await knobs.async_load()
     domain_data["knobs"] = knobs
+    cars = VehicleHub(hass, manager)
+    await cars.async_load()
+    domain_data["car"] = cars
+    entry.async_on_unload(cars.async_stop)
 
     async def _stop_knobs(_event: Event) -> None:
         await knobs.async_stop()
@@ -216,6 +221,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("shopping", None)
     hass.data[DOMAIN].pop("push", None)
     hass.data[DOMAIN].pop("wall_panel", None)
+    hass.data[DOMAIN].pop("car", None)
     if knobs := hass.data[DOMAIN].pop("knobs", None):
         await knobs.async_stop()
     hass.data[DOMAIN].pop("energy_guard", None)
@@ -231,3 +237,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await ConfigManager(hass).async_remove()
     await WallPanelBridge(hass, lambda _domain, _key: None).async_remove()
     await KnobHub(hass, None).async_remove()
+    await VehicleHub(hass, None).async_remove()

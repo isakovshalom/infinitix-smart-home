@@ -46,6 +46,9 @@ import { loadFloors } from "./floors.js";
 import { cameraCenterHTML, energyCenterHTML, refreshCameras, refreshEnergy } from "./centers.js";
 import { systemsPageHTML, systemPageHTML, systemsAct } from "./systems.js";
 import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityPageHTML, morePageHTML } from "./tabs.js";
+import { carPageHTML, carAct, loadCar, stopCar } from "./car.js";
+import { carSettingsHTML, carSettingsAct } from "./carsettings.js";
+import { CAR_CSS } from "./carstyles.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
 import { showSplash, bootHTML, inApp, leaveBoot } from "./splash.js";
@@ -69,7 +72,7 @@ export class InfinitixPanel extends HTMLElement {
     this._drag = null; this._viewKey = ""; this._lang = "he"; this.t = makeT("he");
 
     const style = document.createElement("style");
-    style.textContent = CSS;
+    style.textContent = CSS + CAR_CSS;
     this._app = document.createElement("div");
     this._app.className = "app";
     this._overlay = document.createElement("div");
@@ -149,6 +152,7 @@ export class InfinitixPanel extends HTMLElement {
     try { this._unsubRegistry?.(); } catch { /* ignore */ }
     try { this._unsubShop?.(); } catch { /* ignore */ }
     this._unsubShop = null;
+    stopCar(this);
   }
 
   // ------------------------------------------------------------ small API for modules
@@ -292,6 +296,7 @@ export class InfinitixPanel extends HTMLElement {
       loadFloors(this).then(() => { if (["home", "rooms"].includes(this._view.name)) this.render(); });
       await loadPrefs(this);
       loadLists(this);
+      this._carOn = !!r.car; loadCar(this);
       this._loading = false;
       if (!this._cfg.wizard.completed && this._isAdmin) { startWizard(this); }
       else { this.render(); showSplash(this); }
@@ -311,6 +316,7 @@ export class InfinitixPanel extends HTMLElement {
     const r = await this.callWS({ type: "infinitix/get_config" });
     this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || this._tech; this._access = r.access || this._access;
     if (this._isAdmin) { try { await this._loadInventory(); } catch { /* ignore */ } }
+    this._carOn = !!r.car; loadCar(this);
     this.render();
   }
   async _loadInventory() {
@@ -392,8 +398,10 @@ export class InfinitixPanel extends HTMLElement {
     const rail = dash && layout === "rail", stage = dash && layout === "stage";
     const banner = (this._hass.__demo ? `<div class="banner">${esc(t("demo_banner"))}</div>` : "");
     let content = "";
+    if (v === "car") { this._app.className = "app"; return `${carPageHTML(this)}${drawerHTML(this)}${sheetHTML(this)}`; }   // its own full page
     if (v === "wizard") content = renderWizard(this);
     else if (v === "settings") content = renderSettings(this);
+    else if (v === "carsetup" && this._isAdmin) content = carSettingsHTML(this);
     else if (v === "manage" && this._isAdmin) content = renderManage(this);
     else if (v === "cameras" && this._isAdmin) content = renderCamerasPage(this);
     else if (v === "scenarios") content = renderScenariosPage(this);
@@ -626,6 +634,8 @@ export class InfinitixPanel extends HTMLElement {
     const act = el.dataset.act;
     if (el.closest?.(".drawer") && act !== "dm-open") this._drawer = false; // choosing an entry closes the menu
     if (act.startsWith("sx-")) return sheetAct(this, act, el);
+    if (act.startsWith("car-")) return carAct(this, act, el);
+    if (act.startsWith("cs-")) return carSettingsAct(this, act, el);
     if (act.startsWith("sm-")) return smartAct(this, act, el);
     if (act.startsWith("im-")) return importAct(this, act, el);
     if (act.startsWith("ls-")) return listsAct(this, act, el);

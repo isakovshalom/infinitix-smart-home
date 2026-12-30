@@ -57,7 +57,7 @@ CATEGORIES = ("access", "technician", "users", "security", "config", "denied", "
 EVENT_CATS = ("systems", "cameras", "notifications")
 STARTUP_QUIET = 90  # seconds after start in which devices flapping while Home Assistant boots are not reported
 DEDUP = 30  # seconds: the same event of the same entity is one line
-TEXT_KINDS = ("alarm", "camera", "smoke", "leak", "door", "energy")  # pushes whose text is stored (never list / shopping text)
+TEXT_KINDS = ("alarm", "camera", "smoke", "leak", "door", "energy", "car")  # pushes whose text is stored (never list / shopping text)
 DOOR_CLASSES = ("door", "window", "garage_door", "opening")
 SECURITY_DOMAINS = ("alarm_control_panel", "lock")
 # msg keys that are safe to show as "what it was about"; everything else in a message is never stored

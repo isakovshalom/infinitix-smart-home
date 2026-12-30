@@ -3,6 +3,13 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.65.0
+
+- New: INFINITIX CAR, a page for the cars of the home. **Off by default.** Technician settings > INFINITIX CAR adds a car in five steps; Chery (Chery Connect, with iPointer) and Tesla (Tesla Fleet, Teslemetry, Tessie) can be added.
+- Display only: no command is sent to a car. Every value shows its source and time; a missing one is a word, never a zero, and an old one is marked.
+- Overview, status, charging, location and trips, maintenance, energy, alerts; phone, tablet and wall screen; dark and light; a marked demo car.
+- Permissions "car" and "car location and trips", off for everybody but administrators. A new notification type "car", off until a person switches it on.
+
 ## 0.64.0
 
 - New: the INFINITIX Knob (firmware 0.3.0 or newer) connects straight to this system, without MQTT. Technician settings > Settings > "INFINITIX knobs": a switch, **off by default**, the one-time approval of a new knob by six digits, and removing one.

@@ -75,7 +75,7 @@ def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = 
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview",
 })
 
 
@@ -220,6 +220,12 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_wall_panel_set,
         ws_knobs_get,
         ws_knobs_set,
+        ws_car_get,
+        ws_car_subscribe,
+        ws_car_admin,
+        ws_car_preview,
+        ws_car_save,
+        ws_car_set,
         ws_access_super_login,
         ws_access_super_lock,
         ws_access_set_super,
@@ -306,6 +312,7 @@ def ws_get_config(hass, connection, msg) -> None:
             "tech": {"admin": connection.user.is_admin, "has_password": technician.has_password(_manager(hass).data), "unlocked": mgr},
             "access": access.public(hass, _manager(hass).data, connection.user.id, connection.user.is_admin),
             "options": hass.data[DOMAIN]["options"],
+            "car": bool(perms["car"] and (cars := hass.data[DOMAIN].get("car")) and cars.data["enabled"]),
         },
     )
 
@@ -1470,6 +1477,109 @@ async def ws_knobs_set(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "gone", "this request is no longer open")
         return
     connection.send_result(msg["id"], hub.status())
+
+
+# ---- INFINITIX CAR (vehicles.py) ---------------------------------------------------------------------------------
+def _cars(hass, connection, msg):
+    if (hub := hass.data[DOMAIN].get("car")) is None:
+        connection.send_error(msg["id"], "unavailable", "INFINITIX CAR is not running")
+    return hub
+
+
+def _car_public(hass, connection, hub) -> dict[str, Any]:
+    """Asked again for every update, so taking a permission away works at once."""
+    data = _manager(hass).data
+    if not permissions.allowed(data, connection.user, "car"):
+        return {"enabled": False, "demo": False, "vehicles": []}
+    return hub.public(permissions.allowed(data, connection.user, "car_location"))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/car/get"})
+@_require_perm("car")
+@callback
+def ws_car_get(hass, connection, msg) -> None:
+    """The cars as this person may see them (without the location when that permission is missing)."""
+    if hub := _cars(hass, connection, msg):
+        connection.send_result(msg["id"], _car_public(hass, connection, hub))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/car/subscribe"})
+@_require_perm("car")
+@callback
+def ws_car_subscribe(hass, connection, msg) -> None:
+    if (hub := _cars(hass, connection, msg)) is None:
+        return
+
+    @callback
+    def _forward() -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], _car_public(hass, connection, hub)))
+
+    connection.subscriptions[msg["id"]] = hub.listen(_forward)
+    connection.send_result(msg["id"])
+    _forward()
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/car/admin"})
+@_require_tech
+@callback
+def ws_car_admin(hass, connection, msg) -> None:
+    """Everything the car settings need: the switch, the cars, and what other integrations offer."""
+    if hub := _cars(hass, connection, msg):
+        connection.send_result(msg["id"], hub.admin())
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/car/preview", vol.Required("car"): dict})
+@_require_tech
+@callback
+def ws_car_preview(hass, connection, msg) -> None:
+    """What this car would show, before it is saved."""
+    if hub := _cars(hass, connection, msg):
+        try:
+            connection.send_result(msg["id"], hub.preview(msg["car"]))
+        except ValueError as err:
+            connection.send_error(msg["id"], "invalid", str(err))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/car/save", vol.Required("car"): dict})
+@_require_tech
+@websocket_api.async_response
+async def ws_car_save(hass, connection, msg) -> None:
+    if (hub := _cars(hass, connection, msg)) is None:
+        return
+    try:
+        vid = await hub.async_save(msg["car"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    connection.send_result(msg["id"], {"id": vid, **hub.admin()})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "infinitix/car/set",
+        vol.Exclusive("enabled", "what"): bool,
+        vol.Exclusive("demo", "what"): bool,
+        vol.Exclusive("forget", "what"): vol.All(str, vol.Length(max=8)),
+        vol.Exclusive("clear_trips", "what"): vol.All(str, vol.Length(max=8)),
+        vol.Exclusive("order", "what"): vol.All([vol.All(str, vol.Length(max=8))], vol.Length(max=8)),
+    }
+)
+@_require_tech
+@websocket_api.async_response
+async def ws_car_set(hass, connection, msg) -> None:
+    if (hub := _cars(hass, connection, msg)) is None:
+        return
+    for name in ("enabled", "demo"):
+        if name in msg:
+            await hub.async_switch(name, msg[name])
+    if "forget" in msg and not await hub.async_forget(msg["forget"]):
+        connection.send_error(msg["id"], "gone", "this car was already removed")
+        return
+    if "clear_trips" in msg:
+        await hub.async_clear_trips(msg["clear_trips"])
+    if "order" in msg:
+        await hub.async_order(msg["order"])
+    connection.send_result(msg["id"], hub.admin())
 
 
 # ---- access levels: super code and roles -----------------------------------------------------------------------

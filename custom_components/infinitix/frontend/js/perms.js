@@ -7,7 +7,7 @@
 import { esc } from "./util.js";
 import { eyeBtn } from "./techlogin.js";
 
-const KEYS = ["scan", "finance", "voice", "design", "layout", "rooms", "scenes"];
+const KEYS = ["scan", "finance", "voice", "design", "layout", "rooms", "scenes", "car", "car_location"];
 const LEVELS = ["guest", "member", "trusted"];
 const G_ADMIN = "system-admin", G_USER = "system-users";
 const P = (app) => (app._pm ||= { data: null, ha: {}, loading: false, error: null });

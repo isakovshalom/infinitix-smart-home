@@ -23,8 +23,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-CATEGORIES = ("alarm", "camera", "smoke", "leak", "door", "shopping", "energy")
-DEFAULT_CATEGORIES = {"alarm": False, "camera": False, "smoke": False, "leak": False, "door": False, "shopping": False, "energy": False}
+CATEGORIES = ("alarm", "camera", "smoke", "leak", "door", "shopping", "energy", "car")
+DEFAULT_CATEGORIES = {"alarm": False, "camera": False, "smoke": False, "leak": False, "door": False, "shopping": False, "energy": False, "car": False}
 
 
 def phones_of(hass: HomeAssistant, user_id: str) -> list[dict[str, str]]:
