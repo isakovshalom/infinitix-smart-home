@@ -54,7 +54,7 @@ test("the picture follows the model, and no car gets another model's picture", a
   const h = (make, model, color = "white", o = {}) => pictureHTML({ make, model, color, name: "<b>" }, { dark: true, wide: true, ...o });
   assert.match(h("chery", "Tiggo 8 PHEV"), /hero-tablet-dark\.webp/);
   for (const c of [["chery", "Tiggo 8 PHEV", "blue"], ["chery", "Tiggo 7"], ["byd", "Tiggo 8"], ["byd", "Atto 3"], ["byd", "Seal U DM-i", "silver"], ["byd", "Seal", "silver"], ["tesla", "Model Y", "red"], ["tesla", "Model 3"]]) { assert.match(h(...c), /<svg/); assert.doesNotMatch(h(...c), /webp|<b>/); }
-  for (const [m, n] of [["byd", "Seal U EV"], ["tesla", "Model Y Long Range"]]) assert.match(h(m, n), /<svg/);
+  assert.match(h("byd", "Seal U EV", "silver"), /front-byd-seal-u\.webp/); assert.match(h("tesla", "Model Y Long Range"), /front-tesla-model-y\.webp/);
   assert.match(h("chery", "Tiggo 8 PHEV", "white", { photo: "PHOTO" }), /PHOTO/);
   assert.deepEqual(["Seal", "Seal U DM-i", "Sealion 7", "Dolphin Surf", "Model 3", "Model Y", "Model S", "Han", "Atto 3", "Tiggo 4"].map(bodyOf), ["sedan", "suv", "suv", "hatch", "sedan", "suv", "sedan", "sedan", "suv", "suv"]);
   assert.notEqual(h("byd", "Atto 3", "blue"), h("byd", "Atto 3", "red"));

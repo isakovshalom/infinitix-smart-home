@@ -15,7 +15,7 @@ Checked at 360×800, 390×844, 430×932, 768×1024, 1024×768, 1280×800, 1672×
 
 ## BYD Seal U EV and Tesla Model Y (0.66.0)
 
-Twelve overview pictures (three cars, phone and tablet, dark and light) at 390 px and 1672×941, and BYD and Tesla also at 360, 430, 768, 1024, 1280 and 1920: no sideways scrolling, no text outside its card, no page error (measured by script). Compared with the references by eye only. The pictures were taken with the owner's car pictures, which are not in this repository yet; without them the cars are drawn.
+Twelve overview pictures (three cars, phone and tablet, dark and light) at 390 px and 1672×941, and BYD and Tesla also at 360, 430, 768, 1024, 1280 and 1920: no sideways scrolling, no text outside its card, no page error (measured by script). Compared with the references by eye only.
 
 Known differences:
 - Close to the reference, not pixel identical. The makers' names are text.

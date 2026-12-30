@@ -6,6 +6,8 @@ const file = (n) => new URL(`../brand/car/${n}`, import.meta.url).href;
 /** Supplied pictures.  To add a model: front-<key>.webp and top-<key>.webp (the car alone, transparent) and one line here. */
 export const PICTURES = [
   { make: "chery", model: /^tiggo 8\b/i, colors: ["white", "silver"] },   // its four hero pictures carry their own background
+  { make: "byd", model: /^seal u( ev)?$/i, colors: ["silver", "white", "gray"], front: "byd-seal-u" },
+  { make: "tesla", model: /^model y\b/i, colors: ["white"], front: "tesla-model-y" },
 ];
 const BODY = { hatch: /dolphin|atto 1/i, sedan: /model [3s]\b|^seal(?! u)\b|\bhan\b|qin|arrizo/i };
 export const bodyOf = (model) => Object.keys(BODY).find((k) => BODY[k].test(model.trim())) || "suv";

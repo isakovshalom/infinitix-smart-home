@@ -11,7 +11,12 @@ All local, in `frontend/brand/car/` (about 125 KB together). Cut from the four r
 
 The pictures show a Chery car with the maker's badge on it. The owner confirmed on 30 December 2026 that he has the right to publish them.
 
-BYD Seal U EV and Tesla Model Y pictures exist but are not in this repository, because the right to publish them is not confirmed. Until then these cars are drawn.
+| File | From | Used for |
+|---|---|---|
+| front-byd-seal-u.webp, top-byd-seal-u.webp | the owner's BYD and Tesla reference picture | BYD Seal U and Seal U EV, silver, white or grey |
+| front-tesla-model-y.webp, top-tesla-model-y.webp | the same | Tesla Model Y, white |
+
+These pictures show the makers' badges. The owner confirmed on 30 December 2026 that he has the right to publish them. They were cut from a small picture (the car is about 300 px wide), so they look soft on a large screen.
 
 Missing, needed from the owner:
 1. Chery, BYD and Tesla logo files with permission to use them. Until then the maker's name is written as text.
