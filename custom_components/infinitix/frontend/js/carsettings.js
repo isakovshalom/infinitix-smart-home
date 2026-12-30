@@ -1,4 +1,4 @@
-// INFINITIX CAR settings (technician): the switch, the demo car, and adding, checking, editing and removing a Chery or a Tesla.
+// INFINITIX CAR settings (technician): the switch, the demo car, and adding, checking, editing and removing a car.
 // Accounts of a car maker are never asked here: the person signs in on the screen of the integration itself.
 import { esc } from "./util.js";
 import { has, missing, num, day, minutes, pressure } from "./carlogic.js";
@@ -30,7 +30,7 @@ const STEP = {
     return `${found.length ? `<h3>${esc(t("cs_found"))}</h3>${found.map((f) => `<button class="btn" style="width:100%;justify-content:space-between;min-height:60px;margin-block-end:8px" data-act="cs-device" data-id="${esc(f.device_id)}"><span style="text-align:start"><b>${esc(f.name)}</b><br><small class="muted">${esc(f.via)} • ${esc(t("cs_entities", { n: f.keys }))}</small></span><span class="btn primary" style="pointer-events:none">${esc(t("add"))}</span></button>`).join("")}` : `<p><b>${esc(t("cs_not_found", { make: name }))}</b></p>`}
       <p class="muted">${esc(t("cs_how"))}</p>
       ${plats.map(([, p]) => `<div class="cs-car"><span><b>${esc(p.name)}</b> <small class="muted">${esc(t(p.installed ? "cs_installed" : "cs_not_installed"))}</small></span><a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(t("cs_guide"))}</a></div>`).join("")}
-      ${d.make === "chery" ? `<p class="note">${esc(t("cs_ipointer"))}</p>` : ""}<p class="muted small">🔒 ${esc(t("cs_secret"))}</p>
+      ${{ chery: "cs_ipointer", byd: "cs_byd" }[d.make] ? `<p class="note">${esc(t({ chery: "cs_ipointer", byd: "cs_byd" }[d.make]))}</p>` : ""}<p class="muted small">🔒 ${esc(t("cs_secret"))}</p>
       <div class="row"><button class="btn" data-act="cs-recheck">${esc(t("cs_recheck"))}</button><button class="btn" data-act="cs-device" data-id="">${esc(t("cs_nolink"))}</button><span class="muted small">${esc(t("cs_nolink_d"))}</span></div>`;
   },
   3: (app, s) => {
@@ -50,7 +50,7 @@ const STEP = {
     const keys = Object.keys(p.values).filter((k) => s.data.keys[k]), shown = keys.filter((k) => !["unsupported", "unset"].includes(p.values[k].q) || d.map[k] !== undefined), rest = keys.filter((k) => !shown.includes(k));
     const one = (k) => {
       const v = p.values[k], m = d.map[k], mode = m === undefined ? "auto" : m === "" ? "none" : "own";
-      return `<div class="cs-map"><b>${esc(label(t, k))}</b><span class="${has(v) ? "" : "muted"}"><bdi dir="auto">${has(v) ? esc(text(app, k, v)) : esc(missing(v, t))}</bdi></span><span class="pick">${sel("cs-map", [["auto", `${t("cs_auto")}${p.auto[k] ? "" : ` (${t("car_unsupported")})`}`], ["own", t("cs_other")], ["none", t("cs_hidden")]], mode, `data-k="${k}" aria-label="${esc(label(t, k))}"`)}</span>
+      return `<div class="cs-map"><b>${esc(label(t, k))}</b><span class="${has(v) ? "" : "muted"}"><bdi dir="auto">${has(v) ? esc(text(app, k, v)) : esc(missing(v, t))}</bdi></span><span class="pick">${sel("cs-map", [["auto", `${t("cs_auto")}${p.auto[k] || has(v) ? "" : ` (${t("car_unsupported")})`}`], ["own", t("cs_other")], ["none", t("cs_hidden")]], mode, `data-k="${k}" aria-label="${esc(label(t, k))}"`)}</span>
         ${mode === "own" ? `<input class="input" dir="ltr" data-act="cs-ent" data-k="${k}" list="cs-e-${k}" value="${esc(m === "?" ? "" : m)}" placeholder="${esc(t("cs_entity"))}" aria-label="${esc(t("cs_entity"))}"><datalist id="cs-e-${k}">${Object.values(app._hass.states).filter((e) => s.data.domains[s.data.keys[k]].includes(e.entity_id.split(".")[0])).slice(0, 400).map((e) => `<option value="${esc(e.entity_id)}">${esc(e.attributes.friendly_name || "")}</option>`).join("")}</datalist>` : ""}</div>`;
     };
     return `<p class="muted">${esc(t("cs_check_d"))}</p>${shown.map(one).join("")}${rest.length ? (s.all ? rest.map(one).join("") : `<button class="btn" style="margin-block-start:12px" data-act="cs-all">${esc(t("cs_show_all", { n: rest.length }))}</button>`) : ""}`;
@@ -63,11 +63,12 @@ const STEP = {
       <p class="note">${esc(t("cs_perm"))}</p>`;
   },
 };
-const label = (t, k) => (/^(door|window|tire)_(fl|fr|rl|rr)$/.test(k) ? `${t({ door: "car_doors", window: "car_windows", tire: "car_tires" }[k.split("_")[0]])}: ${t(`car_w_${k.slice(-2)}`)}` : t({ locked: "car_lock", tire_warn: "car_tire_warn", last_trip: "car_trips" }[k] || `car_${k}`));
+const label = (t, k) => (/^(door|window|tire)_(fl|fr|rl|rr)$/.test(k) ? `${t({ door: "car_doors", window: "car_windows", tire: "car_tires" }[k.split("_")[0]])}: ${t(`car_w_${k.slice(-2)}`)}` : t({ locked: "car_lock", tire_warn: "car_tire_warn", last_trip: "car_trips", doors_any: "car_doors", windows_any: "car_windows" }[k] || `car_${k}`));
 function text(app, k, v) {
   const { t, lang } = app;
-  if (k === "location") return v.v.address || v.v.zone;
+  if (k === "location") return v.v.address || (v.v.zone === "home" ? t("car_z_home") : v.v.zone === "not_home" ? t("car_z_away") : v.v.zone);
   if (k === "locked") return t(v.v ? "car_locked" : "car_unlocked");
+  if (k === "doors_any" || k === "windows_any") return t(v.v ? "car_open_some" : "car_none_open");
   if (typeof v.v === "boolean") return /^(door|window)_|trunk|hood/.test(k) ? t(v.v ? "car_open" : "car_closed") : t(v.v ? "car_yes" : "car_no");
   if (k === "charge_left") return minutes(v.v, t);
   if (/_date$|last_trip/.test(k)) return day(v.v);
@@ -120,11 +121,12 @@ export async function carSettingsAct(app, act, el) {
   }
   if (act === "cs-add") { s.draft = blank(); s.edit = false; s.step = 1; s.preview = null; s.all = false; load(app); }
   else if (act === "cs-edit") { s.draft = pick(s.data.vehicles.find((c) => c.id === el.dataset.id)); s.edit = true; s.step = 3; s.preview = null; s.all = false; }
-  else if (act === "cs-make") { d.make = el.dataset.make; d.type = s.data.makes[d.make].types.includes("phev") ? "phev" : s.data.makes[d.make].types[0]; d.model = ""; d.device_id = null; d.map = {}; s.step = 2; }
+  else if (act === "cs-make") { d.make = el.dataset.make; d.type = d.make === "chery" ? "phev" : s.data.makes[d.make].types[0]; d.model = ""; d.device_id = null; d.map = {}; s.step = 2; }
   else if (act === "cs-recheck") return load(app);
   else if (act === "cs-device") {
     const f = s.data.found.find((x) => x.device_id === el.dataset.id), m = s.data.makes[d.make];
     d.device_id = f?.device_id || null;
+    if (f && d.make === "byd") d.type = f.fuel ? "phev" : "ev";   // only a hybrid has a fuel level
     if (f && !d.model) d.model = m.models.find((x) => `${f.name} ${f.model}`.toLowerCase().includes(x.toLowerCase())) || f.model.slice(0, 40);
     s.step = 3;
   } else if (act === "cs-next") {

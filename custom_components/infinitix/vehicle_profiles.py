@@ -2,7 +2,7 @@
 
 INFINITIX never talks to a car maker's cloud.  It reads entities that an installed integration already created; this table says
 where to look, by the entity's translation key, so renamed entities are still found.  Only makes listed here can be added.
-The keys were read from hass-chery-connect-il 0.3.1 and from Home Assistant 2026.12.3 (tesla_fleet, teslemetry, tessie).
+The keys were read from hass-chery-connect-il 0.3.1, from hass-byd-vehicle 0.0.122 and from Home Assistant 2026.12.3 (tesla_fleet, teslemetry, tessie).
 """
 
 from __future__ import annotations
@@ -13,8 +13,9 @@ from typing import Any
 KEYS: dict[str, str] = {
     "battery": "pct", "ev_range": "km", "fuel": "pct", "fuel_range": "km", "total_range": "km", "odometer": "km", "speed": "kph",
     "charging": "charging", "charge_state": "text", "charge_power": "kw", "charge_left": "min", "charge_energy": "kwh", "charge_volt": "v", "charge_amp": "a", "plugged": "bool",
-    "v12": "v", "engine": "bool", "locked": "locked",
+    "v12": "v", "engine": "bool", "power_on": "bool", "locked": "locked",
     "door_fl": "open", "door_fr": "open", "door_rl": "open", "door_rr": "open", "window_fl": "open", "window_fr": "open", "window_rl": "open", "window_rr": "open", "trunk": "open", "hood": "open",
+    "doors_any": "open", "windows_any": "open",  # one answer for all of them, from a car that does not tell which
     "tire_fl": "psi", "tire_fr": "psi", "tire_rl": "psi", "tire_rr": "psi", "tire_warn": "bool",
     "temp_in": "temp", "temp_out": "temp", "temp_set": "temp", "climate": "climate",
     "location": "location", "dist_today": "km", "dist_month": "km", "last_trip": "time", "cons_kwh": "num", "cons_l": "num",
@@ -58,11 +59,29 @@ PLATFORMS: dict[str, dict[str, Any]] = {
     "tesla_fleet": {"make": "tesla", "name": "Tesla Fleet", "url": "https://www.home-assistant.io/integrations/tesla_fleet/", "map": _TESLA},
     "teslemetry": {"make": "tesla", "name": "Teslemetry", "url": "https://www.home-assistant.io/integrations/teslemetry/", "map": _TESLA},
     "tessie": {"make": "tesla", "name": "Tessie", "url": "https://www.home-assistant.io/integrations/tessie/", "map": _TESLA},
+    "byd_vehicle": {
+        "make": "byd", "name": "BYD Vehicle", "url": "https://github.com/jkaberg/hass-byd-vehicle",
+        # While the car sleeps this integration repeats the last reading, so the time comes from the car's own report, and a
+        # parked car may be silent for hours.
+        "time": "sensor.last_updated", "time_of": {"location": "sensor.gps_last_updated"}, "stale_hours": 6,
+        "map": {
+            "battery": ("sensor.elec_percent",), "ev_range": ("sensor.endurance_mileage",), "fuel": ("sensor.oil_percent",), "fuel_range": ("sensor.oil_endurance",), "odometer": ("sensor.total_mileage",), "speed": ("sensor.speed",),
+            "charging": ("binary_sensor.is_charging",), "plugged": ("binary_sensor.is_charger_connected",), "charge_left": ("sensor.charge_remaining_time",), "power_on": ("binary_sensor.vehicle_state",),
+            "locked": ("lock.lock", "binary_sensor.is_locked"), "doors_any": ("binary_sensor.is_any_door_open",), "windows_any": ("binary_sensor.is_any_window_open",),
+            "door_fl": ("binary_sensor.left_front_door",), "door_fr": ("binary_sensor.right_front_door",), "door_rl": ("binary_sensor.left_rear_door",), "door_rr": ("binary_sensor.right_rear_door",),
+            "window_fl": ("binary_sensor.left_front_window",), "window_fr": ("binary_sensor.right_front_window",), "window_rl": ("binary_sensor.left_rear_window",), "window_rr": ("binary_sensor.right_rear_window",),
+            "trunk": ("binary_sensor.trunk_lid",), "hood": ("binary_sensor.forehold",),
+            "tire_fl": ("sensor.left_front_tire_pressure",), "tire_fr": ("sensor.right_front_tire_pressure",), "tire_rl": ("sensor.left_rear_tire_pressure",), "tire_rr": ("sensor.right_rear_tire_pressure",), "tire_warn": ("binary_sensor.tirepressure_system",),
+            "temp_in": ("sensor.temp_in_car",), "temp_out": ("sensor.temp_out_car",), "climate": ("binary_sensor.ac_running", "climate.climate"), "location": ("device_tracker.location",),
+            "cons_kwh": ("sensor.last_50km_avg_ev_consumption",), "cons_l": ("sensor.last_50km_avg_fuel_consumption",),
+        },
+    },
 }
 
 MAKES: dict[str, dict[str, Any]] = {
     "chery": {"name": "Chery", "types": ("petrol", "phev", "ev"), "models": ("Tiggo 8 PHEV", "Tiggo 8", "Tiggo 7 PHEV", "Tiggo 7", "Tiggo 4")},
     "tesla": {"name": "Tesla", "types": ("ev",), "models": ("Model 3", "Model Y", "Model S", "Model X")},
+    "byd": {"name": "BYD", "types": ("ev", "phev"), "models": ("Atto 3", "Atto 2", "Dolphin Surf", "Dolphin", "Sealion 7", "Sealion 6", "Seal U DM-i", "Seal U", "Seal 6 DM-i", "Seal", "Tang", "Han")},
 }
 TYPES = ("ev", "phev", "petrol")
 # Values that a car of this type cannot have; they are left out instead of shown as missing.

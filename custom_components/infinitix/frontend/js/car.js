@@ -8,7 +8,7 @@ import * as C from "./carparts.js";
 const TABS = [["overview", "car"], ["status", "car"], ["charge", "bolt"], ["location", "pin"], ["maint", "wrench"], ["energy", "chart"], ["auto", "auto"], ["settings", "gear"]];
 const PHONE = [["overview", "car"], ["status", "car"], ["charge", "bolt"], ["location", "pin"], ["maint", "wrench"], ["more", "more"]];
 const KEYS = {
-  status: ["locked", "tire_fl", "tire_fr", "tire_rl", "tire_rr", "v12", "engine", "speed", "climate", "temp_in", "temp_out", "temp_set", "odometer"],
+  status: ["locked", "tire_fl", "tire_fr", "tire_rl", "tire_rr", "v12", "engine", "power_on", "speed", "climate", "temp_in", "temp_out", "temp_set", "odometer"],
   charge: ["battery", "ev_range", "charging", "charge_state", "charge_power", "charge_left", "charge_energy", "charge_volt", "charge_amp", "plugged"], energy: ["fuel", "fuel_range", "ev_range", "total_range", "odometer", "dist_today", "dist_month", "cons_kwh", "cons_l"],
   maint: ["service_date", "service_left", "licence_date", "insurance_date"],
 };

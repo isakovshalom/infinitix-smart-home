@@ -2,7 +2,7 @@
 
 | File | What |
 |---|---|
-| `vehicle_profiles.py` | which entity (by translation key) of `chery_connect`, `tesla_fleet`, `teslemetry`, `tessie` is which value |
+| `vehicle_profiles.py` | which entity (by translation key) of `chery_connect`, `tesla_fleet`, `teslemetry`, `tessie`, `byd_vehicle` is which value |
 | `vehicles.py` | stored cars, finding, reading, units, source, age, trips, alerts |
 | `websocket_api.py` `infinitix/car/*` | `get`, `subscribe` (permission "car"); `admin`, `preview`, `save`, `set` (technician) |
 | `js/carlogic.js` | pure logic and the demo car |

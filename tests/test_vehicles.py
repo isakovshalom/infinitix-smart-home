@@ -110,8 +110,8 @@ async def test_tesla_covers_lock_and_timestamps(hass, hub):
     assert "fuel" not in v and "engine" not in v
 
 
-async def test_only_chery_and_tesla(hass, hub):
-    for bad in ({"make": "byd", "model": "x", "type": "ev"}, {"make": "tesla", "model": "x", "type": "phev"}, {"make": "chery", "model": "", "type": "ev"}, car(map={"battery": "light.x"}), car(map={"evil": "sensor.x"})):
+async def test_only_known_makes(hass, hub):
+    for bad in ({"make": "audi", "model": "x", "type": "ev"}, {"make": "tesla", "model": "x", "type": "phev"}, {"make": "chery", "model": "", "type": "ev"}, car(map={"battery": "light.x"}), car(map={"evil": "sensor.x"})):
         with pytest.raises(ValueError):
             valid_vehicle(bad)
     device, _ = make(hass, "chery_connect", CHERY)
@@ -120,7 +120,7 @@ async def test_only_chery_and_tesla(hass, hub):
     await add(hub, car(device))
     with pytest.raises(ValueError):
         await hub.async_save(car(device))
-    assert valid({"enabled": 1, "vehicles": [{"make": "byd"}, car()]})["vehicles"][0]["make"] == "chery"
+    assert valid({"enabled": 1, "vehicles": [{"make": "audi"}, car()]})["vehicles"][0]["make"] == "chery"
 
 
 async def test_own_mapping_and_manual_dates(hass, hub):
@@ -181,7 +181,7 @@ async def test_permissions_over_the_websocket(hass, hub, hass_ws_client, hass_ad
     assert (await ask(admin, type="infinitix/car/set", enabled=True))["success"]
     r = await ask(admin, type="infinitix/car/save", car=car(device))
     assert r["success"] and len(r["result"]["vehicles"]) == 1
-    assert not (await ask(admin, type="infinitix/car/save", car={"make": "byd", "model": "a", "type": "ev"}))["success"]
+    assert not (await ask(admin, type="infinitix/car/save", car={"make": "audi", "model": "a", "type": "ev"}))["success"]
     assert (await ask(admin, type="infinitix/get_config"))["result"]["car"] is True
     user = await hass_ws_client(hass, hass_read_only_access_token)
     for kind in ("get", "subscribe", "admin"):
@@ -191,3 +191,30 @@ async def test_permissions_over_the_websocket(hass, hub, hass_ws_client, hass_ad
     got = (await ask(user, type="infinitix/car/get"))["result"]["vehicles"][0]
     assert got["values"]["location"] == {"q": "private"} and got["values"]["fuel"]["v"] == 65
     assert (await ask(user, type="infinitix/car/set", enabled=False))["error"]["code"] == "unauthorized"
+
+
+async def test_byd_units_clock_and_the_time_the_car_itself_reported(hass, hub, freezer):
+    told = dt_util.utcnow() - timedelta(hours=3)
+    device, ids = make(hass, "byd_vehicle", {
+        "sensor.elec_percent": ("64", "%"), "sensor.endurance_mileage": ("290", "km"), "sensor.oil_percent": ("50", "%"), "sensor.oil_endurance": ("400", "km"), "sensor.charge_remaining_time": ("01:35", None),
+        "sensor.left_front_tire_pressure": ("250", "kPa"), "sensor.right_front_tire_pressure": ("2.5", "bar"), "binary_sensor.is_locked": ("unknown", None), "binary_sensor.is_any_door_open": ("off", None),
+        "binary_sensor.ac_running": ("off", None), "sensor.last_updated": (told.isoformat(), None), "device_tracker.location": ("home", None),
+    }, "BYD Seal U DM-i", "B1")
+    assert [(f["make"], f["fuel"]) for f in hub.found()] == [("byd", True)]  # found although the odometer is missing while the car sleeps
+    await add(hub, {"make": "byd", "model": "Seal U DM-i", "type": "phev", "device_id": device})
+    v = hub.public()["vehicles"][0]["values"]
+    assert (v["battery"]["v"], v["battery"]["q"], v["battery"]["at"], v["battery"]["src"]) == (64, "ok", told.isoformat(), "BYD Vehicle")
+    assert v["location"]["at"] == told.isoformat()  # no GPS time of its own: the time of the report
+    assert v["total_range"]["v"] == 690 and v["charge_left"]["v"] == 95 and v["tire_fl"]["v"] == v["tire_fr"]["v"] == 36.3
+    assert v["locked"]["q"] == "unavailable" and v["doors_any"]["v"] is False and v["door_fl"] == {"q": "unsupported"} and v["v12"] == {"q": "unsupported"} and v["climate"]["v"] is False
+    freezer.tick(timedelta(hours=4))  # repeated by the integration, but the car said nothing for seven hours
+    hass.states.async_set(ids["sensor.elec_percent"], "64", {"unit_of_measurement": "%"}, force_update=True)
+    assert hub.public()["vehicles"][0]["values"]["battery"]["q"] == "stale"
+
+
+async def test_a_byd_without_fuel_is_electric(hass, hub):
+    device, _ = make(hass, "byd_vehicle", {"sensor.elec_percent": ("64", "%"), "sensor.total_mileage": ("100", "km")}, "BYD ATTO 3", "B2")
+    assert hub.found()[0]["fuel"] is False
+    await add(hub, {"make": "byd", "model": "Atto 3", "type": "ev", "device_id": device})
+    v = hub.public()["vehicles"][0]["values"]
+    assert "fuel" not in v and v["odometer"]["v"] == 100 and v["battery"]["q"] == "ok"

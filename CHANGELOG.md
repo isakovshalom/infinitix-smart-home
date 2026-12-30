@@ -3,6 +3,12 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.66.0
+
+- New: BYD cars can be added to INFINITIX CAR, through the BYD Vehicle integration: battery, ranges, fuel of a hybrid, charging, time left, odometer, lock, doors and windows, tires, climate, temperatures, location.
+- For a BYD the time shown is the time of the car's own report, because that integration repeats the last reading while the car sleeps.
+- When a car gives one answer for all doors, the page says "nothing reported open" and does not call them closed.
+
 ## 0.65.0
 
 - New: INFINITIX CAR, a page for the cars of the home. **Off by default.** Technician settings > INFINITIX CAR adds a car in five steps; Chery (Chery Connect, with iPointer) and Tesla (Tesla Fleet, Teslemetry, Tessie) can be added.

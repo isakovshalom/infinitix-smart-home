@@ -44,3 +44,8 @@ test("dates, minutes and the demo car", () => {
   const c = L.demoCar(); assert.ok(c.demo && c.values.battery.v === 78 && c.values.total_range.v === c.values.ev_range.v + c.values.fuel_range.v);
   assert.equal(L.connection({ connections: [{ state: "ok" }, { state: "missing" }] }), "ok"); assert.equal(L.connection({ connections: [] }), "none"); assert.equal(L.connection({ connections: [{ state: "ok" }, { state: "offline" }] }), "partly");
 });
+test("one answer for all doors: nothing reported open is not called closed", () => {
+  const g = (v, d = {}) => L.openings({ doors_any: v, ...d }).doors.st;
+  assert.equal(g(ok(false)), "quiet"); assert.equal(g(ok(true)), "open"); assert.equal(g({ q: "offline" }), "unknown"); assert.equal(g(U), "none"); assert.equal(g(ok(false), { door_fl: ok(true) }), "open");
+  const h = C.status(X({ doors_any: ok(false), windows_any: ok(true) })); assert.match(h, /אין דיווח על פתיחה/); assert.match(h, /יש פתח פתוח/);
+});

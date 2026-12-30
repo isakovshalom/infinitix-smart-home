@@ -62,7 +62,7 @@ def _num(raw: Any, low: float, high: float) -> float | None:
 def valid_vehicle(raw: Any) -> dict[str, Any]:
     """One stored car.  Raises ValueError for anything that cannot be a car we support."""
     if not isinstance(raw, dict) or raw.get("make") not in MAKES or raw.get("type") not in MAKES[raw["make"]]["types"]:
-        raise ValueError("only Chery and Tesla cars can be added")
+        raise ValueError("only Chery, Tesla and BYD cars can be added")
     model = _text(raw.get("model"), 40)
     if not model:
         raise ValueError("a model is required")
@@ -142,6 +142,8 @@ def _normal(kind: str, st: State) -> Any:
     if kind == "min" and st.attributes.get("device_class") == "timestamp":  # Tesla tells when, not how long
         when = dt_util.parse_datetime(s)
         return max(0, round((when - dt_util.utcnow()).total_seconds() / 60)) if when else None
+    if kind == "min" and (clock := re.fullmatch(r"(\d{1,3}):([0-5]\d)", s)):  # BYD tells hours:minutes
+        return int(clock[1]) * 60 + int(clock[2])
     try:
         value = float(s)
     except ValueError:
@@ -246,15 +248,20 @@ class VehicleHub:
                 return entry.domain
         return None
 
-    def automatic(self, device_id: str | None) -> dict[str, str]:
-        platform = self._platform(device_id)
+    def _have(self, device_id: str | None, platform: str | None) -> dict[str, str]:
+        """domain.translation_key -> entity id, for the entities that are switched on."""
         if platform is None:
             return {}
         have = {}
         for e in er.async_entries_for_device(er.async_get(self.hass), device_id):
             if e.platform == platform and not e.disabled_by:
                 have[f"{e.domain}.{e.translation_key}"] = e.entity_id
-        return {key: next(have[c] for c in names if c in have) for key, names in PLATFORMS[platform]["map"].items() if any(c in have for c in names)}
+        return have
+
+    def automatic(self, device_id: str | None) -> dict[str, str]:
+        platform = self._platform(device_id)
+        have = self._have(device_id, platform)
+        return {key: next(have[c] for c in names if c in have) for key, names in (PLATFORMS[platform]["map"] if have else {}).items() if any(c in have for c in names)}
 
     def entities(self, car: dict[str, Any]) -> dict[str, str]:
         found = {**self.automatic(car["device_id"]), **car["map"]}
@@ -268,22 +275,22 @@ class VehicleHub:
             for entry in self.hass.config_entries.async_entries(platform):
                 for d in dr.async_entries_for_config_entry(dr.async_get(self.hass), entry.entry_id):
                     keys = self.automatic(d.id)
-                    if d.id not in taken and "odometer" in keys:  # not a Powerwall
-                        out.append({"device_id": d.id, "make": p["make"], "platform": platform, "via": p["name"], "name": d.name_by_user or d.name or "", "model": d.model or "", "keys": len(keys)})
+                    if d.id not in taken and {"odometer", "battery", "location"} & keys.keys():  # not a Powerwall
+                        out.append({"device_id": d.id, "make": p["make"], "platform": platform, "via": p["name"], "name": d.name_by_user or d.name or "", "model": d.model or "", "keys": len(keys), "fuel": "fuel" in keys})
         return out
 
     # -- reading
-    def _read(self, car: dict[str, Any], key: str, eid: str | None, source: str) -> dict[str, Any]:
+    def _read(self, car: dict[str, Any], key: str, eid: str | None, source: str, told: datetime | None = None, stale: timedelta = STALE) -> dict[str, Any]:
         if eid is None:
             return {"q": "unsupported"}
         st = self.hass.states.get(eid)
         if st is None or st.state == STATE_UNAVAILABLE:
             return {"q": "offline", "src": source}
         value = _normal(KEYS[key], st) if st.state != STATE_UNKNOWN or key == "location" else None
-        at = st.last_reported
+        at = min(st.last_reported, told) if told else st.last_reported
         if value is None:
             return {"q": "unavailable", "src": source, "at": at.isoformat()}
-        out = {"v": value, "q": "stale" if dt_util.utcnow() - at > STALE else "ok", "src": source, "at": at.isoformat()}
+        out = {"v": value, "q": "stale" if dt_util.utcnow() - at > stale else "ok", "src": source, "at": at.isoformat()}
         if unit := UNIT.get(KEYS[key]):
             out["u"] = unit
         return out
@@ -292,13 +299,21 @@ class VehicleHub:
         platform = PLATFORMS.get(self._platform(car["device_id"]) or "", {})
         second = platform.get("second", {})
         auto, eids, out = self.automatic(car["device_id"]), self.entities(car), {}
+        have = self._have(car["device_id"], self._platform(car["device_id"])) if "time" in platform else {}
+        stale = timedelta(hours=platform["stale_hours"]) if "stale_hours" in platform else STALE
+
+        def told(key: str) -> datetime | None:
+            st = self.hass.states.get(have.get(platform.get("time_of", {}).get(key)) or have.get(platform.get("time"), ""))
+            when = dt_util.parse_datetime(st.state) if st else None
+            return when if when and when.tzinfo else None
+
         for key in KEYS:
             if key in NOT_FOR[car["type"]]:
                 continue
             eid = eids.get(key)
             own = eid is not None and auto.get(key) == eid
             source = (second["name"] if key in second.get("keys", ()) else platform.get("name")) if own else "Home Assistant"
-            out[key] = self._read(car, key, eid, source or "Home Assistant")
+            out[key] = self._read(car, key, eid, source or "Home Assistant", *((told(key), stale) if own else ()))
             if eid is None and key in second.get("keys", ()) and key not in car["map"]:
                 out[key] = {"q": "unset"}  # the car has it, its second connection was not set up
         if out["location"].get("v") is not None and not (car["track"] and location):
@@ -435,7 +450,7 @@ class VehicleHub:
         """A trip is from the engine (or the speed) starting to it stopping; the distance is the difference of the odometer."""
         if not car["track"]:
             return
-        moving = [v[k]["v"] for k in ("engine", "speed") if v.get(k, {}).get("q") == "ok"]
+        moving = [v[k]["v"] for k in ("engine", "power_on", "speed") if v.get(k, {}).get("q") == "ok"]
         km = v["odometer"].get("v")
         if not moving or km is None:
             return

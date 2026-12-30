@@ -33,6 +33,9 @@ export function openings(values) {
     hood: group(values, ["hood"]), doors: group(values, ["door_fl", "door_fr", "door_rl", "door_rr"]), trunk: group(values, ["trunk"]),
     windows: group(values, ["window_fl", "window_fr", "window_rl", "window_rr"]),
   };
+  for (const [k, any] of [["doors", values.doors_any], ["windows", values.windows_any]]) {   // the car gives one answer for all: "nothing open" is not a promise that all are closed
+    if (g[k].st === "none" && any && any.q !== "unsupported") g[k] = { st: !has(any) ? "unknown" : any.v ? "open" : "quiet", n: 0, v: any };
+  }
   const l = values.locked;
   g.lock = { st: !l || l.q === "unsupported" ? "none" : !has(l) ? "unknown" : l.v ? "closed" : "open", v: l || { q: "unsupported" }, n: 0 };
   if (has(values.speed) && values.speed.q === "ok" && values.speed.v > 5) for (const k of ["hood", "doors", "trunk"]) if (g[k].st === "open") g[k].st = "alert";   // open while driving

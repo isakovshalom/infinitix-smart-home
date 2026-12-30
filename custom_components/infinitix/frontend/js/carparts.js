@@ -88,7 +88,7 @@ export const charging = (x) => (!x.v.charging ? "" : x.dark
   : card("chg", `<div class="m"><header>${box("plug", "blue")}<div><h2>${T(x, "car_charging")}</h2>${chargeText(x)}</div></header><div class="k"><div><p>${T(x, "car_charge_power")}</p><b>${power(x)}</b></div><div><p>${T(x, "car_charge_left")}</p><b>${left(x)}</b></div></div></div><img src="${B("charger-light.webp")}" alt="" loading="lazy">`, ["charge", x.t("car_charging")]));
 
 const gLabel = { hood: ["car_closed", "car_open"], trunk: ["car_closed", "car_open"], doors: ["car_closed_fp", "car_open_fp"], windows: ["car_closed_mp", "car_open_mp"], lock: ["car_locked", "car_unlocked"] };
-const stText = (x, k, g) => (g.st === "closed" ? T(x, gLabel[k][0]) : g.st === "open" || g.st === "alert" ? esc(x.t(gLabel[k][1], { n: g.n })) : esc(missing(g.v, x.t)));
+const stText = (x, k, g) => (g.st === "quiet" ? T(x, "car_none_open") : g.st === "open" && !g.n && ["doors", "windows"].includes(k) ? T(x, "car_open_some") : g.st === "closed" ? T(x, gLabel[k][0]) : g.st === "open" || g.st === "alert" ? esc(x.t(gLabel[k][1], { n: g.n })) : esc(missing(g.v, x.t)));
 const row = (x, k, g) => `<div class="cst ${g.st}">${ic(k === "lock" && g.st === "open" ? "unlock" : k)}<span><b>${T(x, `car_${k}`)}</b><em>${stText(x, k, g)}${old(x, g.v)}</em></span></div>`;
 /** The car from above.  The picture is only the body; every mark is drawn from the live value. */
 export function topCar(x, g) {
