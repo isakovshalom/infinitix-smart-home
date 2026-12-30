@@ -1,7 +1,7 @@
 // INFINITIX CAR, the parts of the page: icons, drawings and cards.  Everything is live HTML/SVG; the pictures are only the car itself.
 import { esc } from "./util.js";
 import { has, missing, num, day, when, minutes, pressure, openings, fromHome, connection } from "./carlogic.js";
-import { pictureHTML } from "./carpicture.js";
+import { pictureHTML, topOf } from "./carpicture.js";
 
 const B = (n) => new URL(`../brand/car/${n}`, import.meta.url).href;
 const P = {
@@ -91,13 +91,17 @@ export function topCar(x, g) {
   const s = (k) => { const v = x.v[k]; return !v || v.q === "unsupported" ? "none" : !has(v) ? "unknown" : v.v ? (g.doors.st === "alert" ? "alert" : "open") : "closed"; };
   const door = (k, right, y) => { const o = ["open", "alert"].includes(s(`door_${k}`)); return `<rect class="mk ${s(`door_${k}`)}" x="${right ? 350 : -4}" y="${y}" width="14" height="92" rx="7" ${o ? `transform="rotate(${right ? -34 : 34} ${right ? 352 : 8} ${y})"` : ""}/>`; };
   const win = (k, right, y) => `<path class="wn ${s(`window_${k}`)}" d="M${right ? 324 : 36} ${y}v64"/>`;
-  return `<svg class="ctop" viewBox="-60 -14 480 748" role="img" aria-label="${T(x, "car_status")}"><image href="${B("top-white.webp")}" width="360" height="720"/>
+  return `<svg class="ctop" viewBox="-60 -14 480 748" role="img" aria-label="${T(x, "car_status")}"><image href="${topOf(x.car)}" width="360" height="720"/>
     <path class="ol ${g.hood.st}" d="M22 120C26 40 60 6 180 4s154 36 158 116"/><path class="ol ${g.trunk.st}" d="M34 640c10 58 52 78 146 78s136-20 146-78"/>
     ${door("fl", 0, 330)}${door("fr", 1, 330)}${door("rl", 0, 446)}${door("rr", 1, 446)}${win("fl", 0, 344)}${win("fr", 1, 344)}${win("rl", 0, 460)}${win("rr", 1, 460)}</svg>`;
 }
 export function status(x, inner = "") {
   const g = openings(x.v), r = (k) => row(x, k, g[k]);
   const L = x.dark && x.kind === "phone" ? ["hood", "doors", "trunk", "windows"] : x.kind === "wide" && !x.dark ? ["doors", "windows", "trunk", "hood"] : ["hood", "doors", "trunk"];
+  if (x.ev) {   // an electric car: the car on the left, one list beside it, and only what this car reports
+    const all = ["lock", "doors", "windows", "trunk", "hood"], some = all.filter((k) => g[k].st !== "none");
+    return card("sta one", `<header>${box("car", "plain")}<h2>${T(x, "car_status")}</h2></header><div class="cs3">${topCar(x, g)}<div>${(some.length ? some : all).map((k) => (k === "hood" ? r(k).replace(T(x, "car_hood"), T(x, "car_frunk")) : r(k))).join("")}</div></div>`, ["status", x.t("car_status")]);
+  }
   const R = ["lock", "windows"].filter((k) => !L.includes(k));
   return card("sta", `<header class="${x.dark && x.kind === "phone" ? "sr" : ""}">${x.dark ? "" : box("car", "plain")}<h2>${T(x, "car_status")}</h2></header><div class="cs3"><div>${L.map(r).join("")}</div>${topCar(x, g)}<div>${R.map(r).join("")}${inner}</div></div>`, ["status", x.t("car_status")]);
 }
@@ -114,6 +118,49 @@ export function tires(x) {
 const v12Pill = (x) => { const v = x.v.v12; return has(v) && v.q === "ok" ? `<span class="cchip ${v.v < 11.8 ? "warn" : "good"}">${T(x, v.v < 11.8 ? "car_v12_low" : "car_v12_in")}</span>` : ""; };
 export const v12 = (x, pic = false) => card("v12", `${box("battery", "green")}<div><h2>${T(x, "car_v12")}</h2><div class="cmid">${unitVal(x, x.v.v12, "V")}</div>${v12Pill(x)}</div>${pic ? `<img src="${B("battery-dark.webp")}" alt="" loading="lazy">` : ""}`, ["status", x.t("car_v12")]);
 export const odo = (x) => card("odo", `${box("gauge")}<div><h2>${T(x, "car_odometer")}</h2><div class="cmid">${n(x, x.v.odometer, x.t("car_km"))}</div></div>`, ["energy", x.t("car_odometer")]);
+/** Charging of an electric car: plugged, charging, and what is left. */
+export function plugState(x) {
+  const c = x.v.charging, p = x.v.plugged;
+  if (has(c) && c.v) return ["good", x.t("car_ch_on")];
+  if (has(p)) return p.v ? ["good", x.t("car_plugged_in")] : ["", x.t("car_not_plugged")];
+  return ["", has(c) ? x.t("car_ch_off") : missing(c, x.t)];
+}
+export const evCharge = (x) => { const [tone, text] = plugState(x), on = tone && x.v.charging?.v; return card("evc", `<header>${box("plug", on ? "green" : "blue")}<div><h2>${T(x, "car_charging")}</h2><div class="cmid ${tone}">${esc(text)}${old(x, x.v.charging)}</div></div></header><p>${on ? `${T(x, "car_charge_left")}: ${left(x)}${has(x.v.charge_power) ? ` • ${power(x)}` : ""}` : `${T(x, "car_charge_power")}: ${power(x)}`}${has(x.v.charge_limit) ? ` • ${T(x, "car_charge_limit")} ${pct(x, x.v.charge_limit)}` : ""}</p>`, ["charge", x.t("car_charging")]); };
+/** Awake or asleep.  Shown instead of a 12V card, which not every car has. */
+export const awake = (x) => { const a = x.v.awake, s = x.v.sentry; return card("awk", `${box(has(a) && !a.v ? "moon" : "power", has(a) && a.v ? "green" : "blue")}<div><h2>${T(x, "car_awake")}</h2><div class="cmid">${has(a) ? `${T(x, a.v ? "car_is_awake" : "car_is_asleep")}${old(x, a)}` : miss(x, a)}</div>${has(s) ? `<span class="cchip ${s.v ? "good" : ""}">${T(x, "car_sentry")}: ${T(x, s.v ? "car_on" : "car_offs")}</span>` : ""}</div>`, ["status", x.t("car_awake")]); };
+const word = (x, v) => (["off", "low", "medium", "high", "on", "auto", "dog", "camp", "keep"].includes(v) ? T(x, `car_lv_${v}`) : esc(v));
+const pairs = (x, cls, icon, head, list) => { const rows = list.filter(([k]) => x.v[k] && !["unsupported", "unset"].includes(x.v[k].q)); return rows.length ? card(cls, `<header>${box(icon, "plain")}<h2>${T(x, head)}</h2></header><ul class="cpl">${rows.map(([k, f]) => `<li><span>${T(x, `car_${k}`)}</span><b>${has(x.v[k]) ? f(x.v[k].v) : miss(x, x.v[k])}${old(x, x.v[k])}</b></li>`).join("")}</ul>`) : ""; };
+const onOff = (x) => (v) => T(x, v ? "car_on" : "car_offs");
+export const software = (x) => pairs(x, "sfw", "sync", "car_software_h", [["software", (v) => `<bdi dir="ltr">${esc(v)}</bdi>`], ["update_ready", (v) => T(x, v ? "car_yes" : "car_no")], ["awake", (v) => T(x, v ? "car_is_awake" : "car_is_asleep")], ["shift", (v) => esc(v.toUpperCase())]]);
+export const security = (x) => pairs(x, "sec", "shield", "car_security_h", [["sentry", onOff(x)], ["keeper", (v) => word(x, v)], ["cabin_protect", onOff(x)], ["seat_l", (v) => word(x, v)], ["seat_r", (v) => word(x, v)], ["wheel_heat", (v) => word(x, v)]]);
+export const controls = (x) => (x.car.controls?.could.length ? card("ctl w", `<header>${box("power", "plain")}<h2>${T(x, "car_controls")}</h2></header><p class="cnote">${T(x, "car_controls_off")}</p><div class="cbtns">${x.car.controls.could.map((k) => `<button class="cbtn" disabled>${T(x, `car_ct_${k}`)}</button>`).join("")}</div>`) : "");
+/** Current running to the car, only while a fresh value says that it is charging. */
+export const flow = (x) => (has(x.v.charging) && x.v.charging.v && x.v.charging.q === "ok" ? `<svg class="cflow" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44C50 44 70 30 110 30S170 34 200 30"/><path class="b" d="M0 52C60 52 80 38 120 36S180 38 200 36"/></svg>` : "");
+
+// ---- garage and charging centre
+const mini = (tone, v, x, label) => `<div class="gl"><span>${T(x, label)}</span><b>${pct(x, v)}</b>${bar(v, tone)}</div>`;
+export function garageCard(x, i, count) {
+  const c = x.car, l = openings(x.v).lock, g = x.v.location, chips = [];
+  if (x.v.charging) { const [tone, text] = plugState(x); chips.push(`<span class="cchip ${tone}">${esc(text)}</span>`); }
+  if (l.st !== "none") chips.push(`<span class="cchip ${l.st === "closed" ? "good" : l.st === "open" ? "warn" : ""}">${l.st === "closed" ? T(x, "car_locked") : l.st === "open" ? T(x, "car_unlocked") : `${T(x, "car_lock")}: ${esc(missing(l.v, x.t))}`}</span>`);
+  if (has(g)) chips.push(`<span class="cchip">${esc(place(x, g.v.zone))}</span>`);
+  if (c.alerts.length) chips.push(`<span class="cchip warn">${esc(alertText(x, c.alerts[0]))}</span>`);
+  return `<article class="ccard gar" data-car="${esc(c.id)}" draggable="true"><div class="gp">${flow(x)}${picture(x)}</div><div class="gh"><div>${maker(x)}<h2>${esc(c.name)}</h2>${c.demo ? `<span class="cdemo">${T(x, "car_demo")}</span>` : ""}</div>${conPill(x)}</div>
+    <div class="gb">${x.v.battery ? mini("green", x.v.battery, x, "car_battery") : ""}${x.v.fuel ? mini("blue", x.v.fuel, x, "car_fuel") : ""}</div><p>${T(x, "car_total_range")}: <b>${n(x, x.v.total_range, x.t("car_km"))}</b></p><div class="gc">${chips.join("")}</div><small>${esc(c.updated ? x.t("car_updated", { w: when(c.updated, x.t) }) : x.t("car_never"))}</small>
+    <button class="cgo" data-act="car-choose" data-id="${esc(c.id)}" aria-label="${esc(c.name)}"></button>${count > 1 ? `<div class="gm">${i === 0 ? `<span class="cchip good">${T(x, "car_main")}</span>` : `<button class="cbtn" data-act="car-move" data-id="${esc(c.id)}" data-to="0">${T(x, "car_make_main")}</button>`}<span class="ga"><button class="cib" data-act="car-move" data-id="${esc(c.id)}" data-to="${i - 1}" ${i === 0 ? "disabled" : ""} aria-label="${T(x, "car_earlier")}">${ic("chev", x.rtl ? "" : "flip")}</button><button class="cib" data-act="car-move" data-id="${esc(c.id)}" data-to="${i + 1}" ${i === count - 1 ? "disabled" : ""} aria-label="${T(x, "car_later")}">${ic("chev", x.rtl ? "flip" : "")}</button></span></div>` : ""}</article>`;
+}
+export function centre(x, list, s, price) {
+  const kwh = (v) => `<bdi dir="ltr">${num(v, x.lang, 1)} kWh</bdi>`, money = (v) => (price?.kwh ? `<bdi dir="ltr">${num(v * price.kwh, x.lang, 2)} ${esc(price.currency)}</bdi>` : "");
+  const tile = (k, m, e) => `<section class="ccard ctile"><h2>${T(x, k)}</h2><div class="cbig">${kwh(m)}</div>${money(m) ? `<p>${T(x, "car_cost")}: <b>${money(m)}</b></p>` : ""}${e ? `<p class="cnote">${T(x, "car_plus_est")}: ${kwh(e)}</p>` : ""}</section>`;
+  const max = Math.max(1, ...s.cars.map((c) => c.kwh + c.est));
+  const live = list.map((y) => { const [tone, text] = plugState(y), on = has(y.v.charging) && y.v.charging.v; return `<li><span class="nm"><b>${esc(y.car.name)}</b><small>${esc(text)}${on && has(y.v.charge_left) ? ` • ${T(x, "car_charge_left")} ${esc(minutes(y.v.charge_left.v, x.t))}` : ""}</small></span><span class="lv2 ${tone}">${bar(y.v.battery, "green")}</span><b>${pct(y, y.v.battery)}</b><span>${on ? unitVal(y, y.v.charge_power, "kW") : "—"}</span></li>`; }).join("");
+  const cmp = s.cars.map((c) => `<li><span>${esc(c.name)}</span><span class="hb"><i style="width:${(c.kwh / max) * 100}%"></i><i class="est" style="width:${(c.est / max) * 100}%"></i></span><b>${kwh(c.kwh + c.est)}</b></li>`).join("");
+  const how = { car: "car_how_car", power: "car_how_power", level: "car_how_level" };
+  const rows = s.rows.slice(0, 30).map((r) => `<tr><th>${esc(when(r.end, x.t))}</th><td>${esc(r.car)}</td><td>${r.from !== null && r.to !== null && r.from !== undefined ? `<bdi dir="ltr">${num(r.from, x.lang)}% → ${num(r.to, x.lang)}%</bdi>` : ""}</td><td><b>${r.kwh === null ? T(x, "car_na") : kwh(r.kwh)}</b></td><td>${r.how ? T(x, how[r.how]) : ""}</td>${price?.kwh ? `<td>${r.kwh === null ? "" : money(r.kwh)}</td>` : ""}</tr>`).join("");
+  return `${tile("car_c_today", s.today, s.todayEst)}${tile("car_c_month", s.month, s.monthEst)}<section class="ccard w"><h2>${T(x, "car_c_now")}</h2><ul class="cnow">${live}</ul></section><section class="ccard w"><h2>${T(x, "car_c_compare")}</h2><ul class="ccmp">${cmp}</ul>${s.monthEst ? `<p class="cnote"><i class="kest"></i>${T(x, "car_how_level")}</p>` : ""}</section>
+    <section class="ccard ctab w"><h2>${T(x, "car_c_history")}</h2>${rows ? `<div class="cscr"><table><tbody>${rows}</tbody></table></div>` : `<p class="cmiss">${T(x, "car_c_none_yet")}</p>`}</section><p class="cnote w">${T(x, price && !price.kwh ? "car_c_noprice" : "car_c_note")}</p>`;
+}
+
 export const quick = (x, icon, k, body, tab) => card("qk", `${ic(icon)}<h2>${T(x, k)}</h2><div>${body}</div>`, [tab, x.t(k)]);
 export const quickRow = (x) => {
   const ch = x.v.charging && quick(x, "plug", "car_charging", `${has(x.v.charging) ? T(x, x.v.charging.v ? "car_ch_on" : "car_ch_off") : miss(x, x.v.charging)}${!x.dark && has(x.v.charge_power) ? `<small dir="ltr">${num(x.v.charge_power.v, x.lang, 1)} kW</small>` : ""}`, "charge");
@@ -149,7 +196,9 @@ const docRow = (x, k, icon) => { const v = x.v[k]; return has(v) ? `<li>${ic(ico
 export function maint(x, all = false) {
   const s = x.v.service_left, brief = x.kind === "phone" && !all, sd = x.v.service_date;
   const sv = has(s) ? `<li>${ic("cal")}<span>${esc(x.t(s.v < 0 ? "car_service_late" : "car_service_left", { n: num(Math.abs(s.v), x.lang) }))}${has(sd) ? ` <small>(<bdi>${day(sd.v)}</bdi>)</small>` : ""}</span></li>` : docRow(x, "service_date", "cal");
-  return card("mnt", `<header>${box("wrench", "plain")}<h2>${T(x, "car_maint")}</h2></header><ul>${alertRows(x, all ? 9 : 1)}${sv}${brief ? "" : docRow(x, "licence_date", "doc") + docRow(x, "insurance_date", "shield")}</ul>`, all ? "" : ["maint", x.t("car_maint")]);
+  const none = (k) => x.ev && !all && (!x.v[k] || x.v[k].q === "unsupported");   // an electric car whose integration has no dates: no empty rows
+  const up = has(x.v.update_ready) && x.v.update_ready.v ? `<li>${ic("sync")}<span>${T(x, "car_update_now")}</span></li>` : "";
+  return card("mnt", `<header>${box("wrench", "plain")}<h2>${T(x, "car_maint")}</h2></header><ul>${alertRows(x, all ? 9 : 1)}${up}${none("service_date") && !has(s) ? "" : sv}${brief ? "" : (none("licence_date") ? "" : docRow(x, "licence_date", "doc")) + (none("insurance_date") ? "" : docRow(x, "insurance_date", "shield"))}</ul>`, all ? "" : ["maint", x.t("car_maint")]);
 }
 export const energy = (x) => {
   const cell = (k, u, icon) => (x.v[k] ? `<div>${x.dark ? "" : ic(icon)}<b>${has(x.v[k]) ? `<bdi>${num(x.v[k].v, x.lang, 1)}</bdi>` : miss(x, x.v[k])}</b><p>${has(x.v[k]) ? `${T(x, u)}<br>` : ""}(${T(x, `car_${k}`)})</p></div>` : "");
@@ -166,6 +215,7 @@ export function table(x, keys) {
     if (k === "charging") return T(x, v.v ? "car_ch_on" : "car_ch_off");
     if (["climate", "engine"].includes(k)) return T(x, v.v ? "car_on" : "car_offs");
     if (typeof v.v === "boolean") return T(x, v.v ? "car_yes" : "car_no");
+    if (["seat_l", "seat_r", "wheel_heat", "keeper"].includes(k)) return word(x, v.v);
     if (k === "charge_left") return esc(minutes(v.v, x.t));
     if (/_date$/.test(k)) return `<bdi>${day(v.v)}</bdi>`;
     return typeof v.v === "number" ? (u[v.u] && v.u !== "%" ? `<bdi>${esc(num(v.v, x.lang, 1))}</bdi> ${esc(u[v.u])}` : `<bdi dir="ltr">${esc(num(v.v, x.lang, 1))}${v.u === "%" || v.u === "°C" ? "" : " "}${esc(v.u || "")}</bdi>`) : esc(v.v);

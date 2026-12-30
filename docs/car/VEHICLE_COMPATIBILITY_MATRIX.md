@@ -82,3 +82,22 @@
 | smart | Community | [Smart #1/#3](https://github.com/DasBasti/SmartHashtag) | לא ידוע | MIT |
 | Voyah | Research Required, Manual Mapping | לא נחקר לעומק | - | - |
 | Denza | Research Required, Manual Mapping | לא נחקר לעומק | - | - |
+
+## What INFINITIX CAR 0.66.0 can show, by connection
+
+| | Chery Tiggo 8 PHEV | BYD Seal U EV | Tesla Model Y |
+|---|---|---|---|
+| Connection | Chery Connect, with iPointer for the battery | BYD Vehicle | Tesla Fleet, Teslemetry or Tessie |
+| Battery, electric range | with iPointer | yes | yes |
+| Fuel | yes | no fuel | no fuel |
+| Charging, time left | with iPointer | yes | yes |
+| Charging power, limit | no | no | yes |
+| 12V voltage | yes | no | no |
+| Tires, odometer, location | yes | yes | yes |
+| Lock, doors, windows | no | yes; single doors are off by default | yes |
+| Inside temperature, climate | no | yes | yes |
+| Software, sentry | no | yes (sentry if reported) | yes |
+| Asleep or awake | no | no | yes |
+| Tried with a real car | yes, reported by the owner | **no** | **no** |
+
+This comes from the source code of the integrations. A given car, year or country may report less; what is missing is hidden or named as missing. Tesla Fleet also needs a Tesla developer application, and Tesla charges for use above a monthly credit; its availability for cars in Israel was not confirmed.

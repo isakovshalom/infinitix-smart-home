@@ -218,3 +218,98 @@ async def test_a_byd_without_fuel_is_electric(hass, hub):
     await add(hub, {"make": "byd", "model": "Atto 3", "type": "ev", "device_id": device})
     v = hub.public()["vehicles"][0]["values"]
     assert "fuel" not in v and v["odometer"]["v"] == 100 and v["battery"]["q"] == "ok"
+
+
+TESLA = {
+    "sensor.vehicle_state_odometer": ("28712", "km"), "sensor.charge_state_battery_level": ("40", "%"), "sensor.charge_state_charging_state": ("disconnected", None), "sensor.charge_state_charge_energy_added": ("0", "kWh"),
+    "binary_sensor.state": ("on", None), "switch.vehicle_state_sentry_mode": ("on", None), "number.charge_state_charge_limit_soc": ("80", "%"), "select.climate_state_seat_heater_left": ("low", None),
+}
+
+
+def tesla(device, **more):
+    return {"make": "tesla", "model": "Model Y", "type": "ev", "device_id": device, **more}
+
+
+async def test_a_sleeping_tesla_keeps_the_time_it_fell_asleep(hass, hub, freezer):
+    device, ids = make(hass, "tesla_fleet", TESLA, "Model Y", "T2")
+    update = er.async_get(hass).async_get_or_create("update", "tesla_fleet", "T2-u", device_id=device, translation_key="vehicle_state_software_update_status")
+    hass.states.async_set(update.entity_id, "on", {"installed_version": "2026.44.3"})
+    climate = er.async_get(hass).async_get_or_create("climate", "tesla_fleet", "T2-c", device_id=device, translation_key="driver_temp")
+    hass.states.async_set(climate.entity_id, "off", {"preset_mode": "dog"})
+    await add(hub, tesla(device))
+    v = hub.public()["vehicles"][0]["values"]
+    assert (v["awake"]["v"], v["sentry"]["v"], v["charge_limit"]["v"], v["seat_l"]["v"], v["software"]["v"], v["update_ready"]["v"], v["keeper"]["v"]) == (True, True, 80, "low", "2026.44.3", True, "dog")
+    freezer.tick(timedelta(minutes=10))
+    hass.states.async_set(ids["binary_sensor.state"], "off")
+    slept = dt_util.utcnow().isoformat()
+    freezer.tick(timedelta(hours=2))
+    hass.states.async_set(ids["sensor.charge_state_battery_level"], "40", {"unit_of_measurement": "%"}, force_update=True)  # repeated while asleep
+    v = hub.public()["vehicles"][0]["values"]
+    assert v["battery"]["at"] == slept and v["battery"]["q"] == "ok" and v["awake"]["v"] is False
+    freezer.tick(timedelta(hours=5))
+    assert hub.public()["vehicles"][0]["values"]["battery"]["q"] == "stale"
+
+
+async def test_charges_measured_by_the_car_by_power_and_by_level(hass, hub, freezer):
+    device, ids = make(hass, "tesla_fleet", TESLA, "Model Y", "T3")
+    vid = await add(hub, tesla(device, capacity=75))
+    put = lambda key, value: hass.states.async_set(ids[key], value, {"unit_of_measurement": TESLA[key][1]} if TESLA[key][1] else {})  # noqa: E731
+
+    async def charge(added, level, how_long=1800):
+        put("sensor.charge_state_charging_state", "charging")
+        await tick(hass, freezer, 2)
+        if added:
+            put("sensor.charge_state_charge_energy_added", added)
+        put("sensor.charge_state_battery_level", level)
+        await tick(hass, freezer, how_long)
+        put("sensor.charge_state_charging_state", "stopped")
+        await tick(hass, freezer, 2)
+        return hub.data["charges"][vid][0]
+
+    row = await charge("12.5", "56")
+    assert (row["kwh"], row["how"], row["from"], row["to"]) == (12.5, "car", 40, 56)
+    hass.states.async_set("sensor.wallbox", "7.2", {"unit_of_measurement": "kW"})
+    await hub.async_save({**hub.data["vehicles"][0], "map": {"charge_power": "sensor.wallbox", "charge_energy": ""}})
+    row = await charge(None, "61")
+    assert row["how"] == "power" and 3.5 < row["kwh"] < 3.7
+    await hub.async_save({**hub.data["vehicles"][0], "map": {"charge_power": "", "charge_energy": ""}})
+    row = await charge(None, "71")
+    assert (row["kwh"], row["how"]) == (7.5, "level")
+    await hub.async_save({**hub.data["vehicles"][0], "capacity": None})
+    row = await charge(None, "75")
+    assert row["kwh"] is None and row["to"] == 75
+    assert len(hub.data["charges"][vid]) == 4
+    await charge(None, "75")  # plugged in and out, nothing charged
+    assert len(hub.data["charges"][vid]) == 4
+
+
+async def test_a_car_kept_for_some_people(hass, hub):
+    device, _ = make(hass, "tesla_fleet", TESLA, "Model Y", "T4")
+    a, b = "a" * 32, "b" * 32
+    await add(hub, tesla(device, viewers=[a, "junk"]))
+    assert hub.data["vehicles"][0]["viewers"] == [a]
+    assert len(hub.public(user_id=a)["vehicles"]) == 1 and hub.public(user_id=b)["vehicles"] == [] and len(hub.public()["vehicles"]) == 1
+
+
+async def test_no_command_can_be_sent(hass, hub):
+    """The controls are a list and nothing else: no websocket command for them, no service call in the module."""
+    import inspect
+
+    from custom_components.infinitix import vehicles, websocket_api
+
+    device, _ = make(hass, "tesla_fleet", {**TESLA, "lock.vehicle_state_locked": ("locked", None), "button.honk": ("unknown", None)}, "Model Y", "T5")
+    await add(hub, tesla(device))
+    c = hub.public()["vehicles"][0]["controls"]
+    assert c["enabled"] is False and {"lock", "horn", "sentry", "charge_limit"} <= set(c["could"])
+    assert "services.async_call" not in inspect.getsource(vehicles)
+    source = inspect.getsource(websocket_api)
+    assert {m.split('"')[0] for m in source.split("infinitix/car/")[1:]} == {"get", "subscribe", "admin", "preview", "save", "set"}
+
+
+async def test_the_byd_update_entity_has_no_key_of_its_own(hass, hub):
+    device, _ = make(hass, "byd_vehicle", {"sensor.elec_percent": ("64", "%")}, "BYD SEAL U EV", "B9")
+    update = er.async_get(hass).async_get_or_create("update", "byd_vehicle", "B9-u", device_id=device)
+    hass.states.async_set(update.entity_id, "off", {"installed_version": "1.4"})
+    await add(hub, {"make": "byd", "model": "Seal U EV", "type": "ev", "device_id": device})
+    v = hub.public()["vehicles"][0]["values"]
+    assert (v["software"]["v"], v["update_ready"]["v"]) == ("1.4", False)

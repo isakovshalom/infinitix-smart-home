@@ -53,8 +53,32 @@ test("the picture follows the model, and no car gets another model's picture", a
   const { pictureHTML, bodyOf } = await import("../../custom_components/infinitix/frontend/js/carpicture.js");
   const h = (make, model, color = "white", o = {}) => pictureHTML({ make, model, color, name: "<b>" }, { dark: true, wide: true, ...o });
   assert.match(h("chery", "Tiggo 8 PHEV"), /hero-tablet-dark\.webp/);
-  for (const c of [["chery", "Tiggo 8 PHEV", "blue"], ["chery", "Tiggo 7"], ["byd", "Tiggo 8"], ["byd", "Atto 3"], ["tesla", "Model Y"]]) { assert.match(h(...c), /<svg/); assert.doesNotMatch(h(...c), /webp|<b>/); }
+  for (const c of [["chery", "Tiggo 8 PHEV", "blue"], ["chery", "Tiggo 7"], ["byd", "Tiggo 8"], ["byd", "Atto 3"], ["byd", "Seal U DM-i", "silver"], ["byd", "Seal", "silver"], ["tesla", "Model Y", "red"], ["tesla", "Model 3"]]) { assert.match(h(...c), /<svg/); assert.doesNotMatch(h(...c), /webp|<b>/); }
+  for (const [m, n] of [["byd", "Seal U EV"], ["tesla", "Model Y Long Range"]]) assert.match(h(m, n), /<svg/);
   assert.match(h("chery", "Tiggo 8 PHEV", "white", { photo: "PHOTO" }), /PHOTO/);
   assert.deepEqual(["Seal", "Seal U DM-i", "Sealion 7", "Dolphin Surf", "Model 3", "Model Y", "Model S", "Han", "Atto 3", "Tiggo 4"].map(bodyOf), ["sedan", "suv", "suv", "hatch", "sedan", "suv", "sedan", "sedan", "suv", "suv"]);
   assert.notEqual(h("byd", "Atto 3", "blue"), h("byd", "Atto 3", "red"));
+});
+test("an electric car has no fuel card and hides what it does not report", () => {
+  const [chery, byd, tesla] = L.demoCars(), ctx = (c) => X(c.values, { car: c, ev: !c.values.fuel, kind: "wide" });
+  assert.equal(C.fuel(ctx(byd)), ""); assert.equal(C.fuel(ctx(tesla)), ""); assert.notEqual(C.fuel(ctx(chery)), "");
+  assert.deepEqual([byd.values.battery.v, byd.values.ev_range.v, byd.values.charge_left.v, tesla.values.battery.v, tesla.values.odometer.v, tesla.values.tire_rl.v], [82, 420, 84, 76, 28712, 41]);
+  assert.ok(!tesla.values.v12 && [chery, byd, tesla].every((c) => c.demo));
+  const h = C.status(X({ locked: ok(true), trunk: U, hood: U, doors_any: U, windows_any: U }, { ev: true })); assert.match(h, /נעול/); assert.doesNotMatch(h, /לא נתמך/);
+  assert.match(C.evCharge(ctx(byd)), /7\.2 kW/); assert.match(C.evCharge(ctx(tesla)), /לא מחובר/); assert.match(C.awake(ctx(tesla)), /ישן/);
+  assert.doesNotMatch(C.maint(ctx(tesla)), /לא נתמך|לא זמין/); assert.match(C.maint(ctx(tesla)), /עדכון תוכנה זמין/);
+});
+test("current flows to the car only while a fresh value says it is charging", () => {
+  assert.match(C.flow(X({ charging: ok(true) })), /cflow/); assert.equal(C.flow(X({ charging: ok(false) })), ""); assert.equal(C.flow(X({ charging: { ...ok(true), q: "stale" } })), ""); assert.equal(C.flow(X({ charging: U })), "");
+});
+test("remote controls are only listed, and every button is off", () => {
+  const h = C.controls(X({}, { car: { controls: { enabled: false, could: ["lock", "horn"] } } })); assert.equal((h.match(/<button/g) || []).length, 2); assert.equal((h.match(/disabled/g) || []).length, 2); assert.doesNotMatch(h, /data-act/);
+});
+test("charges: measured and estimated are never one number, and the month is the calendar month", () => {
+  const now = new Date(2026, 11, 30, 21), at = (d, m = 11) => new Date(2026, m, d, 8).toISOString(), row = (end, kwh, how) => ({ end, kwh, how });
+  const s = L.chargeStats([{ id: "a", name: "A", charges: [row(at(30), 5, "car"), row(at(2), 7, "power"), row(at(3), 10, "level"), row(at(30, 10), 99, "car"), row(at(4), null, null)] }], now);
+  assert.deepEqual([s.today, s.month, s.monthEst, s.unknown, s.rows.length], [5, 12, 10, 1, 5]); assert.equal(s.rows[0].end, at(30));
+});
+test("the order of the garage", () => {
+  assert.deepEqual(L.ordered([{ id: "a" }, { id: "b" }, { id: "c" }], ["c", "x"]).map((c) => c.id), ["c", "a", "b"]); assert.deepEqual(L.moved(["a", "b", "c"], "c", 0), ["c", "a", "b"]); assert.deepEqual(L.moved(["a", "b", "c"], "a", 1), ["b", "a", "c"]);
 });

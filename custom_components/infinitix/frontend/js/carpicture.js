@@ -3,8 +3,10 @@
 import { esc } from "./util.js";
 
 const file = (n) => new URL(`../brand/car/${n}`, import.meta.url).href;
-/** Supplied pictures.  To add a model: four files hero-<key>-{phone,tablet}-{dark,light}.webp and one line here. */
-export const PICTURES = [{ make: "chery", model: /^tiggo 8\b/i, colors: ["white", "silver"], key: "" }];
+/** Supplied pictures.  To add a model: front-<key>.webp and top-<key>.webp (the car alone, transparent) and one line here. */
+export const PICTURES = [
+  { make: "chery", model: /^tiggo 8\b/i, colors: ["white", "silver"] },   // its four hero pictures carry their own background
+];
 const BODY = { hatch: /dolphin|atto 1/i, sedan: /model [3s]\b|^seal(?! u)\b|\bhan\b|qin|arrizo/i };
 export const bodyOf = (model) => Object.keys(BODY).find((k) => BODY[k].test(model.trim())) || "suv";
 export const pictureOf = (car) => PICTURES.find((p) => p.make === car.make && p.model.test(car.model.trim()) && p.colors.includes(car.color));
@@ -34,6 +36,8 @@ export function drawing(car, dark) {
 export function pictureHTML(car, { dark, wide, photo }) {
   if (photo) return `<div class="cpic up">${photo}</div>`;
   const p = pictureOf(car);
-  if (p) return `<div class="cpic"><img src="${file(`hero-${p.key ? `${p.key}-` : ""}${wide ? "tablet" : "phone"}-${dark ? "dark" : "light"}.webp`)}" alt="${esc(car.name)}" draggable="false"></div>`;
+  if (p?.front) return `<div class="cpic cut"><img src="${file(`front-${p.front}.webp`)}" alt="${esc(car.name)}" draggable="false"></div>`;
+  if (p) return `<div class="cpic"><img src="${file(`hero-${wide ? "tablet" : "phone"}-${dark ? "dark" : "light"}.webp`)}" alt="${esc(car.name)}" draggable="false"></div>`;
   return `<div class="cpic draw">${drawing(car, dark)}</div>`;
 }
+export const topOf = (car) => file(`top-${pictureOf(car)?.front || "white"}.webp`);

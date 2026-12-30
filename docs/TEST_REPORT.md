@@ -1,8 +1,8 @@
 ## 0.66.0
 
-**Verified:** Python 306 and JS 154 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox) with a stand-in integration that creates entities with the BYD Vehicle keys, a BYD was found, added in Chrome through the five steps and shown on the page and the home tile. The keys were read from the source of hass-byd-vehicle 0.0.122-beta.1, where Israel is in the list of countries. The owner reported that adding his Chery worked with 0.65.0.
+**Verified:** Python 311 and JS 159 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox) a BYD and a Tesla from stand-in integrations, which create entities with the keys of BYD Vehicle and Tesla Fleet, were found, added in Chrome through the five steps and shown on the page and the home tile; the Tesla was shown asleep. In Chrome with demo cars: garage order by arrow and by dragging, opening a car, the swipe (it first went back in the browser's history; fixed), choosing who sees a car. BYD keys were read from the source of hass-byd-vehicle 0.0.122-beta.1, where Israel is in the list of countries. The owner reported that adding his Chery worked with 0.65.0.
 
-**Not verified:** a real BYD, the real BYD Vehicle integration, an Israeli BYD account, a hybrid BYD on screen.
+**Not verified:** a real BYD or Tesla, the real BYD Vehicle or Tesla integrations, an Israeli BYD or Tesla account, a hybrid BYD on screen, the charging history of a real charge (unit tests only), dragging on a touch screen (arrows are there for it), Russian on screen.
 
 ## 0.65.0
 

@@ -1491,7 +1491,11 @@ def _car_public(hass, connection, hub) -> dict[str, Any]:
     data = _manager(hass).data
     if not permissions.allowed(data, connection.user, "car"):
         return {"enabled": False, "demo": False, "vehicles": []}
-    return hub.public(permissions.allowed(data, connection.user, "car_location"))
+    out = hub.public(permissions.allowed(data, connection.user, "car_location"), None if _is_manager(hass, connection) or connection.user.is_admin else connection.user.id)
+    if permissions.allowed(data, connection.user, "finance"):  # what a charge costs is money information
+        tariff = energy_guard.valid_tariff(data.get("energy_tariff"))
+        out["price"] = {"kwh": tariff["price"], "currency": tariff["currency"]}
+    return out
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/car/get"})

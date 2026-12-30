@@ -13,18 +13,21 @@ from typing import Any
 KEYS: dict[str, str] = {
     "battery": "pct", "ev_range": "km", "fuel": "pct", "fuel_range": "km", "total_range": "km", "odometer": "km", "speed": "kph",
     "charging": "charging", "charge_state": "text", "charge_power": "kw", "charge_left": "min", "charge_energy": "kwh", "charge_volt": "v", "charge_amp": "a", "plugged": "bool",
+    "charge_limit": "pct", "port_open": "open", "capacity_left": "kwh",
     "v12": "v", "engine": "bool", "power_on": "bool", "locked": "locked",
     "door_fl": "open", "door_fr": "open", "door_rl": "open", "door_rr": "open", "window_fl": "open", "window_fr": "open", "window_rl": "open", "window_rr": "open", "trunk": "open", "hood": "open",
     "doors_any": "open", "windows_any": "open",  # one answer for all of them, from a car that does not tell which
     "tire_fl": "psi", "tire_fr": "psi", "tire_rl": "psi", "tire_rr": "psi", "tire_warn": "bool",
     "temp_in": "temp", "temp_out": "temp", "temp_set": "temp", "climate": "climate",
     "location": "location", "dist_today": "km", "dist_month": "km", "last_trip": "time", "cons_kwh": "num", "cons_l": "num",
+    "awake": "bool", "shift": "text", "sentry": "bool", "keeper": "preset", "cabin_protect": "climate", "seat_l": "level", "seat_r": "level", "wheel_heat": "level", "software": "version", "update_ready": "update",
     "service_date": "date", "licence_date": "date", "insurance_date": "date",
 }
 # What a person may point to an entity of their own (a wall charger's meter, for example).
 DOMAINS: dict[str, tuple[str, ...]] = {
-    "pct": ("sensor",), "km": ("sensor",), "kph": ("sensor",), "text": ("sensor",), "kw": ("sensor",), "min": ("sensor",), "kwh": ("sensor",), "v": ("sensor",), "a": ("sensor",),
-    "psi": ("sensor",), "temp": ("sensor",), "date": ("sensor",), "time": ("sensor",), "num": ("sensor",), "bool": ("binary_sensor",), "charging": ("binary_sensor", "sensor"),
+    "pct": ("sensor", "number"), "km": ("sensor",), "kph": ("sensor",), "text": ("sensor",), "kw": ("sensor",), "min": ("sensor",), "kwh": ("sensor",), "v": ("sensor",), "a": ("sensor",),
+    "psi": ("sensor",), "temp": ("sensor",), "date": ("sensor",), "time": ("sensor",), "num": ("sensor",), "bool": ("binary_sensor", "switch"),
+    "level": ("select", "switch"), "version": ("update", "sensor"), "update": ("update",), "preset": ("climate",), "charging": ("binary_sensor", "sensor"),
     "open": ("binary_sensor", "cover"), "locked": ("lock", "binary_sensor"), "climate": ("climate", "binary_sensor"), "location": ("device_tracker",),
 }
 
@@ -40,7 +43,13 @@ _TESLA: dict[str, tuple[str, ...]] = {
     "tire_fl": ("sensor.vehicle_state_tpms_pressure_fl",), "tire_fr": ("sensor.vehicle_state_tpms_pressure_fr",), "tire_rl": ("sensor.vehicle_state_tpms_pressure_rl",), "tire_rr": ("sensor.vehicle_state_tpms_pressure_rr",),
     "temp_in": ("sensor.climate_state_inside_temp",), "temp_out": ("sensor.climate_state_outside_temp",), "temp_set": ("sensor.climate_state_driver_temp_setting",),
     "climate": ("climate.driver_temp", "climate.primary"), "location": ("device_tracker.location",),
+    "charge_limit": ("number.charge_state_charge_limit_soc",), "port_open": ("cover.charge_state_charge_port_door_open", "binary_sensor.charge_state_charge_port_door_open"), "capacity_left": ("sensor.charge_state_energy_remaining",),
+    "awake": ("binary_sensor.state",), "shift": ("sensor.drive_state_shift_state",), "sentry": ("switch.vehicle_state_sentry_mode",), "keeper": ("climate.driver_temp", "climate.primary"), "cabin_protect": ("climate.climate_state_cabin_overheat_protection",),
+    "seat_l": ("select.climate_state_seat_heater_left",), "seat_r": ("select.climate_state_seat_heater_right",), "wheel_heat": ("select.climate_state_steering_wheel_heat_level", "switch.climate_state_steering_wheel_heater"),
+    "software": ("update.vehicle_state_software_update_status", "update.update"), "update_ready": ("update.vehicle_state_software_update_status", "update.update"),
 }
+# A sleeping Tesla is not woken for data: its integration repeats the last values, so they are as old as the moment it fell asleep.
+_TESLA_TIME: dict[str, Any] = {"asleep": "binary_sensor.state", "stale_hours": 6}
 
 # platform (integration domain) -> profile
 PLATFORMS: dict[str, dict[str, Any]] = {
@@ -56,9 +65,9 @@ PLATFORMS: dict[str, dict[str, Any]] = {
             "service_date": ("sensor.next_service",), "licence_date": ("sensor.licence_date",), "insurance_date": ("sensor.insurance_date",),
         },
     },
-    "tesla_fleet": {"make": "tesla", "name": "Tesla Fleet", "url": "https://www.home-assistant.io/integrations/tesla_fleet/", "map": _TESLA},
-    "teslemetry": {"make": "tesla", "name": "Teslemetry", "url": "https://www.home-assistant.io/integrations/teslemetry/", "map": _TESLA},
-    "tessie": {"make": "tesla", "name": "Tessie", "url": "https://www.home-assistant.io/integrations/tessie/", "map": _TESLA},
+    "tesla_fleet": {"make": "tesla", "name": "Tesla Fleet", "url": "https://www.home-assistant.io/integrations/tesla_fleet/", **_TESLA_TIME, "map": _TESLA},
+    "teslemetry": {"make": "tesla", "name": "Teslemetry", "url": "https://www.home-assistant.io/integrations/teslemetry/", **_TESLA_TIME, "map": _TESLA},
+    "tessie": {"make": "tesla", "name": "Tessie", "url": "https://www.home-assistant.io/integrations/tessie/", **_TESLA_TIME, "map": _TESLA},
     "byd_vehicle": {
         "make": "byd", "name": "BYD Vehicle", "url": "https://github.com/jkaberg/hass-byd-vehicle",
         # While the car sleeps this integration repeats the last reading, so the time comes from the car's own report, and a
@@ -74,18 +83,27 @@ PLATFORMS: dict[str, dict[str, Any]] = {
             "tire_fl": ("sensor.left_front_tire_pressure",), "tire_fr": ("sensor.right_front_tire_pressure",), "tire_rl": ("sensor.left_rear_tire_pressure",), "tire_rr": ("sensor.right_rear_tire_pressure",), "tire_warn": ("binary_sensor.tirepressure_system",),
             "temp_in": ("sensor.temp_in_car",), "temp_out": ("sensor.temp_out_car",), "climate": ("binary_sensor.ac_running", "climate.climate"), "location": ("device_tracker.location",),
             "cons_kwh": ("sensor.last_50km_avg_ev_consumption",), "cons_l": ("sensor.last_50km_avg_fuel_consumption",),
+            "sentry": ("binary_sensor.sentry_status",), "software": ("update.firmware", "update.None"), "update_ready": ("update.firmware", "update.None"),
         },
     },
 }
 
 MAKES: dict[str, dict[str, Any]] = {
-    "chery": {"name": "Chery", "types": ("petrol", "phev", "ev"), "models": ("Tiggo 8 PHEV", "Tiggo 8", "Tiggo 7 PHEV", "Tiggo 7", "Tiggo 4")},
-    "tesla": {"name": "Tesla", "types": ("ev",), "models": ("Model 3", "Model Y", "Model S", "Model X")},
-    "byd": {"name": "BYD", "types": ("ev", "phev"), "models": ("Atto 3", "Atto 2", "Dolphin Surf", "Dolphin", "Sealion 7", "Sealion 6", "Seal U DM-i", "Seal U", "Seal 6 DM-i", "Seal", "Tang", "Han")},
+    "chery": {"name": "Chery", "types": ("petrol", "phev", "ev"), "models": ("Tiggo 8 PHEV", "Tiggo 8", "Tiggo 7 PHEV", "Tiggo 7", "Tiggo 9", "Tiggo 4")},
+    "tesla": {"name": "Tesla", "types": ("ev",), "models": ("Model Y Long Range", "Model Y", "Model 3", "Model S", "Model X", "Cybertruck")},
+    "byd": {"name": "BYD", "types": ("ev", "phev"), "models": ("Atto 3", "Atto 2", "Dolphin Surf", "Dolphin", "Sealion 7", "Sealion 6", "Seal U DM-i", "Seal U EV", "Seal U", "Seal 6 DM-i", "Seal", "Tang", "Han")},
 }
+# Remote controls: what a make could do one day, by the entity that would do it.  This is only a list.  Nothing in INFINITIX
+# reads it to act, there is no command for it, and it stays so until a control was approved and tried on a real car.
+CONTROLS: dict[str, tuple[str, ...]] = {
+    "lock": ("lock.vehicle_state_locked", "lock.lock"), "climate": ("climate.driver_temp", "climate.primary", "climate.climate"), "seat_heat": ("select.climate_state_seat_heater_left",),
+    "charge": ("switch.charge_state_charging_state",), "charge_limit": ("number.charge_state_charge_limit_soc",), "charge_port": ("cover.charge_state_charge_port_door_open",),
+    "sentry": ("switch.vehicle_state_sentry_mode",), "lights": ("button.flash_lights",), "horn": ("button.honk",),
+}
+CONTROLS_ENABLED = False
 TYPES = ("ev", "phev", "petrol")
 # Values that a car of this type cannot have; they are left out instead of shown as missing.
 NOT_FOR: dict[str, tuple[str, ...]] = {
     "ev": ("fuel", "fuel_range", "cons_l", "engine"), "phev": (),
-    "petrol": ("battery", "ev_range", "charging", "charge_state", "charge_power", "charge_left", "charge_energy", "charge_volt", "charge_amp", "plugged", "cons_kwh"),
+    "petrol": ("battery", "ev_range", "charging", "charge_state", "charge_power", "charge_left", "charge_energy", "charge_volt", "charge_amp", "plugged", "cons_kwh", "charge_limit", "port_open", "capacity_left"),
 }

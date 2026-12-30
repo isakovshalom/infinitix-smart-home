@@ -13,4 +13,7 @@ The menu is on the left in every language; the text inside the cards follows the
 
 Pages: overview, status, charging, location and trips, maintenance, energy, automations (phone alerts), settings (pressure unit, look, link to managing cars).
 
+Electric cars (0.66.0, from the owner's BYD and Tesla reference): no fuel and no total range card; a card for charging; the car in the middle on a phone; five entries in the bottom bar. A Tesla shows asleep or awake and sentry mode where others show 12V. The light tablet of BYD and Tesla had no reference and follows the light Chery tablet. The Chery arrangement was not changed.
+Garage: a card per car, opened by a tap; order by dragging or by arrows, the first one is the main car; saved on that device. A swipe on the car's picture goes to the next car. Charging centre: all cars, today, this month, cost, comparison, history.
+
 Rules: display only, no command is ever sent to a car. A missing value is a word (not supported, not set up, waiting for data, disconnected, hidden), never a zero. A value older than 60 minutes gets a clock mark, is never green and never raises an alert.

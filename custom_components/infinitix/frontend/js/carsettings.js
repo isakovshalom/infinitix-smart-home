@@ -7,8 +7,8 @@ import { loadCar } from "./car.js";
 
 const S = (app) => (app._cs ||= { data: null, draft: null, step: 1, preview: null, all: false });
 const STEPS = 5;
-const blank = () => ({ make: "", model: "", year: new Date().getFullYear(), type: "", name: "", color: "white", device_id: null, map: {}, tire: { front: null, rear: null, tolerance: 3 }, docs: {}, alerts: {}, track: true });
-const pick = (c) => JSON.parse(JSON.stringify({ id: c.id, make: c.make, model: c.model, year: c.year, type: c.type, name: c.name, color: c.color, device_id: c.device_id, map: c.map, tire: c.tire, docs: c.docs, alerts: c.alerts, track: c.track }));
+const blank = () => ({ make: "", model: "", year: new Date().getFullYear(), type: "", name: "", color: "white", device_id: null, map: {}, tire: { front: null, rear: null, tolerance: 3 }, docs: {}, alerts: {}, track: true, capacity: null, viewers: null });
+const pick = (c) => JSON.parse(JSON.stringify({ id: c.id, make: c.make, model: c.model, year: c.year, type: c.type, name: c.name, color: c.color, device_id: c.device_id, map: c.map, tire: c.tire, docs: c.docs, alerts: c.alerts, track: c.track, capacity: c.capacity, viewers: c.viewers }));
 
 async function load(app) {
   const s = S(app);
@@ -40,7 +40,8 @@ const STEP = {
       ${field(t("cs_year"), input("year", d.year, 'type="number" min="1990" max="2100" inputmode="numeric"'))}
       ${m.types.length > 1 ? field(t("cs_type"), sel("cs-f", m.types.map((x) => [x, t(`cs_ty_${x}`)]), d.type, 'data-f="type"')) : ""}
       ${field(t("cs_name"), input("name", d.name, 'maxlength="40"'))}
-      ${field(t("cs_color"), sel("cs-f", s.data.colors.map((c) => [c, t(`cs_col_${c}`)]), d.color, 'data-f="color"'))}</div>
+      ${field(t("cs_color"), sel("cs-f", s.data.colors.map((c) => [c, t(`cs_col_${c}`)]), d.color, 'data-f="color"'))}
+      ${d.type !== "petrol" ? field(t("cs_capacity"), input("capacity", d.capacity, 'type="number" min="5" max="250" step="0.1" inputmode="decimal"'), t("cs_capacity_d")) : ""}</div><p class="muted small">${esc(t("cs_models_d"))}</p>
       <h3>${esc(t("car_tires"))}</h3><p class="muted small">${esc(t("cs_tire_d"))}</p><div class="cs-form">
       ${field(t("cs_tire_f"), input("tire.front", d.tire.front, 'type="number" min="15" max="80" step="0.5" inputmode="decimal"'))}${field(t("cs_tire_r"), input("tire.rear", d.tire.rear, 'type="number" min="15" max="80" step="0.5" inputmode="decimal"'))}${field(t("cs_tire_tol"), input("tire.tolerance", d.tire.tolerance, 'type="number" min="1" max="15" step="0.5" inputmode="decimal"'))}</div>`;
   },
@@ -60,6 +61,7 @@ const STEP = {
     return `<p class="muted small">${esc(t("cs_dates_d"))}</p><div class="cs-form">${["service_date", "licence_date", "insurance_date"].map((k) => field(t(`car_${k}`), input(`docs.${k}`, d.docs[k], 'type="date"'))).join("")}${field(t("cs_service_km"), input("docs.service_km", d.docs.service_km, 'type="number" min="0" inputmode="numeric"'))}</div>
       <h3>${esc(t("car_location"))}</h3>${check("track", d.track, t("cs_track"), t("cs_track_d"))}
       <h3>${esc(t("cs_alerts"))}</h3><p class="muted small">${esc(t("car_auto_note"))}</p>${s.data.alerts.filter((k) => !(d.type === "ev" && k === "low_fuel") && !(d.type === "petrol" && ["low_battery", "charge_done"].includes(k))).map((k) => check(`alerts.${k}`, d.alerts[k] !== false, t(`car_n_${k}`))).join("")}
+      <h3>${esc(t("cs_viewers"))}</h3>${check("viewers", d.viewers === null, t("cs_viewers_all"), t("cs_viewers_d"))}${d.viewers === null ? "" : (s.users || []).filter((x) => !x.is_admin).map((x) => check(`@${x.id}`, d.viewers.includes(x.id), x.name || x.id)).join("") || `<p class="muted">${esc(t("cs_viewers_none"))}</p>`}
       <p class="note">${esc(t("cs_perm"))}</p>`;
   },
 };
@@ -71,6 +73,7 @@ function text(app, k, v) {
   if (k === "doors_any" || k === "windows_any") return t(v.v ? "car_open_some" : "car_none_open");
   if (typeof v.v === "boolean") return /^(door|window)_|trunk|hood/.test(k) ? t(v.v ? "car_open" : "car_closed") : t(v.v ? "car_yes" : "car_no");
   if (k === "charge_left") return minutes(v.v, t);
+  if (["seat_l", "seat_r", "wheel_heat", "keeper"].includes(k)) return ["off", "low", "medium", "high", "on", "auto", "dog", "camp", "keep"].includes(v.v) ? t(`car_lv_${v.v}`) : v.v;
   if (/_date$|last_trip/.test(k)) return day(v.v);
   if (v.u === "psi") { const p = pressure(v.v, "psi"); return `${p.n} ${p.u}`; }
   return typeof v.v === "number" ? `${num(v.v, lang, 1)} ${v.u || ""}` : v.v;
@@ -116,11 +119,13 @@ export async function carSettingsAct(app, act, el) {
   if (act === "cs-f") {
     const f = el.dataset.f, v = el.type === "checkbox" ? el.checked : el.type === "number" ? (el.value === "" ? null : Number(el.value)) : el.value;
     if (f[0] === "!") return set(app, { [f.slice(1)]: v });
+    if (f === "viewers") { d.viewers = v ? null : []; if (!v && !s.users) { try { s.users = (await app.callWS({ type: "infinitix/permissions/get" })).users || []; } catch { s.users = []; } } return app.render(); }
+    if (f[0] === "@") { d.viewers = v ? [...d.viewers, f.slice(1)] : d.viewers.filter((x) => x !== f.slice(1)); return undefined; }
     if (f.includes(".")) { const [a, b] = f.split("."); d[a][b] = v === "" ? null : v; } else d[f] = v;
     return undefined;   // the field keeps what was typed; nothing else on this step depends on it
   }
   if (act === "cs-add") { s.draft = blank(); s.edit = false; s.step = 1; s.preview = null; s.all = false; load(app); }
-  else if (act === "cs-edit") { s.draft = pick(s.data.vehicles.find((c) => c.id === el.dataset.id)); s.edit = true; s.step = 3; s.preview = null; s.all = false; }
+  else if (act === "cs-edit") { if (!s.users) app.callWS({ type: "infinitix/permissions/get" }).then((r) => { s.users = r.users || []; }).catch(() => {}); s.draft = pick(s.data.vehicles.find((c) => c.id === el.dataset.id)); s.edit = true; s.step = 3; s.preview = null; s.all = false; }
   else if (act === "cs-make") { d.make = el.dataset.make; d.type = d.make === "chery" ? "phev" : s.data.makes[d.make].types[0]; d.model = ""; d.device_id = null; d.map = {}; s.step = 2; }
   else if (act === "cs-recheck") return load(app);
   else if (act === "cs-device") {

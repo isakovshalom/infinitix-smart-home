@@ -11,10 +11,12 @@ All local, in `frontend/brand/car/` (about 125 KB together). Cut from the four r
 
 The pictures show a Chery car with the maker's badge on it. The owner confirmed on 30 December 2026 that he has the right to publish them.
 
+BYD Seal U EV and Tesla Model Y pictures exist but are not in this repository, because the right to publish them is not confirmed. Until then these cars are drawn.
+
 Missing, needed from the owner:
-1. Chery and Tesla logo files with permission to use them. Until then the maker's name is written as text.
+1. Chery, BYD and Tesla logo files with permission to use them. Until then the maker's name is written as text.
 2. The INFINITIX logo with the tagline as one file. Now: the existing logo, with the tagline as text under it.
-3. Pictures of other cars and colours (Tesla, other Chery models). Until then a neutral drawing is shown; a photo can be uploaded per car.
+3. Pictures of other cars and colours (larger BYD and Tesla pictures, other models). Until then a neutral drawing is shown; a photo can be uploaded per car.
 
 ## A picture for another model
 

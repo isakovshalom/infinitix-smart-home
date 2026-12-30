@@ -226,7 +226,7 @@ function makeHass() {
           { id: "u1", name: "דנה כהן", is_admin: true, active: true, overrides: {}, effective: { scan: true, finance: true, voice: true } },
           ...[["u2", "יוסי כהן"], ["u3", "נועה כהן"]].map(([id, name]) => ({ id, name, is_admin: false, active: true, overrides: PERMS.users[id] || {}, effective: { ...PERMS.defaults, ...(PERMS.users[id] || {}) } }))] } : { mine: { scan: true, finance: false, voice: true }, keys: ["scan", "finance", "voice"] };
         case "infinitix/permissions/set": { if (msg.defaults) Object.assign(PERMS.defaults, msg.defaults); if (msg.user_id) { if (msg.perms) PERMS.users[msg.user_id] = msg.perms; else delete PERMS.users[msg.user_id]; } return { defaults: PERMS.defaults, users: PERMS.users }; }
-        case "infinitix/car/get": return { enabled: CAR.enabled, demo: CAR.demo, vehicles: [] };
+        case "infinitix/car/get": return { enabled: CAR.enabled, demo: CAR.demo, vehicles: [], price: { kwh: 0.64, currency: "₪" } };
         case "infinitix/car/admin": return clone(CAR);
         case "infinitix/car/set": { for (const k of ["enabled", "demo"]) if (k in msg) CAR[k] = msg[k]; if (msg.forget) CAR.vehicles = CAR.vehicles.filter((c) => c.id !== msg.forget); return clone(CAR); }
         case "infinitix/car/preview": return { values: { odometer: { v: 12458, u: "km", q: "ok", src: "Chery Connect" }, fuel: { v: 65, u: "%", q: "ok", src: "Chery Connect" }, locked: { q: "unsupported" } }, auto: { odometer: "sensor.a", fuel: "sensor.b" } };

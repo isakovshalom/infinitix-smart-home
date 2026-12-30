@@ -9,6 +9,11 @@ source of truth is the `VERSION` file. Detailed verification notes per version a
 - For a BYD the time shown is the time of the car's own report, because that integration repeats the last reading while the car sleeps.
 - The picture follows the car: an uploaded picture, else a supplied picture of that model, else a drawing of its body type (SUV, saloon, hatchback) in its colour. No car is shown with the picture of another model.
 - When a car gives one answer for all doors, the page says "nothing reported open" and does not call them closed.
+- New design for electric cars, with BYD Seal U EV and Tesla Model Y: no fuel card, a charging card, and for a Tesla asleep or awake, sentry mode, charge limit, seat heating and software. A sleeping Tesla is not woken.
+- Garage: all cars on one page, order by dragging or arrows, a main car, a swipe between cars.
+- Charging centre: charging now, energy and cost today and this month, a comparison and a history. Measured and estimated energy are kept apart. The history starts when the car is added.
+- A car can be shown to chosen people only. Administrators always see it.
+- Remote controls are listed as "off in this version". No command can be sent.
 
 ## 0.65.0
 

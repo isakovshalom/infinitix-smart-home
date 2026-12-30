@@ -55,6 +55,29 @@ export function connection(car) {
 }
 
 
+/** Charges of one month (and of today) for a list of cars.  Measured energy and estimates are never added together. */
+export function chargeStats(cars, now = new Date()) {
+  const month = (d) => d.getFullYear() * 12 + d.getMonth(), out = { today: 0, month: 0, todayEst: 0, monthEst: 0, unknown: 0, cars: [], rows: [] };
+  for (const c of cars) {
+    const one = { id: c.id, name: c.name, kwh: 0, est: 0 };
+    for (const r of c.charges || []) {
+      const d = new Date(r.end);
+      out.rows.push({ ...r, car: c.name });
+      if (month(d) !== month(now)) continue;
+      if (r.kwh === null || r.kwh === undefined) { out.unknown++; continue; }
+      const est = r.how === "level";
+      one[est ? "est" : "kwh"] += r.kwh; out[est ? "monthEst" : "month"] += r.kwh;
+      if (sameDay(d, now)) out[est ? "todayEst" : "today"] += r.kwh;
+    }
+    out.cars.push(one);
+  }
+  out.rows.sort((a, b) => (a.end < b.end ? 1 : -1));
+  return out;
+}
+/** The order of the garage is this device's own; the first car is the main one.  New cars go to the end. */
+export const ordered = (cars, order) => { const at = (c) => { const i = order.indexOf(c.id); return i < 0 ? order.length : i; }; return [...cars].sort((a, b) => at(a) - at(b)); };
+export function moved(ids, id, to) { const rest = ids.filter((x) => x !== id); rest.splice(Math.max(0, Math.min(rest.length, to)), 0, id); return rest; }
+
 /** The demonstration car.  It never mixes with real entities and is always marked on the page. */
 export function demoCar(now = new Date()) {
   const at = new Date(now); at.setMinutes(at.getMinutes() - 1);
@@ -73,5 +96,29 @@ export function demoCar(now = new Date()) {
     id: "demo", demo: true, make: "chery", make_name: "Chery", model: "Tiggo 8 PHEV", year: 2026, type: "phev", name: "צ׳רי טיגו 8 PHEV", color: "white", track: true, tire: { front: 34, rear: 34, tolerance: 3 },
     values, alerts: [], notify: {}, updated: iso, v12_entity: null, connections: [{ name: "Chery Connect", state: "ok" }, { name: "iPointer", state: "ok" }],
     trips: [trip(1, 18, 37, 42.7, 58, "not_home", "home"), trip(2, 8, 21, 36.1, 51, "home", "not_home"), trip(3, 17, 5, 68.9, 72, "not_home", "home")],
+    charges: demoCharges(now, [[1, 9.6, "power"], [4, 11.2, "power"]]), controls: { enabled: false, could: [] },
   };
+}
+const demoCharges = (now, list) => list.map(([back, kwh, how]) => { const s = new Date(now); s.setDate(s.getDate() - back); s.setHours(back ? 22 : 1, 10, 0, 0); return { start: s.toISOString(), end: new Date(+s + kwh * 5e5).toISOString(), kwh, how, from: 30, to: 80 }; });
+/** One demonstration car of each make, with the numbers of the design brief. */
+export function demoCars(now = new Date()) {
+  const chery = demoCar(now), iso = chery.updated;
+  const make = (src, base, o, drop) => {
+    const V = (v, u = "", from = src, more = {}) => ({ v, u, src: from, q: "ok", at: iso, ...more }), values = {};
+    for (const [k, v] of Object.entries(chery.values)) if (!["fuel", "fuel_range", "cons_l", "engine", ...drop].includes(k)) values[k] = has(v) && !["calc", "manual"].includes(v.src) ? { ...v, src } : v;
+    return { ...chery, type: "ev", ...base, connections: [{ name: src, state: "ok" }], values: Object.assign(values, o(V)) };
+  };
+  const tires = (V, a) => Object.fromEntries(WHEELS.map((w, i) => [`tire_${w}`, V(a[i], "psi", undefined, { st: "ok" })]));
+  const byd = make("BYD Vehicle", { id: "demo-byd", make: "byd", make_name: "BYD", model: "Seal U EV", name: "BYD Seal U EV", color: "silver", charges: demoCharges(now, [[0, 8.4, "power"], [2, 31.5, "power"], [6, 24.1, "level"]]) }, (V) => ({
+    ...tires(V, [34, 34, 33, 34]), battery: V(82, "%"), ev_range: V(420, "km"), total_range: V(420, "km", "calc"), odometer: V(12458, "km"), charging: V(true), plugged: V(true), charge_power: V(7.2, "kW"), charge_left: V(84, "min"),
+    temp_in: V(23, "°C"), temp_out: V(31, "°C"), cons_kwh: V(16.8), v12: V(12.8, "V"),
+  }), []);
+  const tesla = make("Tesla Fleet", { id: "demo-tesla", make: "tesla", make_name: "Tesla", model: "Model Y Long Range", name: "Tesla Model Y", color: "white", tire: { front: 42, rear: 42, tolerance: 3 }, charges: demoCharges(now, [[3, 38.2, "car"], [9, 41.7, "car"]]),
+    controls: { enabled: false, could: ["lock", "climate", "seat_heat", "charge", "charge_limit", "charge_port", "sentry", "lights", "horn"] } }, (V) => ({
+    ...tires(V, [42, 42, 41, 42]), battery: V(76, "%"), ev_range: V(441, "km"), total_range: V(441, "km", "calc"), odometer: V(28712, "km"), charging: V(false), plugged: V(false), charge_power: V(0, "kW"), charge_limit: V(80, "%"), port_open: V(false),
+    temp_in: V(22, "°C"), temp_out: V(30, "°C"), cons_kwh: V(15.2), awake: V(false), sentry: V(true), keeper: V("off"), cabin_protect: V(true), seat_l: V("off"), seat_r: V("off"), wheel_heat: V("off"), software: V("2026.44.3"), update_ready: V(true),
+    location: V({ lat: 32.07, lon: 34.82, zone: "not_home", address: "רמת גן", demo: true }),
+  }), ["v12", "service_left", "service_date", "licence_date", "insurance_date"]);
+  byd.trips = byd.trips.map((r, i) => ({ ...r, km: [42.7, 36.1, 68.9][i] })); tesla.trips = tesla.trips.map((r, i) => ({ ...r, km: [53.4, 47.8, 62.1][i] }));
+  return [chery, byd, tesla];
 }

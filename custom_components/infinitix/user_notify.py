@@ -90,16 +90,17 @@ def recipients(
     category: str,
     exclude_user: str | None = None,
     urgent: bool = False,
+    only: set[str] | None = None,
 ) -> list[str]:
     """notify.<service> names of every phone whose owner switched ``category`` on and whose own rule allows it now.
 
-    ``urgent`` alerts (alarm going off, smoke, leak) ignore schedules, conditions and pauses.
+    ``only``: nobody but these people.  ``urgent`` alerts (alarm going off, smoke, leak) ignore schedules, conditions and pauses.
     """
     out: list[str] = []
     now = dt_util.now()
     last = hass.data.setdefault("infinitix_notify_last", {})
     for user_id, conf in (data.get("user_notify") or {}).items():
-        if user_id == exclude_user or not conf.get("categories", {}).get(category):
+        if user_id == exclude_user or (only is not None and user_id not in only) or not conf.get("categories", {}).get(category):
             continue
         if not urgent:
             rule = {**DEFAULT_RULE, **((conf.get("rules") or {}).get(category) or {})}

@@ -22,13 +22,15 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DistanceConverter, DurationConverter, EnergyConverter, PowerConverter, PressureConverter, SpeedConverter, TemperatureConverter
 
 from .user_notify import async_send, recipients
-from .vehicle_profiles import DOMAINS, KEYS, MAKES, NOT_FOR, PLATFORMS, TYPES
+from .vehicle_profiles import CONTROLS, CONTROLS_ENABLED, DOMAINS, KEYS, MAKES, NOT_FOR, PLATFORMS, TYPES
 
 _LOGGER = logging.getLogger(__name__)
 
 STORE_KEY = "infinitix.vehicles"
 MAX_VEHICLES = 8
 MAX_TRIPS = 60
+MAX_CHARGES = 120
+USER_RE = re.compile(r"[0-9a-f]{32}")
 STALE = timedelta(minutes=60)  # the slowest known integration reports every 10 minutes
 SOON_DAYS = 30
 ID_RE = re.compile(r"[0-9a-f]{8}")
@@ -94,6 +96,9 @@ def valid_vehicle(raw: Any) -> dict[str, Any]:
         "docs": {d: _day(docs.get(d)) for d in DOCS} | {"service_km": _num(docs.get("service_km"), 0, 2_000_000)},
         "alerts": {a: alerts.get(a) is not False for a in ALERTS},
         "track": raw.get("track") is not False,
+        "capacity": _num(raw.get("capacity"), 5, 250),
+        # None: everybody with the car permission; a list: only these people (administrators always)
+        "viewers": sorted({u for u in raw["viewers"] if isinstance(u, str) and USER_RE.fullmatch(u)})[:50] if isinstance(raw.get("viewers"), list) else None,
     }
 
 
@@ -108,8 +113,12 @@ def valid(raw: Any) -> dict[str, Any]:
         if car["id"] not in seen and len(cars) < MAX_VEHICLES:
             seen.add(car["id"])
             cars.append(car)
-    trips = raw.get("trips") if isinstance(raw.get("trips"), dict) else {}
-    return {"enabled": raw.get("enabled") is True, "demo": raw.get("demo") is True, "vehicles": cars, "trips": {k: [t for t in v if isinstance(t, dict)][:MAX_TRIPS] for k, v in trips.items() if k in seen and isinstance(v, list)}}
+
+    def history(name: str, limit: int) -> dict[str, list[dict[str, Any]]]:
+        rows = raw.get(name) if isinstance(raw.get(name), dict) else {}
+        return {k: [t for t in v if isinstance(t, dict)][:limit] for k, v in rows.items() if k in seen and isinstance(v, list)}
+
+    return {"enabled": raw.get("enabled") is True, "demo": raw.get("demo") is True, "vehicles": cars, "trips": history("trips", MAX_TRIPS), "charges": history("charges", MAX_CHARGES)}
 
 
 def _normal(kind: str, st: State) -> Any:
@@ -121,14 +130,22 @@ def _normal(kind: str, st: State) -> Any:
             return None
         address = st.attributes.get("address")
         return {"lat": lat, "lon": lon, "acc": st.attributes.get("gps_accuracy"), "zone": s, "address": address if isinstance(address, str) and address else None}
-    if kind in ("bool", "open", "locked", "climate", "charging"):
+    if kind == "version":
+        s = st.attributes.get("installed_version") if domain == "update" else s
+        return s.strip()[:40] or None if isinstance(s, str) else None
+    if kind == "preset":
+        mode = st.attributes.get("preset_mode")
+        return mode if isinstance(mode, str) and mode in ("off", "keep", "dog", "camp") else None
+    if kind == "level":
+        return s[:20]
+    if kind in ("bool", "open", "locked", "climate", "charging", "update"):
         if domain == "lock":
             return {"locked": True, "unlocked": False}.get(s)
         if domain == "cover":
             return {"open": True, "opening": True, "closed": False, "closing": True}.get(s)
         if domain == "climate":
             return s != "off"
-        if domain == "binary_sensor":
+        if domain in ("binary_sensor", "switch", "update"):
             on = {"on": True, "off": False}.get(s)
             return (not on if on is not None and st.attributes.get("device_class") == "lock" else on) if kind == "locked" else on
         return s.lower() in ("charging", "starting")
@@ -173,6 +190,7 @@ class VehicleHub:
         self._soon: Callable[[], None] | None = None
         self._before: dict[str, dict[str, Any]] = {}  # what the alerts compare with
         self._trip: dict[str, dict[str, Any]] = {}
+        self._charge: dict[str, dict[str, Any]] = {}
 
     # -- life
     async def async_load(self) -> None:
@@ -202,6 +220,7 @@ class VehicleHub:
         self.async_stop()
         self._before.clear()
         self._trip.clear()
+        self._charge.clear()
         if not self.data["enabled"] or not self.data["vehicles"]:
             return
         eids = {e for car in self.data["vehicles"] for e in self.entities(car).values()}
@@ -299,10 +318,14 @@ class VehicleHub:
         platform = PLATFORMS.get(self._platform(car["device_id"]) or "", {})
         second = platform.get("second", {})
         auto, eids, out = self.automatic(car["device_id"]), self.entities(car), {}
-        have = self._have(car["device_id"], self._platform(car["device_id"])) if "time" in platform else {}
+        have = self._have(car["device_id"], self._platform(car["device_id"])) if "time" in platform or "asleep" in platform else {}
+        sleeper = self.hass.states.get(have.get(platform.get("asleep", ""), ""))
+        slept = sleeper.last_changed if sleeper and sleeper.state == "off" else None
         stale = timedelta(hours=platform["stale_hours"]) if "stale_hours" in platform else STALE
 
         def told(key: str) -> datetime | None:
+            if "asleep" in platform:
+                return None if key == "awake" else slept
             st = self.hass.states.get(have.get(platform.get("time_of", {}).get(key)) or have.get(platform.get("time"), ""))
             when = dt_util.parse_datetime(st.state) if st else None
             return when if when and when.tzinfo else None
@@ -369,10 +392,15 @@ class VehicleHub:
             out.append({"name": name, "state": "missing" if not states else "offline" if all(q == "offline" for q in states) else "stale" if all(q in ("offline", "stale") for q in states) else "ok"})
         return out
 
-    def public(self, location: bool = True) -> dict[str, Any]:
-        """What a person with the car permission may see; the location and the trips need their own permission."""
+    def public(self, location: bool = True, user_id: str | None = None) -> dict[str, Any]:
+        """What a person with the car permission may see; the location and the trips need their own permission.
+
+        `user_id` is given for a person who does not manage the home: cars kept for other people are left out.
+        """
         out = []
         for car in self.data["vehicles"] if self.data["enabled"] else []:
+            if user_id is not None and car["viewers"] is not None and user_id not in car["viewers"]:
+                continue
             v = self.values(car, location)
             times = [x["at"] for x in v.values() if x.get("at") and x.get("src") != "calc"]
             show = location and car["track"]
@@ -380,15 +408,21 @@ class VehicleHub:
             out.append({k: car[k] for k in ("id", "make", "model", "year", "type", "name", "color", "track", "tire")} | {
                 "make_name": MAKES[car["make"]]["name"], "values": v, "alerts": self.alerts(car, v), "notify": car["alerts"], "connections": self._connections(car, v), "updated": max(times, default=None), "trips": trips,
                 "v12_entity": self.entities(car).get("v12"),
+                "capacity": car["capacity"], "charges": self.data["charges"].get(car["id"], []), "controls": {"enabled": CONTROLS_ENABLED, "could": self._could(car)},
             })
         return {"enabled": self.data["enabled"], "demo": self.data["demo"], "vehicles": out}
+
+    def _could(self, car: dict[str, Any]) -> list[str]:
+        """Controls this car's integration has an entity for.  Shown as "off in this version", never carried out."""
+        have = self._have(car["device_id"], self._platform(car["device_id"]))
+        return [k for k, names in CONTROLS.items() if any(n in have for n in names)]
 
     # -- managing (technician)
     def admin(self) -> dict[str, Any]:
         return {
             "enabled": self.data["enabled"], "demo": self.data["demo"], "found": self.found(), "keys": KEYS, "domains": DOMAINS, "colors": COLORS, "alerts": ALERTS,
             "makes": MAKES, "platforms": {k: {"make": p["make"], "name": p["name"], "url": p["url"], "installed": bool(self.hass.config_entries.async_entries(k))} for k, p in PLATFORMS.items()},
-            "vehicles": [{**c, "auto": self.automatic(c["device_id"]), "connections": self._connections(c, self.values(c)), "trips": len(self.data["trips"].get(c["id"], []))} for c in self.data["vehicles"]],
+            "vehicles": [{**c, "auto": self.automatic(c["device_id"]), "connections": self._connections(c, self.values(c)), "trips": len(self.data["trips"].get(c["id"], [])), "charges": len(self.data["charges"].get(c["id"], []))} for c in self.data["vehicles"]],
         }
 
     def preview(self, raw: Any) -> dict[str, Any]:
@@ -426,6 +460,7 @@ class VehicleHub:
             return False
         self.data["vehicles"] = keep
         self.data["trips"].pop(vid, None)
+        self.data["charges"].pop(vid, None)
         await self._changed()
         return True
 
@@ -443,6 +478,7 @@ class VehicleHub:
         for car in self.data["vehicles"]:
             v = self.values(car)
             self._trips(car, v)
+            self._charging(car, v)
             self._notify(car, v)
 
     @callback
@@ -464,6 +500,46 @@ class VehicleHub:
                 trip = {"start": open_trip["start"].isoformat(), "end": now.isoformat(), "km": round(km - open_trip["km"], 1), "min": max(1, round((now - open_trip["start"]).total_seconds() / 60)), "from": open_trip["from"], "to": zone}
                 self.data["trips"][car["id"]] = [trip, *self.data["trips"].get(car["id"], [])][:MAX_TRIPS]
                 self._store.async_delay_save(lambda: self.data, 10)
+
+    @callback
+    def _charging(self, car: dict[str, Any], v: dict[str, dict[str, Any]]) -> None:
+        """Charges with their energy.  How the energy is known is kept with it, best source first:
+        "car" - the car's own meter; "power" - the sum of a power sensor over time; "level" - the rise of the battery times its size (an estimate)."""
+        on = v.get("charging", {}).get("v") if v.get("charging", {}).get("q") == "ok" else None
+        if on is None:
+            return
+        get = lambda k: v.get(k, {}).get("v")  # noqa: E731
+        now, run = dt_util.utcnow(), self._charge.get(car["id"])
+        if on and run is None:
+            run = self._charge[car["id"]] = {"start": now, "from": get("battery"), "first": get("charge_energy") or 0.0, "added": 0.0, "sum": 0.0, "seen": False, "at": now, "kw": None}
+        if run is None:
+            return
+        if run["kw"] is not None:  # the power that was known since the last look
+            run["sum"] += run["kw"] * (now - run["at"]).total_seconds() / 3600
+            run["seen"] = True
+        run["at"], run["kw"] = now, get("charge_power") if on and v.get("charge_power", {}).get("q") == "ok" else None
+        if (added := get("charge_energy")) is not None:
+            if added < run["first"]:
+                run["first"] = 0.0  # the car's meter started again for this charge
+            run["added"] = max(run["added"], added - run["first"])
+        if on:
+            return
+        del self._charge[car["id"]]
+        level = get("battery")
+        rise = level - run["from"] if level is not None and run["from"] is not None else None
+        if run["added"] > 0:
+            kwh, how = run["added"], "car"
+        elif run["seen"] and run["sum"] > 0:
+            kwh, how = run["sum"], "power"
+        elif car["capacity"] and rise is not None and rise > 0:
+            kwh, how = car["capacity"] * rise / 100, "level"
+        else:
+            kwh, how = None, None
+        if kwh is None and not (rise is not None and rise > 0):
+            return  # a cable that was only plugged in
+        row = {"start": run["start"].isoformat(), "end": now.isoformat(), "from": run["from"], "to": level, "kwh": None if kwh is None else round(kwh, 2), "how": how}
+        self.data["charges"][car["id"]] = [row, *self.data["charges"].get(car["id"], [])][:MAX_CHARGES]
+        self._store.async_delay_save(lambda: self.data, 10)
 
     @callback
     def _notify(self, car: dict[str, Any], v: dict[str, dict[str, Any]]) -> None:
@@ -488,9 +564,17 @@ class VehicleHub:
         old.update({k: x for k, x in now.items() if x is not None})  # a gap in the data is not a change
         texts = _TEXT.get(self._manager.data.get("home", {}).get("language", "he"), _TEXT["en"])
         for kind, number in hits:
-            if car["alerts"][kind] and (services := recipients(self.hass, self._manager.data, "car")):
+            if car["alerts"][kind]:
                 message = f"{car['name']}: {texts[kind].format(n=round(number, 1) if number is not None else '?').replace('.0', '')}"
-                self.hass.async_create_task(async_send(self.hass, services, {"title": "INFINITIX CAR", "message": message, "data": {"tag": f"infinitix_car_{car['id']}_{kind}"}}, "car"))
+                self.hass.async_create_task(self._send(car, {"title": "INFINITIX CAR", "message": message, "data": {"tag": f"infinitix_car_{car['id']}_{kind}"}}))
+
+    async def _send(self, car: dict[str, Any], payload: dict[str, Any]) -> None:
+        """To the people who may see this car and switched the car messages on."""
+        only = None
+        if car["viewers"] is not None:
+            only = {*car["viewers"], *(u.id for u in await self.hass.auth.async_get_users() if u.is_admin)}
+        if services := recipients(self.hass, self._manager.data, "car", only=only):
+            await async_send(self.hass, services, payload, "car")
 
 
 _TEXT = {
