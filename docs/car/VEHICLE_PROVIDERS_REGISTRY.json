@@ -1,0 +1,1037 @@
+{
+ "schema": 1,
+ "checked": "2026-12-30",
+ "note": "Researched from source repositories and Home Assistant 2026.12.3. Nothing here was tested with a real car. status \"Verified\" may be set only after a test with a real vehicle.",
+ "providers": {
+  "chery_connect": {
+   "name": "Chery Car Connect IL",
+   "kind": "community",
+   "url": "https://github.com/ziv-daniel/hass-chery-connect-il",
+   "version": "0.3.1",
+   "last_change": "2026-12-24",
+   "license": "MIT",
+   "login": "טלפון + SMS",
+   "reads": true,
+   "commands": false,
+   "israel": "explicit",
+   "note": "נבנתה לאפליקציה הישראלית (קרסו / פוינטר). כוללת חיבור ל־iPointer. לפי היומן נבדקה בפועל על Tiggo 8 PHEV. API פרטי, בלי חידוש התחברות אוטומטי. עדכון כל 10 דקות, וכל דקה בנסיעה או בטעינה."
+  },
+  "carlinko": {
+   "name": "CarLinko",
+   "kind": "community",
+   "url": "https://github.com/jebentancour/ha-carlinko",
+   "version": "0.19.0b8",
+   "last_change": "2026-12-29",
+   "license": "MIT",
+   "login": "חשבון CarLinko או Bluetooth",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "גרסת בטא. יש אזורי emea ו־me, אבל אין דיווח מישראל. הטיגו 8 הספרדי (Ebro) לא נתמך."
+  },
+  "byd_vehicle": {
+   "name": "BYD Vehicle",
+   "kind": "community",
+   "url": "https://github.com/jkaberg/hass-byd-vehicle",
+   "version": "0.0.121",
+   "last_change": "2026-12-29",
+   "license": "MIT",
+   "login": "חשבון BYD",
+   "reads": true,
+   "commands": true,
+   "israel": "explicit",
+   "note": "ישראל מופיעה ברשימת המדינות בקוד. לא נמצא דיווח של בעל רכב מישראל."
+  },
+  "tesla_fleet": {
+   "name": "Tesla Fleet",
+   "kind": "official",
+   "url": "https://www.home-assistant.io/integrations/tesla_fleet/",
+   "version": "core",
+   "last_change": "2026.12",
+   "license": "Apache-2.0",
+   "login": "OAuth",
+   "reads": true,
+   "commands": true,
+   "israel": "likely",
+   "note": "API רשמי בתשלום לפי שימוש, עם זיכוי חודשי. לטסלה יש אתר מפתחים ישראלי."
+  },
+  "teslemetry": {
+   "name": "Teslemetry",
+   "kind": "official",
+   "url": "https://www.home-assistant.io/integrations/teslemetry/",
+   "version": "core",
+   "last_change": "2026.12",
+   "license": "Apache-2.0",
+   "login": "OAuth",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "שירות צד שלישי במנוי לרכב. פשוט יותר להתקנה מ־Tesla Fleet."
+  },
+  "geely_connect": {
+   "name": "Geely Connect",
+   "kind": "community",
+   "url": "https://github.com/YossiKon/geely-connect",
+   "version": "1.70.0",
+   "last_change": "2026-12-29",
+   "license": "MIT",
+   "login": "קוד במייל",
+   "reads": true,
+   "commands": true,
+   "israel": "explicit",
+   "note": "ישראל ברשימת המדינות. נבדקה על ידי בעלי EX5, EX2 ו־Starray PHEV במדינות אחרות."
+  },
+  "zeekr_ev": {
+   "name": "Zeekr EV",
+   "kind": "community",
+   "url": "https://github.com/Fryyyyy/zeekr_homeassistant",
+   "version": "20261219",
+   "last_change": "2026-12-30",
+   "license": "MIT",
+   "login": "חשבון Zeekr",
+   "reads": true,
+   "commands": true,
+   "israel": "explicit",
+   "note": "ישראל ברשימת המדינות. ההתקנה דורשת סודות שמחולצים מאפליקציית אנדרואיד, ולכן צריך בדיקה משפטית לפני שימוש מסחרי."
+  },
+  "kia_uvo": {
+   "name": "Kia Uvo / Hyundai Bluelink",
+   "kind": "community",
+   "url": "https://github.com/Hyundai-Kia-Connect/kia_uvo",
+   "version": "4.4.0",
+   "last_change": "2026-12-29",
+   "license": "MIT",
+   "login": "חשבון היצרן",
+   "reads": true,
+   "commands": true,
+   "israel": "not_listed",
+   "note": "ישראל לא ברשימת האזורים הנתמכים."
+  },
+  "toyota": {
+   "name": "Toyota EU",
+   "kind": "community",
+   "url": "https://github.com/pytoyoda/ha_toyota",
+   "version": "4.2.0",
+   "last_change": "2026-12-25",
+   "license": "MIT",
+   "login": "חשבון MyToyota",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "לשרתי אירופה. ישראל לא מוזכרת."
+  },
+  "volvo": {
+   "name": "Volvo",
+   "kind": "official",
+   "url": "https://www.home-assistant.io/integrations/volvo/",
+   "version": "core",
+   "last_change": "2026.12",
+   "license": "Apache-2.0",
+   "login": "OAuth + מפתח API",
+   "reads": true,
+   "commands": true,
+   "israel": "likely",
+   "note": "API ציבורי רשמי לאזור אירופה, המזרח התיכון ואפריקה. לא נמצאה רשימת מדינות שמאשרת את ישראל. דורש התחברות מחדש מדי פעם ומכסת בקשות יומית."
+  },
+  "skoda": {
+   "name": "Škoda",
+   "kind": "official",
+   "url": "https://www.home-assistant.io/integrations/skoda/",
+   "version": "core",
+   "last_change": "2026.12",
+   "license": "Apache-2.0",
+   "login": "OAuth",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "אינטגרציה מובנית. תמיכה בחשבונות מישראל לא נבדקה."
+  },
+  "vag_connect": {
+   "name": "VW Group Connect",
+   "kind": "community",
+   "url": "https://github.com/its-me-prash/vwgroup-connect-ha",
+   "version": "5.18.0b4",
+   "last_change": "2026-12-30",
+   "license": "AGPL-3.0",
+   "login": "פורטל EU Data Act / חשבון",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "ל־VW פועל דרך פורטל של האיחוד האירופי, לכן סביר שלא יעבוד בישראל. AGPL: אסור להעתיק קוד או לארוז יחד. מסמכי המחקר שם אסורים לשימוש מסחרי."
+  },
+  "audiconnect": {
+   "name": "Audi Connect",
+   "kind": "community",
+   "url": "https://github.com/audiconnect/audi_connect_ha",
+   "version": "2.5.2",
+   "last_change": "2026-12-21",
+   "license": "MIT",
+   "login": "myAudi",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "אאודי חוסמת מסלולי התחברות באזורים מסוימים."
+  },
+  "cardata": {
+   "name": "BMW CarData",
+   "kind": "community",
+   "url": "https://github.com/kvanbiesen/bmw-cardata-ha",
+   "version": "5.4.2",
+   "last_change": "2026-12-29",
+   "license": "BSD-2-Clause",
+   "login": "BMW CarData",
+   "reads": true,
+   "commands": false,
+   "israel": "not_listed",
+   "note": "BMW חסמה את האינטגרציה הישנה ב־2025, והמובנית הוסרה. CarData מיועד לאיחוד האירופי."
+  },
+  "mbapi2020": {
+   "name": "Mercedes MBAPI2020",
+   "kind": "community",
+   "url": "https://github.com/ReneNulschDE/mbapi2020",
+   "version": "0.49.0",
+   "last_change": "2026-12-29",
+   "license": "MIT",
+   "login": "Mercedes me",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "אזורים: אירופה, צפון אמריקה, אסיה, סין. ישראל לא מוזכרת."
+  },
+  "renault": {
+   "name": "Renault",
+   "kind": "official",
+   "url": "https://www.home-assistant.io/integrations/renault/",
+   "version": "core",
+   "last_change": "2026.12",
+   "license": "Apache-2.0",
+   "login": "חשבון MY Renault",
+   "reads": true,
+   "commands": true,
+   "israel": "not_listed",
+   "note": "בספרייה 30 אזורים, ואין ביניהם ישראל."
+  },
+  "nissan_connect": {
+   "name": "NissanConnect",
+   "kind": "community",
+   "url": "https://github.com/dan-r/HomeAssistant-NissanConnect",
+   "version": "1.0.0",
+   "last_change": "2026-12-14",
+   "license": "MIT",
+   "login": "חשבון Nissan",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "עברית מופיעה ברשימת השפות של השירות. לא הוכחה לתמיכה."
+  },
+  "stellantis": {
+   "name": "Stellantis Vehicles",
+   "kind": "community",
+   "url": "https://github.com/andreadegiovine/homeassistant-stellantis-vehicles",
+   "version": "2026.12.1",
+   "last_change": "2026-12-17",
+   "license": "MIT",
+   "login": "חשבון המותג",
+   "reads": true,
+   "commands": true,
+   "israel": "not_listed",
+   "note": "עשרות מדינות מוגדרות לכל מותג, וישראל לא ביניהן."
+  },
+  "uconnect": {
+   "name": "Uconnect",
+   "kind": "community",
+   "url": "https://github.com/hass-uconnect/hass-uconnect",
+   "version": "0.0.0",
+   "last_change": "2026-12-28",
+   "license": "Apache-2.0",
+   "login": "חשבון Uconnect",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "Fiat, Jeep, Alfa Romeo."
+  },
+  "fordpass": {
+   "name": "FordPass",
+   "kind": "community",
+   "url": "https://github.com/marq24/ha-fordpass",
+   "version": "2026.12.6",
+   "last_change": "2026-12-29",
+   "license": "Apache-2.0",
+   "login": "FordPass",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "המפתחים מזהירים שפורד עלולה לנעול חשבון."
+  },
+  "polestar": {
+   "name": "Polestar API",
+   "kind": "community",
+   "url": "https://github.com/pypolestar/polestar_api",
+   "version": "1.25.1",
+   "last_change": "2026-12-23",
+   "license": "MIT",
+   "login": "Polestar ID",
+   "reads": true,
+   "commands": false,
+   "israel": "unknown",
+   "note": ""
+  },
+  "porsche": {
+   "name": "Porsche Connect",
+   "kind": "community",
+   "url": "https://github.com/CJNE/ha-porscheconnect",
+   "version": "0.1.13",
+   "last_change": "2026-12-07",
+   "license": "MIT",
+   "login": "Porsche ID",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": ""
+  },
+  "mg_saic": {
+   "name": "MG SAIC",
+   "kind": "community",
+   "url": "https://github.com/ad-ha/mg-saic-ha",
+   "version": "2.0.0",
+   "last_change": "2026-12-04",
+   "license": "MIT",
+   "login": "חשבון iSmart",
+   "reads": true,
+   "commands": true,
+   "israel": "explicit",
+   "note": "לישראל יש כתובת שרת נפרדת בקוד."
+  },
+  "gwm_ora": {
+   "name": "GWM / ORA",
+   "kind": "community",
+   "url": "https://github.com/moryoav/ha-gwm-ev",
+   "version": "0.21.5",
+   "last_change": "2026-12-29",
+   "license": "MIT",
+   "login": "חשבון GWM",
+   "reads": true,
+   "commands": true,
+   "israel": "explicit",
+   "note": "התיעוד מציין את ישראל במפורש, באזור אירופה."
+  },
+  "leapmotor": {
+   "name": "Leapmotor",
+   "kind": "community",
+   "url": "https://github.com/kerniger/leapmotor-ha",
+   "version": "0.7.6",
+   "last_change": "2026-12-19",
+   "license": "MIT",
+   "login": "חשבון + תעודת אפליקציה",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "דורש קובצי תעודה מהאפליקציה שלא מצורפים מסיבות משפטיות."
+  },
+  "smarthashtag": {
+   "name": "Smart #1/#3",
+   "kind": "community",
+   "url": "https://github.com/DasBasti/SmartHashtag",
+   "version": "0.13.0",
+   "last_change": "2026-11-14",
+   "license": "MIT",
+   "login": "Smart ID",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": ""
+  },
+  "subaru": {
+   "name": "Subaru",
+   "kind": "official",
+   "url": "https://www.home-assistant.io/integrations/subaru/",
+   "version": "core",
+   "last_change": "2026.12",
+   "license": "Apache-2.0",
+   "login": "STARLINK",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "לפי הידוע מיועד לצפון אמריקה. לא נבדק מול המקור."
+  },
+  "jlrincontrol": {
+   "name": "JLR InControl",
+   "kind": "community",
+   "url": "https://github.com/msp1974/homeassistant-jlrincontrol",
+   "version": "2.2.7",
+   "last_change": "2024-03-21",
+   "license": "MIT",
+   "login": "InControl",
+   "reads": true,
+   "commands": true,
+   "israel": "unknown",
+   "note": "לא עודכנה מאז מרץ 2024. לא מומלצת."
+  },
+  "ituran": {
+   "name": "Ituran",
+   "kind": "official",
+   "url": "https://www.home-assistant.io/integrations/ituran/",
+   "version": "core",
+   "last_change": "2026.12",
+   "license": "Apache-2.0",
+   "login": "ת\"ז + טלפון + SMS",
+   "reads": true,
+   "commands": false,
+   "israel": "likely",
+   "note": "לכל רכב עם איתוראן, בלי תלות ביצרן. עדכון כל 5 דקות. חיבור אחד בלבד לחשבון: צריך משתמש נוסף באפליקציה. הקילומטראז׳ מחושב מ־GPS."
+  }
+ },
+ "manufacturers": [
+  {
+   "group": "A",
+   "name": "Chery",
+   "providers": [
+    "chery_connect",
+    "carlinko"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "explicit"
+  },
+  {
+   "group": "A",
+   "name": "BYD",
+   "providers": [
+    "byd_vehicle"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "explicit"
+  },
+  {
+   "group": "A",
+   "name": "Tesla",
+   "providers": [
+    "tesla_fleet",
+    "teslemetry"
+   ],
+   "status": [
+    "Official HA"
+   ],
+   "israel": "likely"
+  },
+  {
+   "group": "A",
+   "name": "Geely",
+   "providers": [
+    "geely_connect"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "explicit"
+  },
+  {
+   "group": "A",
+   "name": "Zeekr",
+   "providers": [
+    "zeekr_ev"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "explicit"
+  },
+  {
+   "group": "A",
+   "name": "Jaecoo",
+   "providers": [
+    "carlinko"
+   ],
+   "status": [
+    "Community",
+    "Beta"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "A",
+   "name": "Omoda",
+   "providers": [
+    "carlinko"
+   ],
+   "status": [
+    "Community",
+    "Beta"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Hyundai",
+   "providers": [
+    "kia_uvo"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "B",
+   "name": "Kia",
+   "providers": [
+    "kia_uvo"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "B",
+   "name": "Toyota",
+   "providers": [
+    "toyota"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Lexus",
+   "providers": [
+    "toyota"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Volvo",
+   "providers": [
+    "volvo"
+   ],
+   "status": [
+    "Official HA"
+   ],
+   "israel": "likely"
+  },
+  {
+   "group": "B",
+   "name": "Škoda",
+   "providers": [
+    "skoda",
+    "vag_connect"
+   ],
+   "status": [
+    "Official HA"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Volkswagen",
+   "providers": [
+    "vag_connect"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Audi",
+   "providers": [
+    "audiconnect",
+    "vag_connect"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "CUPRA",
+   "providers": [
+    "vag_connect"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "BMW",
+   "providers": [
+    "cardata"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "B",
+   "name": "Mercedes-Benz",
+   "providers": [
+    "mbapi2020"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "MINI",
+   "providers": [
+    "cardata"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "B",
+   "name": "Renault",
+   "providers": [
+    "renault"
+   ],
+   "status": [
+    "Official HA",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "B",
+   "name": "Nissan",
+   "providers": [
+    "nissan_connect"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Mitsubishi",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Subaru",
+   "providers": [
+    "subaru"
+   ],
+   "status": [
+    "Official HA"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Ford",
+   "providers": [
+    "fordpass"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Mazda",
+   "providers": [],
+   "status": [
+    "Unavailable"
+   ],
+   "israel": "unknown",
+   "note": "Removed from Home Assistant after a takedown request by Mazda."
+  },
+  {
+   "group": "B",
+   "name": "Suzuki",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "B",
+   "name": "Honda",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "C",
+   "name": "Peugeot",
+   "providers": [
+    "stellantis"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "C",
+   "name": "Citroën",
+   "providers": [
+    "stellantis"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "C",
+   "name": "Opel",
+   "providers": [
+    "stellantis"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "C",
+   "name": "Fiat",
+   "providers": [
+    "uconnect"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "C",
+   "name": "Jeep",
+   "providers": [
+    "uconnect"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "C",
+   "name": "Alfa Romeo",
+   "providers": [
+    "uconnect"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "C",
+   "name": "DS",
+   "providers": [
+    "stellantis"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "C",
+   "name": "Porsche",
+   "providers": [
+    "porsche"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "C",
+   "name": "Polestar",
+   "providers": [
+    "polestar"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "C",
+   "name": "Genesis",
+   "providers": [
+    "kia_uvo"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "C",
+   "name": "SEAT",
+   "providers": [
+    "vag_connect"
+   ],
+   "status": [
+    "Community",
+    "Region Limited"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "C",
+   "name": "Bentley",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "C",
+   "name": "Dacia",
+   "providers": [
+    "renault"
+   ],
+   "status": [
+    "Official HA",
+    "Region Limited"
+   ],
+   "israel": "not_listed"
+  },
+  {
+   "group": "C",
+   "name": "Land Rover",
+   "providers": [
+    "jlrincontrol"
+   ],
+   "status": [
+    "Research Required"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "C",
+   "name": "Jaguar",
+   "providers": [
+    "jlrincontrol"
+   ],
+   "status": [
+    "Research Required"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "XPENG",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "MG",
+   "providers": [
+    "mg_saic"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "explicit"
+  },
+  {
+   "group": "D",
+   "name": "NIO",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "GAC",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "AION",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "Leapmotor",
+   "providers": [
+    "leapmotor"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "Deepal",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "Lynk & Co",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "SERES",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "Hongqi",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "ORA",
+   "providers": [
+    "gwm_ora"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "explicit"
+  },
+  {
+   "group": "D",
+   "name": "Maxus",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "Dongfeng",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "AVATR",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "smart",
+   "providers": [
+    "smarthashtag"
+   ],
+   "status": [
+    "Community"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "Voyah",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  },
+  {
+   "group": "D",
+   "name": "Denza",
+   "providers": [],
+   "status": [
+    "Research Required",
+    "Manual Mapping"
+   ],
+   "israel": "unknown"
+  }
+ ]
+}
