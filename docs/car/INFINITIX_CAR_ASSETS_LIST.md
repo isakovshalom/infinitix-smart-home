@@ -9,7 +9,7 @@ All local, in `frontend/brand/car/` (about 125 KB together). Cut from the four r
 | top-white.webp | phone dark reference | the car from above |
 | battery-dark.webp, charger-light.webp | references | 12V card, charging card |
 
-**Before anything is published in the public repository** the owner must confirm that he may distribute these pictures: they show a Chery car with the maker's badge on it.
+The pictures show a Chery car with the maker's badge on it. The owner confirmed on 30 December 2026 that he has the right to publish them.
 
 Missing, needed from the owner:
 1. Chery and Tesla logo files with permission to use them. Until then the maker's name is written as text.
