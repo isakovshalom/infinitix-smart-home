@@ -1,6 +1,7 @@
 // INFINITIX CAR, the parts of the page: icons, drawings and cards.  Everything is live HTML/SVG; the pictures are only the car itself.
 import { esc } from "./util.js";
 import { has, missing, num, day, when, minutes, pressure, openings, fromHome, connection } from "./carlogic.js";
+import { pictureHTML } from "./carpicture.js";
 
 const B = (n) => new URL(`../brand/car/${n}`, import.meta.url).href;
 const P = {
@@ -66,12 +67,7 @@ export const title = (x) => {
   return `<div class="cttl">${name}<div class="csub"><bdi>${esc(sub)}</bdi>${c.connections.some((k) => k.name === "Chery Connect") ? FLAG : ""}</div>${c.demo ? `<span class="cdemo">${T(x, "car_demo")}</span>` : ""}</div>`;
 };
 export const maker = (x) => `<div class="cmaker" dir="ltr">${esc(x.car.make_name.toUpperCase())}</div>`;   // text, not the maker's logo: the logo file belongs to the maker
-/** The picture: an uploaded one, the supplied picture for a white Tiggo 8, else a neutral drawing. */
-export function picture(x) {
-  if (x.photo) return `<div class="cpic up">${x.photo}</div>`;
-  if (x.car.make === "chery" && /tiggo 8/i.test(x.car.model) && ["white", "silver"].includes(x.car.color)) return `<div class="cpic"><img src="${B(`hero-${x.kind === "wide" ? "tablet" : "phone"}-${x.dark ? "dark" : "light"}.webp`)}" alt="${esc(x.car.name)}" draggable="false"></div>`;
-  return `<div class="cpic draw"><svg viewBox="0 0 400 170" role="img" aria-label="${esc(x.car.name)}"><ellipse cx="200" cy="142" rx="175" ry="8" opacity=".25"/><path class="b" d="M30 122c-8-2-10-10-9-22 1-14 8-20 22-24l58-12c22-20 46-33 86-34 48-1 78 14 106 38 34 4 66 11 74 26 5 9 6 20 1 26-2 2-6 3-12 3h-20a34 34 0 0 0-68 0H142a34 34 0 0 0-68 0z"/><path class="g" d="M116 66c16-14 38-24 66-25v27zM194 41c36-1 60 9 82 27l-82 1z"/><g class="w"><circle cx="108" cy="122" r="25"/><circle cx="302" cy="122" r="25"/></g><g class="r"><circle cx="108" cy="122" r="14"/><circle cx="302" cy="122" r="14"/></g></svg></div>`;
-}
+export const picture = (x) => pictureHTML(x.car, { dark: x.dark, wide: x.kind === "wide", photo: x.photo });
 
 // ---- cards
 const bar = (v, tone) => `<div class="cbar ${tone} ${has(v) ? "" : "none"}" ${has(v) ? `role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v.v}"` : ""}><i style="transform:scaleX(${has(v) ? v.v / 100 : 0})"></i></div>`;

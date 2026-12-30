@@ -1,6 +1,6 @@
 ## 0.66.0
 
-**Verified:** Python 306 and JS 153 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox) with a stand-in integration that creates entities with the BYD Vehicle keys, a BYD was found, added in Chrome through the five steps and shown on the page and the home tile. The keys were read from the source of hass-byd-vehicle 0.0.122-beta.1, where Israel is in the list of countries. The owner reported that adding his Chery worked with 0.65.0.
+**Verified:** Python 306 and JS 154 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox) with a stand-in integration that creates entities with the BYD Vehicle keys, a BYD was found, added in Chrome through the five steps and shown on the page and the home tile. The keys were read from the source of hass-byd-vehicle 0.0.122-beta.1, where Israel is in the list of countries. The owner reported that adding his Chery worked with 0.65.0.
 
 **Not verified:** a real BYD, the real BYD Vehicle integration, an Israeli BYD account, a hybrid BYD on screen.
 

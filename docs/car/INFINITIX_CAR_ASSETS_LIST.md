@@ -15,3 +15,7 @@ Missing, needed from the owner:
 1. Chery and Tesla logo files with permission to use them. Until then the maker's name is written as text.
 2. The INFINITIX logo with the tagline as one file. Now: the existing logo, with the tagline as text under it.
 3. Pictures of other cars and colours (Tesla, other Chery models). Until then a neutral drawing is shown; a photo can be uploaded per car.
+
+## A picture for another model
+
+Four files `hero-<key>-phone-dark`, `-phone-light`, `-tablet-dark`, `-tablet-light` (.webp) and one line in `PICTURES` in `frontend/js/carpicture.js`. Until then the car is drawn by our own code as a general SUV, saloon or hatchback in the chosen colour; the drawing is not a likeness of the model.

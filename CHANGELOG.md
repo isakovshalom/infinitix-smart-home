@@ -7,6 +7,7 @@ source of truth is the `VERSION` file. Detailed verification notes per version a
 
 - New: BYD cars can be added to INFINITIX CAR, through the BYD Vehicle integration: battery, ranges, fuel of a hybrid, charging, time left, odometer, lock, doors and windows, tires, climate, temperatures, location.
 - For a BYD the time shown is the time of the car's own report, because that integration repeats the last reading while the car sleeps.
+- The picture follows the car: an uploaded picture, else a supplied picture of that model, else a drawing of its body type (SUV, saloon, hatchback) in its colour. No car is shown with the picture of another model.
 - When a car gives one answer for all doors, the page says "nothing reported open" and does not call them closed.
 
 ## 0.65.0

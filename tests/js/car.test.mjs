@@ -49,3 +49,12 @@ test("one answer for all doors: nothing reported open is not called closed", () 
   assert.equal(g(ok(false)), "quiet"); assert.equal(g(ok(true)), "open"); assert.equal(g({ q: "offline" }), "unknown"); assert.equal(g(U), "none"); assert.equal(g(ok(false), { door_fl: ok(true) }), "open");
   const h = C.status(X({ doors_any: ok(false), windows_any: ok(true) })); assert.match(h, /אין דיווח על פתיחה/); assert.match(h, /יש פתח פתוח/);
 });
+test("the picture follows the model, and no car gets another model's picture", async () => {
+  const { pictureHTML, bodyOf } = await import("../../custom_components/infinitix/frontend/js/carpicture.js");
+  const h = (make, model, color = "white", o = {}) => pictureHTML({ make, model, color, name: "<b>" }, { dark: true, wide: true, ...o });
+  assert.match(h("chery", "Tiggo 8 PHEV"), /hero-tablet-dark\.webp/);
+  for (const c of [["chery", "Tiggo 8 PHEV", "blue"], ["chery", "Tiggo 7"], ["byd", "Tiggo 8"], ["byd", "Atto 3"], ["tesla", "Model Y"]]) { assert.match(h(...c), /<svg/); assert.doesNotMatch(h(...c), /webp|<b>/); }
+  assert.match(h("chery", "Tiggo 8 PHEV", "white", { photo: "PHOTO" }), /PHOTO/);
+  assert.deepEqual(["Seal", "Seal U DM-i", "Sealion 7", "Dolphin Surf", "Model 3", "Model Y", "Model S", "Han", "Atto 3", "Tiggo 4"].map(bodyOf), ["sedan", "suv", "suv", "hatch", "sedan", "suv", "sedan", "sedan", "suv", "suv"]);
+  assert.notEqual(h("byd", "Atto 3", "blue"), h("byd", "Atto 3", "red"));
+});
