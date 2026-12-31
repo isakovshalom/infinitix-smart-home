@@ -1,3 +1,9 @@
+## 0.67.0
+
+**Verified:** Python 316 and JS 159 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox with demo devices) the knob firmware's own C code (`link.c` of 0.4.0, built for a PC) paired and chose devices; set a temperature, heat and off on an air conditioner, and a temperature out of range was held to its limit; volume, next, pause, off and on of a player; read the sources of a TV and changed one; ran a scene. A scene that unlocks a door was not offered, and commands for a scene and a lock that were not chosen did nothing. The reset of the management code was used in Chrome at phone width in Hebrew, up to the knob's confirmation.
+
+**Not verified:** a real knob with 0.4.0, a real air conditioner, amplifier or TV, INFINITIX scenarios from a knob in a running system (unit tests only), a player that only has volume steps (unit tests only), Russian on screen.
+
 ## 0.66.0
 
 **Verified:** Python 311 and JS 159 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox) a BYD and a Tesla from stand-in integrations, which create entities with the keys of BYD Vehicle and Tesla Fleet, were found, added in Chrome through the five steps and shown on the page and the home tile; the Tesla was shown asleep. In Chrome with demo cars: garage order by arrow and by dragging, opening a car, the swipe (it first went back in the browser's history; fixed), choosing who sees a car. BYD keys were read from the source of hass-byd-vehicle 0.0.122-beta.1, where Israel is in the list of countries. The owner reported that adding his Chery worked with 0.65.0.

@@ -30,7 +30,7 @@ The nonce is a 12 byte big-endian counter from 0, per direction. A message that 
 | system | `{"t":"items","name","items":[item]}` after connecting and after every change of the list |
 | system | `{"t":"state","item":item}` |
 | knob | `{"t":"do","e","a","v"}`: `on`, `off`, `level` (light, cover), `open`, `close`, `stop` (cover) |
-| knob | `{"t":"catalog","from":n}` → `{"t":"catalog","from","total","items":[{"e","k","n","r"}]}`; from 0 also `blocked`, `blocked_n`, `untyped`, `chosen` |
+| knob | `{"t":"catalog","from":n}` → `{"t":"catalog","from","total","items":[{"e","k","n","r"}]}`; from 0 also `blocked`, `blocked_n`, `untyped`, `chosen`, `kinds` (all that this system knows) |
 | knob | `{"t":"choose","items":[e],"name"}` → `{"t":"chosen","ok"}`, then `items`. At most 12 |
 
 | knob | `{"t":"sources","e"}` → `{"t":"sources","e","now":index or -1,"items":[name]}`: at most 24; the knob answers with a number from this list |

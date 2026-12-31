@@ -3,6 +3,13 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.67.0
+
+- INFINITIX Knob, with firmware 0.4.0 or newer: air conditioners (temperature, cool, heat, fan, on and off), music and amplifiers (volume, play, next, previous, source, name of the song), TV, and scenes and scenarios. Older firmware keeps getting lights, switches and shutters only.
+- Everything is still chosen one by one on the knob's own page, up to 12 in all.
+- A scene or scenario that touches a door, gate, lock, alarm or anything else a knob may not move is never offered, and neither is a scene that does not say what it moves.
+- Technician settings > "INFINITIX knobs": resetting the management code of a knob, for a forgotten code. Takes effect when the knob is connected.
+
 ## 0.66.0
 
 - New: BYD cars can be added to INFINITIX CAR, through the BYD Vehicle integration: battery, ranges, fuel of a hybrid, charging, time left, odometer, lock, doors and windows, tires, climate, temperatures, location.

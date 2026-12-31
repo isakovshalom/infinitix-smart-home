@@ -654,7 +654,7 @@ class KnobHub:
             start = m.get("from") if isinstance(m.get("from"), int) and m["from"] >= 0 else 0
             out = {"t": "catalog", "from": start, "total": len(items), "items": items[start : start + PAGE]}
             if start == 0:
-                out |= {"blocked": blocked[:12], "blocked_n": len(blocked), "untyped": untyped, "chosen": knob["items"]}
+                out |= {"blocked": blocked[:12], "blocked_n": len(blocked), "untyped": untyped, "chosen": knob["items"], "kinds": sorted(KINDS)}
             await link.channel.send(out)
         elif kind == "choose":
             wanted = m.get("items")
