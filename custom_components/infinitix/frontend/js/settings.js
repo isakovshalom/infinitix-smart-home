@@ -20,7 +20,7 @@ import { knobsHTML, knobsAct } from "./knobs.js";
 import { mergeProposal, startWizard, ensureUnassigned } from "./wizard.js";
 import { roomName, UNASSIGNED } from "./logic.js";
 
-const FRONTEND_VERSION = "0.66.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
+const FRONTEND_VERSION = "0.67.0"; // fallback (demo); in Home Assistant the version comes from the panel config = const.py, see `ver()`
 const ver = (app) => app?._panelCfg?.config?.version || FRONTEND_VERSION;
 
 export async function openSettings(app) {
@@ -270,7 +270,7 @@ export async function settingsAct(app, act, el) {
       if (app._tech?.admin) return techLoginModal(app, () => { app._stTab = "tech"; app.render(); });  // the technician password is asked here
       return app.toast(t("admin_only"), true);
     }
-    case "s-kn-toggle": case "s-kn-approve": case "s-kn-refuse": case "s-kn-ask": case "s-kn-forget": return knobsAct(app, act, el);
+    case "s-kn-toggle": case "s-kn-approve": case "s-kn-refuse": case "s-kn-ask": case "s-kn-forget": case "s-kn-unlock": return knobsAct(app, act, el);
     case "s-wp-toggle": case "s-wp-cover": return wallPanelAct(app, act, el);
     case "s-dp-toggle": {
       try {

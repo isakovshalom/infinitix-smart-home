@@ -16,7 +16,7 @@ Text frames are JSON and only open the conversation; binary frames are encrypted
 ## Link
 
 1. Knob: `{"v":1,"op":"link","id","sw","nonce"}`. System: `{"nonce"}` or `{"error":"unknown"|"off"|"busy"}`.
-2. Encrypted, knob: `{"t":"hello"}`. System: `items`.
+2. Encrypted, knob: `{"t":"hello","kinds":["climate","media","tv","scene"],"pin":true}`. System: `items`. Without `kinds` (firmware before 0.4.0) only lights, switches and shutters are sent. `pin`: its management page has a code.
 
 ## Encryption
 
@@ -33,6 +33,12 @@ The nonce is a 12 byte big-endian counter from 0, per direction. A message that 
 | knob | `{"t":"catalog","from":n}` → `{"t":"catalog","from","total","items":[{"e","k","n","r"}]}`; from 0 also `blocked`, `blocked_n`, `untyped`, `chosen` |
 | knob | `{"t":"choose","items":[e],"name"}` → `{"t":"chosen","ok"}`, then `items`. At most 12 |
 
-item: `e` entity, `k` light / switch / cover, `n` name, `a` available, `on` (a cover: moving), `v` percent or -1, `r` can be set to a percentage.
+| knob | `{"t":"sources","e"}` → `{"t":"sources","e","now":index or -1,"items":[name]}`: at most 24; the knob answers with a number from this list |
+| system | `{"t":"unlock"}`: forget the management code. Knob: `{"t":"unlocked"}`. Repeated at every connection until then |
 
-Never listed and never moved, checked on every command: gates, garage doors, doors, locks, alarms, switches and covers whose name, entity or device says so, groups that contain one, and covers without a type unless the technician marked them.
+More actions (0.67.0): climate `on`, `off`, `temp` (v in tenths of a degree), `cool`, `heat`, `fan`, `dry`, `auto`. media and tv `on`, `off`, `level`, `play` (or pause), `next`, `prev`, `up`, `down`, `source` (v = index). scene `run`.
+
+item: `e` entity, `k` light / switch / cover, `n` name, `a` available, `on` (a cover: moving), `v` percent or -1, `r` can be set to a percentage.
+climate: `m` mode, `ms` modes it has, and in tenths of a degree `c` measured, `t` wanted, `lo`, `hi`, `st` step; without `t` no temperature can be set. media, tv: `v` volume, `p` playing, `tt` what plays, `f` sum of 1 play and pause, 2 next and previous, 4 sources, 8 on, 16 off, 32 volume only by steps. scene: `e` is a Home Assistant scene, or `infinitix.<id>` for an INFINITIX scenario that is on the home screen.
+
+Never listed and never moved, checked on every command: gates, garage doors, doors, locks, alarms, switches and covers whose name, entity or device says so, groups that contain one, and covers without a type unless the technician marked them. A scene or a scenario is offered only when it says what it moves and all of that is safe.

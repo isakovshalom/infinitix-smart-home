@@ -27,6 +27,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from homeassistant.components import persistent_notification
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.climate import ClimateEntityFeature
+from homeassistant.components.media_player import MediaPlayerEntityFeature
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -57,6 +59,17 @@ HELLO_S = 10
 UNSAFE = re.compile(r"שער|דלת|מנעול|אזעק|סירנ|ворот|двер|замок|сигнализ|\b(gates?|garage|doors?|locks?|alarm|siren)\b", re.IGNORECASE)
 COVER_POSITION = 4  # CoverEntityFeature.SET_POSITION
 _BAD = (STATE_UNAVAILABLE, STATE_UNKNOWN)
+BASIC = frozenset({"light", "switch", "cover"})  # what every knob understands; the rest only for a knob that says it does
+KINDS = BASIC | {"climate", "media", "tv", "scene"}
+LISTED_DOMAINS = ("light", "switch", "cover", "climate", "media_player", "scene")
+SCENARIO = "infinitix."  # a scenario of INFINITIX itself, one that an administrator put on the home screen
+IN_SCENE = frozenset({"light", "switch", "cover", "climate", "media_player", "fan", "humidifier", "input_boolean"})  # a scene with anything else in it is not offered
+MODES = {"cool": "cool", "heat": "heat", "fan": "fan_only", "dry": "dry", "auto": "auto"}  # the knob's word: Home Assistant's
+MAX_TITLE = 63
+MAX_SOURCES = 24
+MF = MediaPlayerEntityFeature
+# what a media player can do, as the knob counts it
+PLAY, SKIP, SOURCE, TURN_ON, TURN_OFF, STEP = 1, 2, 4, 8, 16, 32
 
 
 class Refused(Exception):
@@ -121,6 +134,9 @@ class Link:
     channel: Channel
     version: str
     ip: str
+    kinds: frozenset[str] = BASIC
+    last: dict[str, dict[str, Any]] = field(default_factory=dict)  # what the knob shows, by entity
+    sources: dict[str, list[str]] = field(default_factory=dict)  # the lists it was given, because it answers with a number
     dirty: set[str] = field(default_factory=set)
     timer: Callable[[], None] | None = None
     unsub: Callable[[], None] | None = None
@@ -139,6 +155,8 @@ def valid(raw: Any) -> dict[str, Any]:
                 "key": k["key"],
                 "items": [e for e in items if isinstance(e, str)][:MAX_ITEMS],
                 "seen": k.get("seen") if isinstance(k.get("seen"), str) else None,
+                "pin": k.get("pin") is True,  # it has a management page with a code
+                "unlock": k.get("unlock") is True,  # the technician asked it to forget that code
             }
     return {"enabled": raw.get("enabled") is True, "knobs": knobs}
 
@@ -186,6 +204,23 @@ class KnobHub:
             await link.channel._ws.close()  # noqa: SLF001
         return True
 
+    async def async_unlock(self, knob_id: str) -> bool:
+        """The management code was forgotten: the knob is told to drop it, now or when it is back."""
+        knob = self.settings["knobs"].get(knob_id)
+        if knob is None or not knob.get("pin"):
+            return False
+        knob["unlock"] = True
+        await self._save()
+        if link := self.links.get(knob_id):
+            await self._tell(link, {"t": "unlock"})
+        return True
+
+    async def _tell(self, link: Link, message: dict[str, Any]) -> None:
+        try:
+            await link.channel.send(message)
+        except ConnectionError:
+            pass  # it asks again when it is back
+
     @callback
     def async_answer(self, code: str, yes: bool) -> bool:
         """The administrator's decision about the knob that shows ``code``."""
@@ -218,6 +253,8 @@ class KnobHub:
                     "model": k["model"],
                     "items": len(k["items"]),
                     "seen": k["seen"],
+                    "pin": bool(k.get("pin")),
+                    "unlock": bool(k.get("unlock")),
                     "online": i in self.links,
                     "version": self.links[i].version if i in self.links else None,
                     "ip": self.links[i].ip if i in self.links else None,
@@ -234,10 +271,18 @@ class KnobHub:
         return _clip(str(self._prefs(state.entity_id).get("name") or state.name), MAX_NAME)
 
     def _kind(self, state: State, seen: frozenset[str] = frozenset()) -> str:
-        """light, switch or cover; "blocked" when it may open the house; "untyped" for a cover that may be a gate; "" for anything else."""
+        """One of KINDS; "blocked" when it may open the house; "untyped" for a cover that may be a gate; "" for anything else."""
         eid = state.entity_id
         domain = eid.partition(".")[0]
-        if domain not in ("light", "switch", "cover"):
+        if domain == "climate":
+            return "climate"
+        if domain == "media_player":
+            return "tv" if state.attributes.get("device_class") == "tv" else "media"
+        if domain == "scene":
+            members = state.attributes.get("entity_id")  # Home Assistant's own scenes and Hue's say what they move; others do not
+            listed = isinstance(members, (list, tuple)) and members
+            return "scene" if listed and not UNSAFE.search(state.name) and all(self._safe(m) for m in members) else "blocked"
+        if domain not in BASIC:
             return ""
         entry = er.async_get(self.hass).async_get(eid)
         if domain != "light":
@@ -264,31 +309,66 @@ class KnobHub:
                     return "blocked"
         return kind
 
+    def _safe(self, entity_id: Any) -> bool:
+        """Whether a scene or a scenario may move this device from a knob."""
+        domain = str(entity_id).partition(".")[0]
+        if domain not in IN_SCENE:
+            return False
+        state = self.hass.states.get(entity_id)
+        if domain in BASIC:
+            return state is not None and self._kind(state) in BASIC
+        return not UNSAFE.search(f"{str(entity_id).replace('_', ' ')} {state.name if state else ''}")
+
+    def _scenarios(self) -> dict[str, dict[str, Any]]:
+        """INFINITIX scenarios that are on the home screen and move only safe devices, by the name the knob uses."""
+        runner = self.hass.data.get(DOMAIN, {}).get("runner")
+        out = {}
+        for s in runner._all() if runner else []:  # noqa: SLF001 - as the websocket commands do
+            eid = f"{SCENARIO}{s.get('id')}"
+            if not s.get("dashboard") or len(eid.encode()) > MAX_ENTITY or UNSAFE.search(str(s.get("name") or "")):
+                continue
+            moved: list[Any] = []
+            for a in s.get("actions") or []:
+                if gid := a.get("group_id"):
+                    group = next((g for g in (runner.ext.data.get("groups") or [] if runner.ext else []) if g.get("id") == gid), None)
+                    moved += (group or {}).get("members") or [None]
+                else:
+                    moved.append(a.get("entity_id"))
+            if moved and all(self._safe(e) for e in moved):
+                out[eid] = s
+        return out
+
     def _allowed(self, entity_id: str) -> str | None:
+        if entity_id.startswith(SCENARIO):
+            return "scene" if entity_id in self._scenarios() else None
         state = self.hass.states.get(entity_id)
         kind = self._kind(state) if state else ""
-        return kind if kind in ("light", "switch", "cover") else None
+        return kind if kind in KINDS else None
 
-    def catalog(self) -> tuple[list[dict[str, Any]], list[str], int]:
+    def catalog(self, kinds: frozenset[str] = BASIC) -> tuple[list[dict[str, Any]], list[str], int]:
         """Everything that may be chosen, the names of what never may, and how many covers wait for a type."""
         registry, devices = er.async_get(self.hass), dr.async_get(self.hass)
         areas = ar.async_get(self.hass)
         items, blocked, untyped = [], [], 0
-        for state in self.hass.states.async_all(("light", "switch", "cover")):
+        for state in self.hass.states.async_all(LISTED_DOMAINS):
             eid = state.entity_id
             entry = registry.async_get(eid)
             if len(eid) > MAX_ENTITY or self._prefs(eid).get("hidden") or (entry and (entry.hidden_by or entry.entity_category)):
                 continue
             kind = self._kind(state)
             if kind == "blocked":
+                if state.domain == "scene" and "scene" not in kinds:
+                    continue
                 blocked.append(self._name(state))
             elif kind == "untyped":
                 untyped += 1
-            else:
+            elif kind in kinds:
                 device = devices.async_get(entry.device_id) if entry and entry.device_id else None
                 area_id = (entry and entry.area_id) or (device and device.area_id)
                 area = areas.async_get_area(area_id) if area_id else None
                 items.append({"e": eid, "k": kind, "n": self._name(state), "r": _clip(area.name, MAX_NAME) if area else ""})
+        if "scene" in kinds:
+            items += [{"e": e, "k": "scene", "n": _clip(str(s["name"]), MAX_NAME), "r": ""} for e, s in self._scenarios().items()]
         items.sort(key=lambda i: (not i["r"], i["r"], i["n"], i["e"]))
         return items, sorted(blocked), untyped
 
@@ -297,6 +377,8 @@ class KnobHub:
         kind = self._allowed(entity_id)
         if kind is None:
             return None
+        if entity_id.startswith(SCENARIO):
+            return {"e": entity_id, "k": kind, "n": _clip(str(self._scenarios()[entity_id]["name"]), MAX_NAME), "a": True, "on": False, "v": -1, "r": False}
         state = self.hass.states.get(entity_id)
         a = state.attributes
         out = {"e": entity_id, "k": kind, "n": self._name(state), "a": state.state not in _BAD, "on": state.state == "on", "v": -1, "r": False}
@@ -311,11 +393,57 @@ class KnobHub:
             pos = a.get("current_position")
             out["v"] = max(0, min(100, int(pos))) if isinstance(pos, (int, float)) else {"open": 100, "closed": 0}.get(state.state, -1)
             out["on"] = state.state in ("opening", "closing")
+        elif kind == "scene":
+            out["a"], out["on"] = state.state != STATE_UNAVAILABLE, False  # "unknown" until it runs for the first time
+        elif kind == "climate":
+            out |= self._climate(state)
+        elif kind in ("media", "tv"):
+            out |= self._media(state)
         return out
 
-    def _items(self, knob_id: str) -> list[dict[str, Any]]:
+    @staticmethod
+    def _climate(state: State) -> dict[str, Any]:
+        """Temperatures are in tenths of a degree. Without `t` there is no single temperature to set."""
+        a = state.attributes
+        tenths = lambda v: round(v * 10) if isinstance(v, (int, float)) and not isinstance(v, bool) and -100 < v < 300 else None  # noqa: E731
+        offered = a.get("hvac_modes") or []
+        out: dict[str, Any] = {"on": state.state not in (*_BAD, "off"), "ms": [k for k, m in MODES.items() if m in offered or (k == "auto" and "heat_cool" in offered)]}
+        out["m"] = next((k for k, m in MODES.items() if m == state.state), "auto" if state.state == "heat_cool" else "")
+        if (now := tenths(a.get("current_temperature"))) is not None:
+            out["c"] = now
+        t, lo, hi = (tenths(a.get(k)) for k in ("temperature", "min_temp", "max_temp"))
+        if t is not None and lo is not None and hi is not None and lo < hi:
+            out |= {"r": True, "t": t, "lo": lo, "hi": hi, "st": max(1, tenths(a.get("target_temp_step")) or 10)}
+        return out
+
+    @staticmethod
+    def _media(state: State) -> dict[str, Any]:
+        a = state.attributes
+        f = a.get("supported_features")
+        f = int(f) if isinstance(f, int) else 0
+        on = state.state not in (*_BAD, "off", "standby")
+        volume = a.get("volume_level")
+        can = (
+            (PLAY if f & (MF.PLAY | MF.PAUSE) else 0)
+            | (SKIP if f & MF.NEXT_TRACK and f & MF.PREVIOUS_TRACK else 0)
+            | (SOURCE if f & MF.SELECT_SOURCE and a.get("source_list") else 0)
+            | (TURN_ON if f & MF.TURN_ON else 0)
+            | (TURN_OFF if f & MF.TURN_OFF else 0)
+            | (STEP if f & MF.VOLUME_STEP and not f & MF.VOLUME_SET else 0)
+        )
+        out: dict[str, Any] = {"on": on, "r": bool(f & MF.VOLUME_SET), "f": can, "p": state.state == "playing"}
+        if on and isinstance(volume, (int, float)):
+            out["v"] = max(0, min(100, round(volume * 100)))
+        parts = [str(a[k]) for k in ("media_title", "media_artist") if a.get(k)] or [str(a[k]) for k in ("app_name", "source") if a.get(k)][:1]
+        if on and parts:
+            out["tt"] = _clip(", ".join(parts), MAX_TITLE)
+        return out
+
+    def _items(self, link: Link) -> list[dict[str, Any]]:
         """Devices that are gone or no longer allowed are left out, and come back by themselves if that changes."""
-        return [i for e in self.settings["knobs"][knob_id]["items"] if (i := self._item(e))]
+        items = [i for e in self.settings["knobs"][link.knob_id]["items"] if (i := self._item(e)) and i["k"] in link.kinds]
+        link.last = {i["e"]: i for i in items}
+        return items
 
     # -- connections
     async def serve(self, ws: web.WebSocketResponse, ip: str) -> None:
@@ -439,11 +567,15 @@ class KnobHub:
         channel = Channel(ws, bytes.fromhex(knob["key"]), nonce, our_nonce)
         await ws.send_json({"nonce": our_nonce.hex()})
         async with asyncio.timeout(HELLO_S):
-            if (await channel.receive()).get("t") != "hello":  # only the real knob can write this
-                raise Refused
+            first = await channel.receive()
+        if first.get("t") != "hello":  # only the real knob can write this
+            raise Refused
         if self.settings["knobs"].get(knob_id) is not knob:
             raise Refused
-        link = Link(knob_id, channel, _clip(str(hello.get("sw") or ""), 15), ip)
+        kinds = first.get("kinds")
+        kinds = KINDS & {str(k) for k in kinds} if isinstance(kinds, list) else frozenset()
+        link = Link(knob_id, channel, _clip(str(hello.get("sw") or ""), 15), ip, BASIC | kinds)
+        knob["pin"] = first.get("pin") is True
         if old := self.links.pop(knob_id, None):
             await old.channel._ws.close()  # noqa: SLF001
         self.links[knob_id] = link
@@ -451,6 +583,8 @@ class KnobHub:
         self._store.async_delay_save(lambda: self.settings, 60)
         try:
             await self._send_items(link)
+            if knob.get("unlock"):
+                await link.channel.send({"t": "unlock"})
             while self.on:
                 await self._message(link, await channel.receive())
         finally:
@@ -479,17 +613,20 @@ class KnobHub:
             link.tasks.add(task)
             task.add_done_callback(link.tasks.discard)
 
-        link.unsub = async_track_state_change_event(self.hass, self.settings["knobs"][link.knob_id]["items"], changed)
-        await link.channel.send({"t": "items", "name": self.settings["knobs"][link.knob_id]["name"], "items": self._items(link.knob_id)})
+        link.unsub = async_track_state_change_event(self.hass, [e for e in self.settings["knobs"][link.knob_id]["items"] if not e.startswith(SCENARIO)], changed)
+        await link.channel.send({"t": "items", "name": self.settings["knobs"][link.knob_id]["name"], "items": self._items(link)})
 
     async def _send_dirty(self, link: Link) -> None:
         dirty, link.dirty = link.dirty, set()
         try:
             for entity_id in dirty:
                 if item := self._item(entity_id):
+                    if item == link.last.get(entity_id) or item["k"] not in link.kinds:
+                        continue  # a player reports its position all the time
+                    link.last[entity_id] = item
                     await link.channel.send({"t": "state", "item": item})
                 else:  # it is gone, or was marked as a gate meanwhile
-                    await link.channel.send({"t": "items", "name": self.settings["knobs"][link.knob_id]["name"], "items": self._items(link.knob_id)})
+                    await link.channel.send({"t": "items", "name": self.settings["knobs"][link.knob_id]["name"], "items": self._items(link)})
                     return
         except (ConnectionError, KeyError):
             pass  # disconnected or removed
@@ -501,9 +638,19 @@ class KnobHub:
             raise Refused
         kind = m.get("t")
         if kind == "do":
-            await self._do(knob, m)
+            await self._do(knob, m, link)
+        elif kind == "sources":
+            entity_id = m.get("e")
+            state = self.hass.states.get(entity_id) if entity_id in knob["items"] and self._allowed(entity_id) in ("media", "tv") else None
+            names = [str(n) for n in (state.attributes.get("source_list") or [])][:MAX_SOURCES] if state else []
+            link.sources[str(entity_id)[:MAX_ENTITY]] = names
+            now = names.index(cur) if state and (cur := str(state.attributes.get("source"))) in names else -1
+            await link.channel.send({"t": "sources", "e": str(entity_id)[:MAX_ENTITY], "now": now, "items": [_clip(n, 39) for n in names]})
+        elif kind == "unlocked":
+            knob["unlock"] = False
+            await self._save()
         elif kind == "catalog":
-            items, blocked, untyped = self.catalog()
+            items, blocked, untyped = self.catalog(link.kinds)
             start = m.get("from") if isinstance(m.get("from"), int) and m["from"] >= 0 else 0
             out = {"t": "catalog", "from": start, "total": len(items), "items": items[start : start + PAGE]}
             if start == 0:
@@ -522,7 +669,7 @@ class KnobHub:
             await self._send_items(link)
         # anything else comes from a newer knob and is ignored
 
-    async def _do(self, knob: dict[str, Any], m: dict[str, Any]) -> None:
+    async def _do(self, knob: dict[str, Any], m: dict[str, Any], link: Link) -> None:
         entity_id, act, value = m.get("e"), m.get("a"), m.get("v")
         kind = self._allowed(entity_id) if entity_id in knob["items"] else None  # checked again on every command
         if kind is None:
@@ -530,7 +677,15 @@ class KnobHub:
             return
         level = max(0, min(100, value)) if type(value) is int else None
         data: dict[str, Any] = {"entity_id": entity_id}
-        if kind == "cover":
+        if kind == "scene":
+            if act == "run":
+                await self._run_scene(entity_id)
+            return
+        if kind == "climate":
+            service = self._climate_service(entity_id, str(act), value, data)
+        elif kind in ("media", "tv"):
+            service = self._media_service(entity_id, str(act), value, data, link)
+        elif kind == "cover":
             service = {"open": "open_cover", "close": "close_cover", "stop": "stop_cover"}.get(str(act))
             if act == "level" and level is not None:
                 service, data["position"] = "set_cover_position", level
@@ -543,9 +698,52 @@ class KnobHub:
         if service is None:
             return
         try:
-            await self.hass.services.async_call(kind, service, data, blocking=False)
+            await self.hass.services.async_call({"media": "media_player", "tv": "media_player"}.get(kind, kind), service, data, blocking=False)
         except HomeAssistantError:
             _LOGGER.warning("A command from a knob failed", exc_info=True)
+
+    def _climate_service(self, entity_id: str, act: str, value: Any, data: dict[str, Any]) -> str | None:
+        state = self.hass.states.get(entity_id)
+        now, features = self._climate(state), state.attributes.get("supported_features") or 0
+        modes = state.attributes.get("hvac_modes") or []
+        if act == "temp" and type(value) is int and "t" in now:
+            data["temperature"] = max(now["lo"], min(now["hi"], value)) / 10
+            return "set_temperature"
+        if act in now["ms"]:
+            data["hvac_mode"] = MODES[act] if MODES[act] in modes else "heat_cool"
+        elif act == "off":
+            data["hvac_mode"] = "off"
+        elif act == "on" and features & ClimateEntityFeature.TURN_ON:
+            return "turn_on"  # as it was before
+        elif act == "on" and (mode := next((m for m in modes if m != "off"), None)):
+            data["hvac_mode"] = mode
+        else:
+            return None
+        return "set_hvac_mode"
+
+    def _media_service(self, entity_id: str, act: str, value: Any, data: dict[str, Any], link: Link) -> str | None:
+        now = self._media(self.hass.states.get(entity_id))
+        can = now["f"]
+        if act == "level" and type(value) is int and now["r"]:
+            data["volume_level"] = max(0, min(100, value)) / 100
+            return "volume_set"
+        if act == "source" and type(value) is int and can & SOURCE:
+            names = link.sources.get(entity_id) or []
+            if not 0 <= value < len(names):
+                return None
+            data["source"] = names[value]
+            return "select_source"
+        need = {"on": TURN_ON, "off": TURN_OFF, "play": PLAY, "next": SKIP, "prev": SKIP, "up": STEP, "down": STEP}.get(act)
+        if not need or not can & need:
+            return None
+        return {"on": "turn_on", "off": "turn_off", "play": "media_play_pause", "next": "media_next_track", "prev": "media_previous_track", "up": "volume_up", "down": "volume_down"}[act]
+
+    async def _run_scene(self, entity_id: str) -> None:
+        if not entity_id.startswith(SCENARIO):
+            await self.hass.services.async_call("scene", "turn_on", {"entity_id": entity_id}, blocking=False)
+            return
+        runner = self.hass.data[DOMAIN]["runner"]
+        self.hass.async_create_background_task(runner.async_run(entity_id.removeprefix(SCENARIO), reason="knob", force=True), "infinitix_knob_scenario")
 
 
 def _in_home(remote: str | None) -> bool:

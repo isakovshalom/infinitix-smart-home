@@ -53,7 +53,7 @@ class Knob:
         self._keys(their_nonce)
         return await self.recv()
 
-    async def link(self):
+    async def link(self, **hello):
         await self._open()
         self.nonce = os.urandom(16)
         await self.ws.send_json({"v": 1, "op": "link", "id": self.id, "sw": "0.3.0", "nonce": self.nonce.hex()})
@@ -61,5 +61,5 @@ class Knob:
         if "error" in first:
             return first
         self._keys(bytes.fromhex(first["nonce"]))
-        await self.send(t="hello")
+        await self.send(t="hello", **hello)
         return await self.recv()

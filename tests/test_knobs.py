@@ -47,10 +47,13 @@ async def pair(hub, knob):
     assert hub.waiting is None
 
 
-async def linked(hub, knob, *items):
+NEW = {"kinds": ["climate", "media", "tv", "scene", "rocket"], "pin": True}
+
+
+async def linked(hub, knob, *items, **hello):
     await pair(hub, knob)
     hub.settings["knobs"][ID]["items"] = list(items)
-    return await knob.link()
+    return await knob.link(**hello)
 
 
 async def test_pair_choose_and_control(hass, hub, knob):
@@ -234,3 +237,129 @@ async def test_websocket_commands(hass, hub, knob, hass_ws_client, hass_read_onl
     for m in ({"type": "infinitix/knobs/get"}, {"type": "infinitix/knobs/set", "enabled": False}):
         await user.send_json_auto_id(m)
         assert (await user.receive_json())["error"]["code"] == "unauthorized"
+
+
+AC = {"friendly_name": "מזגן סלון", "hvac_modes": ["off", "cool", "heat", "fan_only"], "temperature": 24, "current_temperature": 26.4, "min_temp": 16, "max_temp": 30, "target_temp_step": 0.5, "supported_features": 1}
+AMP = {"friendly_name": "מגבר", "supported_features": 1 | 4 | 16 | 32 | 128 | 256 | 2048 | 16384, "volume_level": 0.35, "source_list": ["Radio", "ספוטיפיי", "TV"], "source": "TV", "media_title": "שיר", "media_artist": "זמר"}
+
+
+async def do(hass, knob, calls, **m):
+    """The service call that a command from the knob makes, or None."""
+    calls.clear()
+    await knob.send(t="do", **m)
+    await asyncio.sleep(0.05)
+    await hass.async_block_till_done()
+    return (calls[0]["service"], {k: v for k, v in calls[0]["service_data"].items() if k != "entity_id"}) if calls else None
+
+
+@pytest.fixture
+def calls(hass):
+    out = []
+    hass.bus.async_listen("call_service", lambda ev: out.append(ev.data))
+    for d, names in {"climate": ("set_temperature", "set_hvac_mode", "turn_on"), "scene": ("turn_on",), "light": ("turn_on",),
+                     "media_player": ("turn_on", "turn_off", "volume_set", "volume_up", "volume_down", "media_play_pause", "media_next_track", "media_previous_track", "select_source")}.items():
+        for n in names:
+            async_mock_service(hass, d, n)
+    return out
+
+
+async def test_an_older_knob_sees_only_what_it_knows(hass, hub, knob):
+    hass.states.async_set("climate.ac", "cool", AC)
+    hass.states.async_set("scene.other", "unknown", {"friendly_name": "משהו"})
+    first = await linked(hub, knob, "climate.ac", "switch.boiler")
+    assert [i["e"] for i in first["items"]] == ["switch.boiler"]
+    await knob.send(t="catalog")
+    cat = await knob.recv()
+    assert {i["k"] for i in cat["items"]} == {"light", "switch", "cover"} and cat["blocked"] == []
+
+
+async def test_climate(hass, hub, knob, calls):
+    hass.states.async_set("climate.ac", "cool", AC)
+    item = (await linked(hub, knob, "climate.ac", **NEW))["items"][0]
+    assert item == {"e": "climate.ac", "k": "climate", "n": "מזגן סלון", "a": True, "on": True, "v": -1, "r": True, "ms": ["cool", "heat", "fan"], "m": "cool", "c": 264, "t": 240, "lo": 160, "hi": 300, "st": 5}
+    assert await do(hass, knob, calls, e="climate.ac", a="temp", v=225) == ("set_temperature", {"temperature": 22.5})
+    assert await do(hass, knob, calls, e="climate.ac", a="temp", v=900) == ("set_temperature", {"temperature": 30.0})
+    assert await do(hass, knob, calls, e="climate.ac", a="heat") == ("set_hvac_mode", {"hvac_mode": "heat"})
+    assert await do(hass, knob, calls, e="climate.ac", a="fan") == ("set_hvac_mode", {"hvac_mode": "fan_only"})
+    assert await do(hass, knob, calls, e="climate.ac", a="off") == ("set_hvac_mode", {"hvac_mode": "off"})
+    assert await do(hass, knob, calls, e="climate.ac", a="on") == ("set_hvac_mode", {"hvac_mode": "cool"})
+    assert await do(hass, knob, calls, e="climate.ac", a="dry") is None
+    assert await do(hass, knob, calls, e="climate.ac", a="temp", v="x") is None
+    hass.states.async_set("climate.ac", "off", {**AC, "temperature": None, "supported_features": 1 | 256})
+    item = (await knob.recv())["item"]
+    assert not item["on"] and "t" not in item and not item["r"]
+    assert await do(hass, knob, calls, e="climate.ac", a="on") == ("turn_on", {})
+    assert await do(hass, knob, calls, e="climate.ac", a="temp", v=200) is None
+
+
+async def test_music_and_tv(hass, hub, knob, calls):
+    hass.states.async_set("media_player.amp", "playing", AMP)
+    hass.states.async_set("media_player.tv", "on", {"friendly_name": "טלוויזיה", "device_class": "tv", "supported_features": 1024 | 256, "app_name": "Netflix"})
+    items = (await linked(hub, knob, "media_player.amp", "media_player.tv", **NEW))["items"]
+    assert items[0] == {"e": "media_player.amp", "k": "media", "n": "מגבר", "a": True, "on": True, "v": 35, "r": True, "f": 31, "p": True, "tt": "שיר, זמר"}
+    assert items[1]["k"] == "tv" and items[1]["f"] == 48 and items[1]["v"] == -1 and items[1]["tt"] == "Netflix"
+    assert await do(hass, knob, calls, e="media_player.amp", a="level", v=40) == ("volume_set", {"volume_level": 0.4})
+    assert await do(hass, knob, calls, e="media_player.amp", a="play") == ("media_play_pause", {})
+    assert await do(hass, knob, calls, e="media_player.amp", a="next") == ("media_next_track", {})
+    assert await do(hass, knob, calls, e="media_player.amp", a="source", v=1) is None  # it has not asked for the list
+    await knob.send(t="sources", e="media_player.amp")
+    assert (await knob.recv()) == {"t": "sources", "e": "media_player.amp", "now": 2, "items": ["Radio", "ספוטיפיי", "TV"]}
+    assert await do(hass, knob, calls, e="media_player.amp", a="source", v=1) == ("select_source", {"source": "ספוטיפיי"})
+    assert await do(hass, knob, calls, e="media_player.amp", a="source", v=3) is None
+    assert await do(hass, knob, calls, e="media_player.tv", a="up") == ("volume_up", {})
+    assert await do(hass, knob, calls, e="media_player.tv", a="off") == ("turn_off", {})
+    for a in ("level", "on", "play"):  # it cannot
+        assert await do(hass, knob, calls, e="media_player.tv", a=a, v=5) is None
+    await knob.send(t="sources", e="switch.boiler")
+    assert (await knob.recv())["items"] == []
+    hass.states.async_set("media_player.amp", "playing", {**AMP, "media_position": 5})
+    hass.states.async_set("media_player.amp", "paused", AMP)
+    assert (await knob.recv())["item"]["p"] is False  # the position alone was not worth a message
+
+
+async def test_scenes_that_may_open_the_house_are_not_offered(hass, hub, knob, calls):
+    hass.states.async_set("switch.r1", "off", {"friendly_name": "פתיחת שער"})
+    hass.states.async_set("scene.evening", "unknown", {"friendly_name": "ערב", "entity_id": ["light.salon", "cover.salon"]})
+    bad = {"scene.a": ["lock.front"], "scene.b": ["light.salon", "switch.r1"], "scene.c": None, "scene.d": ["alarm_control_panel.x"], "scene.e": ["cover.missing"], "scene.f": ["script.anything"], "scene.g": ["input_boolean.open_gate"]}
+    for e, members in bad.items():
+        hass.states.async_set(e, "unknown", {"entity_id": members} if members else {})
+    data = hass.data[DOMAIN]["manager"].data if "manager" in hass.data[DOMAIN] else hub._manager.data
+    base = {"icon": "", "enabled": True, "days": [], "shabbat": "any", "trigger": {}, "behavior": "auto"}
+    data["scenarios"] = [
+        {**base, "id": "s1", "name": "לילה טוב", "dashboard": True, "actions": [{"entity_id": "light.salon", "op": "off"}]},
+        {**base, "id": "s2", "name": "מוסתר", "dashboard": False, "actions": [{"entity_id": "light.salon", "op": "off"}]},
+        {**base, "id": "s3", "name": "יציאה", "dashboard": True, "actions": [{"entity_id": "lock.front", "op": "unlock"}]},
+        {**base, "id": "s4", "name": "ריק", "dashboard": True, "actions": []},
+    ]
+    good = ["scene.evening", "infinitix.s1"]
+    items = (await linked(hub, knob, *good, *bad, "infinitix.s2", "infinitix.s3", "infinitix.s4", **NEW))["items"]
+    assert [(i["e"], i["k"], i["a"]) for i in items] == [(e, "scene", True) for e in good]
+    await knob.send(t="catalog")
+    cat = await knob.recv()
+    assert {i["e"] for i in cat["items"] if i["k"] == "scene"} == set(good) and cat["blocked_n"] == len(bad) + 1
+    for e in (*bad, "infinitix.s2", "infinitix.s3"):
+        assert await do(hass, knob, calls, e=e, a="run") is None
+    assert await do(hass, knob, calls, e="scene.evening", a="run") == ("turn_on", {})
+    ran = []
+
+    async def run(sid, **kw):
+        ran.append((sid, kw))
+
+    hass.data[DOMAIN]["runner"].async_run = run
+    await do(hass, knob, calls, e="infinitix.s1", a="run")
+    assert ran == [("s1", {"reason": "knob", "force": True})]
+
+
+async def test_the_management_code_is_dropped_when_the_knob_is_back(hass, hub, knob):
+    await linked(hub, knob, **NEW)
+    assert hub.status()["knobs"][0]["pin"] and not await hub.async_unlock("0" * 12)
+    await knob.ws.close()
+    await asyncio.sleep(0.05)
+    assert await hub.async_unlock(ID) and hub.status()["knobs"][0]["unlock"]
+    await knob.link(**NEW)
+    assert (await knob.recv()) == {"t": "unlock"}
+    await knob.send(t="unlocked")
+    await asyncio.sleep(0.05)
+    assert not hub.status()["knobs"][0]["unlock"]
+    assert await hub.async_unlock(ID)
+    assert (await knob.recv()) == {"t": "unlock"}

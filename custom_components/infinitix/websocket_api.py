@@ -1456,6 +1456,7 @@ def ws_knobs_get(hass, connection, msg) -> None:
         vol.Exclusive("approve", "what"): vol.All(str, vol.Length(max=6)),
         vol.Exclusive("refuse", "what"): vol.All(str, vol.Length(max=6)),
         vol.Exclusive("forget", "what"): vol.All(str, vol.Length(max=12)),
+        vol.Exclusive("unlock", "what"): vol.All(str, vol.Length(max=12)),
     }
 )
 @_require_tech
@@ -1471,8 +1472,10 @@ async def ws_knobs_set(hass, connection, msg) -> None:
         ok = hub.async_answer(msg.get("approve", msg.get("refuse")), "approve" in msg)
     elif "forget" in msg:
         ok = await hub.async_forget(msg["forget"])
-    what = next((k for k in ("enabled", "approve", "refuse", "forget") if k in msg), "")
-    _note(hass, connection, "config", "knobs/set", f"{what}={msg.get(what) if what in ('enabled', 'forget') else ''}", ok=ok)
+    elif "unlock" in msg:
+        ok = await hub.async_unlock(msg["unlock"])
+    what = next((k for k in ("enabled", "approve", "refuse", "forget", "unlock") if k in msg), "")
+    _note(hass, connection, "config", "knobs/set", f"{what}={msg.get(what) if what in ('enabled', 'forget', 'unlock') else ''}", ok=ok)
     if not ok:
         connection.send_error(msg["id"], "gone", "this request is no longer open")
         return
