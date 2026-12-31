@@ -1528,11 +1528,11 @@ def ws_car_subscribe(hass, connection, msg) -> None:
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/car/admin"})
 @_require_tech
-@callback
-def ws_car_admin(hass, connection, msg) -> None:
+@websocket_api.async_response
+async def ws_car_admin(hass, connection, msg) -> None:
     """Everything the car settings need: the switch, the cars, and what other integrations offer."""
     if hub := _cars(hass, connection, msg):
-        connection.send_result(msg["id"], hub.admin())
+        connection.send_result(msg["id"], await hub.async_admin())
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/car/preview", vol.Required("car"): dict})
@@ -1558,7 +1558,7 @@ async def ws_car_save(hass, connection, msg) -> None:
     except ValueError as err:
         connection.send_error(msg["id"], "invalid", str(err))
         return
-    connection.send_result(msg["id"], {"id": vid, **hub.admin()})
+    connection.send_result(msg["id"], {"id": vid, **await hub.async_admin()})
 
 
 @websocket_api.websocket_command(
@@ -1586,7 +1586,7 @@ async def ws_car_set(hass, connection, msg) -> None:
         await hub.async_clear_trips(msg["clear_trips"])
     if "order" in msg:
         await hub.async_order(msg["order"])
-    connection.send_result(msg["id"], hub.admin())
+    connection.send_result(msg["id"], await hub.async_admin())
 
 
 # ---- access levels: super code and roles -----------------------------------------------------------------------

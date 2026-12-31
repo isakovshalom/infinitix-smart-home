@@ -2,7 +2,10 @@
 
 from datetime import timedelta
 
+from unittest.mock import MagicMock
+
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -313,3 +316,31 @@ async def test_the_byd_update_entity_has_no_key_of_its_own(hass, hub):
     await add(hub, {"make": "byd", "model": "Seal U EV", "type": "ev", "device_id": device})
     v = hub.public()["vehicles"][0]["values"]
     assert (v["software"]["v"], v["update_ready"]["v"]) == ("1.4", False)
+
+
+async def test_how_far_a_connection_is(hass, hub, monkeypatch, tmp_path):
+    async def state(domain="byd_vehicle"):
+        return (await hub.async_admin())["platforms"][domain]["state"]
+
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    known = {}
+
+    async def custom(_hass):
+        return known
+
+    monkeypatch.setattr("custom_components.infinitix.vehicles.async_get_custom_components", custom)
+    assert await state() == "absent" and await state("tessie") == "setup"  # Tessie is a part of Home Assistant
+    for name in ("byd_vehicle", "my_byd"):
+        (tmp_path / "custom_components" / name).mkdir(parents=True)
+        (tmp_path / "custom_components" / name / "manifest.json").write_text("{}")
+    assert await state() == "restart"
+    assert (await hub.async_admin())["other"] == [{"make": "byd", "name": "my_byd"}]
+    known["byd_vehicle"] = MagicMock()
+    assert await state() == "setup"
+    entry = MockConfigEntry(domain="byd_vehicle", data={}, state=ConfigEntryState.SETUP_RETRY)
+    entry.add_to_hass(hass)
+    assert await state() == "error"
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    assert await state() == "empty"
+    make(hass, "byd_vehicle", {"sensor.total_mileage": ("100", "km")})
+    assert await state() == "ok"

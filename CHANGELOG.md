@@ -3,6 +3,12 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.67.1
+
+- Adding a car: a connection that was downloaded, or installed without signing in to the car account, was shown as "not installed". Now the page says what is missing (restart, sign-in, switched off, new sign-in, not working, no car in it) with a button to the right screen.
+- "Check again" shows that it is checking and what it found. Before, it gave no sign when nothing had changed.
+- Another connection of the same car maker that INFINITIX CAR cannot read yet is named.
+
 ## 0.67.0
 
 - INFINITIX Knob, with firmware 0.4.0 or newer: air conditioners (temperature, cool, heat, fan, on and off), music and amplifiers (volume, play, next, previous, source, name of the song), TV, and scenes and scenarios. Older firmware keeps getting lights, switches and shutters only.

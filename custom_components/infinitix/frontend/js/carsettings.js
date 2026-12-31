@@ -29,9 +29,10 @@ const STEP = {
     const plats = Object.entries(s.data.platforms).filter(([, p]) => p.make === d.make);
     return `${found.length ? `<h3>${esc(t("cs_found"))}</h3>${found.map((f) => `<button class="btn" style="width:100%;justify-content:space-between;min-height:60px;margin-block-end:8px" data-act="cs-device" data-id="${esc(f.device_id)}"><span style="text-align:start"><b>${esc(f.name)}</b><br><small class="muted">${esc(f.via)} • ${esc(t("cs_entities", { n: f.keys }))}</small></span><span class="btn primary" style="pointer-events:none">${esc(t("add"))}</span></button>`).join("")}` : `<p><b>${esc(t("cs_not_found", { make: name }))}</b></p>`}
       <p class="muted">${esc(t("cs_how"))}</p>
-      ${plats.map(([, p]) => `<div class="cs-car"><span><b>${esc(p.name)}</b> <small class="muted">${esc(t(p.installed ? "cs_installed" : "cs_not_installed"))}</small></span><a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(t("cs_guide"))}</a></div>`).join("")}
+      ${plats.map(([k, p]) => `<div class="cs-car"><span><b>${esc(p.name)}</b> <small class="muted">${esc(t(`cs_p_${p.state}`))}</small></span>${["absent", "ok"].includes(p.state) ? "" : `<button class="btn primary" data-act="cs-connect" data-id="${esc(k)}">${esc(t(p.state === "setup" ? "cs_connect" : p.state === "restart" ? "cs_restart" : "cs_open"))}</button>`}<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(t("cs_guide"))}</a></div>`).join("")}
+      ${s.data.other.filter((o) => o.make === d.make).map((o) => `<p class="note">${esc(t("cs_other_i", { name: o.name }))}</p>`).join("")}
       ${{ chery: "cs_ipointer", byd: "cs_byd" }[d.make] ? `<p class="note">${esc(t({ chery: "cs_ipointer", byd: "cs_byd" }[d.make]))}</p>` : ""}<p class="muted small">🔒 ${esc(t("cs_secret"))}</p>
-      <div class="row"><button class="btn" data-act="cs-recheck">${esc(t("cs_recheck"))}</button><button class="btn" data-act="cs-device" data-id="">${esc(t("cs_nolink"))}</button><span class="muted small">${esc(t("cs_nolink_d"))}</span></div>`;
+      <div class="row"><button class="btn" data-act="cs-recheck" ${s.busy ? "disabled" : ""}>${esc(t(s.busy ? "cs_checking" : "cs_recheck"))}</button><button class="btn" data-act="cs-device" data-id="">${esc(t("cs_nolink"))}</button><span class="muted small">${esc(t("cs_nolink_d"))}</span></div>`;
   },
   3: (app, s) => {
     const { t } = app, d = s.draft, m = s.data.makes[d.make];
@@ -127,8 +128,16 @@ export async function carSettingsAct(app, act, el) {
   if (act === "cs-add") { s.draft = blank(); s.edit = false; s.step = 1; s.preview = null; s.all = false; load(app); }
   else if (act === "cs-edit") { if (!s.users) app.callWS({ type: "infinitix/permissions/get" }).then((r) => { s.users = r.users || []; }).catch(() => {}); s.draft = pick(s.data.vehicles.find((c) => c.id === el.dataset.id)); s.edit = true; s.step = 3; s.preview = null; s.all = false; }
   else if (act === "cs-make") { d.make = el.dataset.make; d.type = d.make === "chery" ? "phev" : s.data.makes[d.make].types[0]; d.model = ""; d.device_id = null; d.map = {}; s.step = 2; }
-  else if (act === "cs-recheck") return load(app);
-  else if (act === "cs-device") {
+  else if (act === "cs-recheck") {
+    s.busy = true; app.render();
+    await load(app);
+    s.busy = false; app.render();
+    const n = s.data.found.filter((f) => f.make === d.make).length;
+    return app.toast(s.error ? `${t("cs_check_failed")}: ${s.error}` : t(n ? "cs_checked" : "cs_checked_none"), !!s.error);
+  } else if (act === "cs-connect") {
+    const id = el.dataset.id, state = s.data.platforms[id].state;
+    return app.openHA(state === "setup" ? `/config/integrations/dashboard/add?domain=${id}` : state === "restart" ? "/config/system" : `/config/integrations/integration/${id}`);
+  } else if (act === "cs-device") {
     const f = s.data.found.find((x) => x.device_id === el.dataset.id), m = s.data.makes[d.make];
     d.device_id = f?.device_id || null;
     if (f && d.make === "byd") d.type = f.fuel ? "phev" : "ev";   // only a hybrid has a fuel level

@@ -1,3 +1,9 @@
+## 0.67.1
+
+**Verified:** Python 317 and JS 159 passed (2 known environment failures deselected). In Chrome at phone width on a real Home Assistant 2026.12.3 (sandbox) with the real BYD Vehicle integration: not installed, downloaded without a restart, and installed without an account are told apart; the button opens the restart screen or the sign-in of the integration; "Check again" answers.
+
+**Not verified:** a real BYD account and car, the home where the fault was reported, the texts for a connection that is off, needs a new sign-in or fails (unit tests cover only part), Russian on screen.
+
 ## 0.67.0
 
 **Verified:** Python 316 and JS 159 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox with demo devices) the knob firmware's own C code (`link.c` of 0.4.0, built for a PC) paired and chose devices; set a temperature, heat and off on an air conditioner, and a temperature out of range was held to its limit; volume, next, pause, off and on of a player; read the sources of a TV and changed one; ran a scene. A scene that unlocks a door was not offered, and commands for a scene and a lock that were not chosen did nothing. The reset of the management code was used in Chrome at phone width in Hebrew, up to the knob's confirmation.

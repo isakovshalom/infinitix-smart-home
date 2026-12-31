@@ -11,13 +11,16 @@ import math
 import re
 import secrets
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any, Callable
 
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
+from homeassistant.loader import async_get_custom_components
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DistanceConverter, DurationConverter, EnergyConverter, PowerConverter, PressureConverter, SpeedConverter, TemperatureConverter
 
@@ -44,6 +47,14 @@ _UNITS = {
     "temp": (TemperatureConverter, "°C"), "min": (DurationConverter, "min"),
 }
 UNIT = {"pct": "%", "km": "km", "kph": "km/h", "kw": "kW", "kwh": "kWh", "psi": "psi", "temp": "°C", "min": "min", "v": "V", "a": "A"}
+
+
+def _downloaded(folder: str) -> set[str]:
+    """Custom integrations that lie on the disk now, also those Home Assistant has not read yet."""
+    try:
+        return {p.parent.name for p in Path(folder).glob("*/manifest.json")}
+    except OSError:
+        return set()
 
 
 def _text(raw: Any, limit: int) -> str:
@@ -418,10 +429,37 @@ class VehicleHub:
         return [k for k, names in CONTROLS.items() if any(n in have for n in names)]
 
     # -- managing (technician)
-    def admin(self) -> dict[str, Any]:
+    async def async_connections(self) -> tuple[dict[str, str], list[dict[str, str]]]:
+        """How far each connection is, as a person has to go on from it, and custom integrations of these makes that are not known here.
+
+        absent, restart (downloaded, not read yet), setup (nobody signed in), disabled, reauth, error, empty (works, without a car), ok
+        """
+        known = await async_get_custom_components(self.hass)
+        disk = await self.hass.async_add_executor_job(_downloaded, self.hass.config.path("custom_components"))
+        cars = {f["platform"] for f in self.found()} | {self._platform(c["device_id"]) for c in self.data["vehicles"]}
+        out = {}
+        for domain, p in PLATFORMS.items():
+            entries = self.hass.config_entries.async_entries(domain)
+            active = [e for e in entries if not e.disabled_by]
+            if not entries:
+                out[domain] = "setup" if domain in known or p["url"].startswith("https://www.home-assistant.io/") else "restart" if domain in disk else "absent"
+            elif not active:
+                out[domain] = "disabled"
+            elif any(f["context"].get("source") == SOURCE_REAUTH for f in self.hass.config_entries.flow.async_progress_by_handler(domain)):
+                out[domain] = "reauth"
+            elif domain in cars:
+                out[domain] = "ok"
+            else:
+                out[domain] = "empty" if any(e.state is ConfigEntryState.LOADED for e in active) else "error"
+        other = [{"make": m, "name": known[d].name if d in known else d} for d in sorted(disk | set(known)) for m in MAKES if m in d and d not in PLATFORMS]
+        return out, other
+
+    async def async_admin(self) -> dict[str, Any]:
+        states, other = await self.async_connections()
         return {
+            "other": other,
             "enabled": self.data["enabled"], "demo": self.data["demo"], "found": self.found(), "keys": KEYS, "domains": DOMAINS, "colors": COLORS, "alerts": ALERTS,
-            "makes": MAKES, "platforms": {k: {"make": p["make"], "name": p["name"], "url": p["url"], "installed": bool(self.hass.config_entries.async_entries(k))} for k, p in PLATFORMS.items()},
+            "makes": MAKES, "platforms": {k: {"make": p["make"], "name": p["name"], "url": p["url"], "state": states[k]} for k, p in PLATFORMS.items()},
             "vehicles": [{**c, "auto": self.automatic(c["device_id"]), "connections": self._connections(c, self.values(c)), "trips": len(self.data["trips"].get(c["id"], [])), "charges": len(self.data["charges"].get(c["id"], []))} for c in self.data["vehicles"]],
         }
 
