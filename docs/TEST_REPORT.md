@@ -1,3 +1,9 @@
+## 0.68.1
+
+**Verified:** Python 333 and JS 167 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox, stand-in camera server): a readable password and settings copy written by 0.68.0 were encrypted at the first start, the connection worked with the encrypted password, a real backup held neither the key nor a readable camera password, and with the key taken away the page asked for the password and connected again.
+
+**Not verified:** Home Assistant OS, where the Supervisor makes the backup (it excludes the same folder according to its source), a real restore on another machine, a real Frigate server.
+
 ## 0.68.0
 
 **Verified:** Python 330 and JS 167 passed (2 known environment failures deselected). Against a stand-in server written from the source code of Frigate 0.18.4 (`tests/fake_frigate.py`): sign-in, a wrong password, a user without the admin role, a changed certificate, reconnecting, every command and address as a user without permission, permission taken away while an address is in use, live video, recordings, settings with a copy and back. In Chrome on a real Home Assistant 2026.12.3 (throw-away sandbox) with that stand-in and H.264 test video: connecting, eight cameras live at once, lights in three colours, moving a camera with mouse, touch and keyboard without the videos starting again, one camera, events, a recording, at desktop and phone width.

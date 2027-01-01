@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from .. import permissions
 from . import model
 from .client import FrigateClient, FrigateError, clean_url, fingerprint
+from .vault import Vault, VaultLocked
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,6 +56,7 @@ class CameraHub:
         self.data = valid(None)
         self._store: Store = Store(hass, 1, STORE_KEY, private=True)
         self._backup: Store = Store(hass, 1, BACKUP_KEY, private=True)
+        self._vault = Vault(hass)
         self.client: FrigateClient | None = None
         self.cams: dict[str, dict[str, Any]] = {}
         self.version, self.error, self.online, self.restart = "", "", False, False
@@ -68,17 +70,59 @@ class CameraHub:
     # -- life
     async def async_load(self) -> None:
         try:
-            self.data = valid(await self._store.async_load())
+            raw = await self._store.async_load()
+            await self._vault.async_open()
+            server = raw.get("server") if isinstance(raw, dict) else None
+            old = isinstance(server, dict) and isinstance(server.get("password"), str)  # written by 0.68.0, in readable form
+            if isinstance(server, dict):
+                try:
+                    server = {**server, "password": self._vault.unseal(server.get("password"), "password")}
+                except VaultLocked:
+                    server = {**server, "password": ""}
+                    self.error = "key"
+                raw = {**raw, "server": server}
+            self.data = valid(raw)
+            if old:
+                await self._save()
+            kept = await self._backup.async_load()
+            if kept and any(isinstance(b["text"], str) for b in kept):
+                await self._vault.async_open(make=True)
+                await self._backup.async_save([{**b, "text": self._vault.seal(b["text"], "backup")} if isinstance(b["text"], str) else b for b in kept])
         except Exception:  # noqa: BLE001 - a damaged file means no cameras; it never stops the integration
             _LOGGER.warning("The camera settings could not be read; INFINITIX CAMERA stays off", exc_info=True)
 
     async def async_remove(self) -> None:
         await self._store.async_remove()
         await self._backup.async_remove()
+        await self._vault.async_remove()
+
+    async def _save(self) -> None:
+        """Everything but the password is ordinary; the password is never written in readable form."""
+        s = self.data["server"]
+        await self._vault.async_open(make=bool(s and s["password"]))
+        if s and not s["password"]:  # its key is gone: what lies on the disk stays as it is
+            old = ((await self._store.async_load()) or {}).get("server") or {}
+            sealed = old.get("password", "")
+        else:
+            sealed = self._vault.seal(s["password"], "password") if s else ""
+        await self._store.async_save({**self.data, "server": {**s, "password": sealed} if s else None})
+
+    async def _backups(self) -> list[dict[str, str]]:
+        """The kept configurations that can be read with the key of this server."""
+        if not (kept := await self._backup.async_load()):
+            return []
+        await self._vault.async_open()
+        out = []
+        for b in kept:
+            try:
+                out.append({"at": b["at"], "text": self._vault.unseal(b["text"], "backup")})
+            except VaultLocked:
+                continue
+        return out
 
     @callback
     def async_start(self) -> None:
-        if self.data["enabled"] and self._task is None:
+        if self.data["enabled"] and self.data["server"]["password"] and self._task is None:
             s = self.data["server"]
             self.client = FrigateClient(async_create_clientsession(self.hass), s["url"], s["user"], s["password"], s["pin"])
             self._task = self.hass.async_create_background_task(self._run(), "infinitix_camera")
@@ -225,7 +269,7 @@ class CameraHub:
     async def async_admin(self) -> dict[str, Any]:
         s = self.data["server"]
         users = [{"id": u.id, "name": u.name or "?"} for u in await self.hass.auth.async_get_users() if u.is_active and not u.system_generated and not u.is_admin]
-        kept = await self._backup.async_load() or []
+        kept = await self._backups()
         return {
             "enabled": self.data["enabled"], "online": self.online, "error": self.error, "version": self.version, "restart": self.restart,
             "old": bool(self.version) and model.version_tuple(self.version) < model.OLDEST, "oldest": ".".join(map(str, model.OLDEST)),
@@ -238,7 +282,7 @@ class CameraHub:
         """Checks a server completely before anything is saved."""
         url, old = clean_url(url), self.data["server"]
         if password is None:
-            if not old or old["url"] != url or old["user"] != user:
+            if not old or not old["password"] or old["url"] != url or old["user"] != user:
                 raise FrigateError("login", "a password is needed")
             password = old["password"]
         pin = await fingerprint(url)
@@ -255,14 +299,14 @@ class CameraHub:
         await self.async_stop()
         self.data["server"], self.data["enabled"] = {"url": url, "user": user, "password": password, "pin": pin}, True
         self.version, self.cams, self.error = version, cams, ""
-        await self._store.async_save(self.data)
+        await self._save()
         self.async_start()
 
     async def async_switch(self, on: bool) -> None:
         if on and not self.data["server"]:
             raise FrigateError("address")
         self.data["enabled"] = on
-        await self._store.async_save(self.data)
+        await self._save()
         await self.async_stop()
         self.async_start()
         self._tell()
@@ -279,12 +323,12 @@ class CameraHub:
         self.data["viewers"].pop(cam, None)
         if users is not None:
             self.data["viewers"][cam] = users
-        await self._store.async_save(self.data)
+        await self._save()
         self._tell()
 
     async def async_wall(self, uid: str, n: int, order: list[str]) -> None:
         self.data["walls"][uid] = {"n": n, "order": list(dict.fromkeys(c for c in order if c in self.cams))}
-        await self._store.async_save(self.data)
+        await self._save()
 
     def _need(self) -> FrigateClient:
         if self.client is None:
@@ -302,10 +346,12 @@ class CameraHub:
         text = await self._need().json("GET", "/api/config/raw")
         if not isinstance(text, str) or not text.strip():
             raise FrigateError("answer", "the configuration could not be read")
-        kept = await self._backup.async_load() or []
+        kept = await self._backups()
         if kept and kept[0]["text"] == text:
             return
-        await self._backup.async_save([{"at": dt_util.utcnow().isoformat(), "text": text}, *kept][:BACKUPS])
+        await self._vault.async_open(make=True)
+        now = [{"at": dt_util.utcnow().isoformat(), "text": text}, *kept][:BACKUPS]
+        await self._backup.async_save([{**b, "text": self._vault.seal(b["text"], "backup")} for b in now])
 
     async def async_set_detection(self, cam: str | None, face: dict[str, Any] | None, objects: dict[str, Any] | None) -> None:
         client = self._need()
@@ -330,7 +376,7 @@ class CameraHub:
             self.restart = self.restart or bool(job["requires_restart"])
 
     async def async_restore(self, at: str) -> None:
-        text = next((b["text"] for b in await self._backup.async_load() or [] if b["at"] == at), None)
+        text = next((b["text"] for b in await self._backups() if b["at"] == at), None)
         if text is None:
             raise ValueError("this copy is gone")
         await self._keep()

@@ -3,12 +3,14 @@
 import asyncio
 import json
 import logging
+from unittest.mock import patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.infinitix.camera import BACKUP_KEY, STORE_KEY, model
 from custom_components.infinitix.camera.client import FrigateError, clean_url
+from custom_components.infinitix.camera.vault import Vault, VaultLocked
 from custom_components.infinitix.const import DOMAIN
 
 from fake_frigate import CONFIG, FakeFrigate
@@ -57,6 +59,14 @@ async def _connected(hass, hass_ws_client, nvr):
     assert r["success"], r
     await _until(lambda: hub.online)
     return hub, admin, r["result"]
+
+
+@pytest.fixture(autouse=True)
+def _own_key(hass, tmp_path):
+    """Every test has a key of its own, away from the shared test configuration folder."""
+    real = hass.config.path
+    with patch.object(hass.config, "path", lambda *p: str(tmp_path.joinpath(*p)) if p[:1] == (".cache",) else real(*p)):
+        yield tmp_path / ".cache" / "infinitix_camera.key"
 
 
 # ---- pure -------------------------------------------------------------------------------------------------
@@ -127,7 +137,7 @@ async def test_connect_checks_first_and_keeps_secrets(hass, hass_ws_client, nvr,
     assert got["success"] and len(got["result"]["server"]["pin"]) == 64 and got["result"]["old"] is False
     await _until(lambda: hub.online)
     assert "sekret-PW-2" not in json.dumps(got) + json.dumps((await admin("nvr/admin"))["result"]) + json.dumps((await admin("audit/list"))["result"])
-    assert hass_storage[STORE_KEY]["data"]["server"]["password"] == "sekret-PW-2"
+    assert hub.data["server"]["password"] == "sekret-PW-2" and "sekret" not in json.dumps(hass_storage[STORE_KEY]) and "sealed" in hass_storage[STORE_KEY]["data"]["server"]["password"]
     ours = [r.getMessage() for r in caplog.records if r.name.startswith("custom_components.infinitix")]
     assert not [m for m in ours if "PW-1" in m or "PW-2" in m]
     nvr.version = "0.17.1"
@@ -232,7 +242,7 @@ async def test_detection_is_backed_up_checked_and_put_back(hass, hass_ws_client,
     assert r["result"]["face"]["match"] == 80 and r["result"]["restart"] is False  # Frigate takes a new threshold while running
     assert nvr.sets[-1]["update_topic"] == "config/face_recognition" and nvr.sets[-1]["config_data"]["face_recognition"]["recognition_threshold"] == 0.8
     saved = hass_storage[BACKUP_KEY]["data"]
-    assert saved[0]["text"] == nvr.raw and "SECRET-CAMERA" not in json.dumps((await admin("nvr/admin"))["result"])
+    assert "SECRET-CAMERA" not in json.dumps(saved) + json.dumps((await admin("nvr/admin"))["result"]) and (await _hub._backups())[0]["text"] == nvr.raw
     r = await admin("nvr/detection", camera="yard", objects={"person": {"score": 80}, "dog": {"on": True}})
     assert nvr.sets[-1]["config_data"] == {"cameras": {"yard": {"objects": {"track": ["person", "dog"], "filters": {"person": {"threshold": 0.8}}}}}} and r["result"]["restart"] is True
     nvr.refuse = "Your configuration is invalid"
@@ -254,3 +264,50 @@ async def test_wall_switch_and_forget(hass, hass_ws_client, nvr, hass_storage):
     assert (await admin("nvr/set", enabled=True))["success"]
     await _until(lambda: hub.online)
     assert (await admin("nvr/set", forget=True))["result"]["server"] is None and STORE_KEY not in hass_storage and BACKUP_KEY not in hass_storage
+
+
+# ---- encryption -------------------------------------------------------------------------------------------
+async def test_an_older_readable_password_is_encrypted_at_once(hass, hass_storage, _own_key, nvr):
+    server = {"url": nvr.url, "user": "infinitix", "password": "plain-PW-9", "pin": ""}
+    hass_storage[STORE_KEY] = {"version": 1, "key": STORE_KEY, "data": {"enabled": False, "server": server, "viewers": {"gate": ["u"]}, "walls": {}}}
+    hass_storage[BACKUP_KEY] = {"version": 1, "key": BACKUP_KEY, "data": [{"at": "x", "text": nvr.raw}]}
+    hub = await _setup(hass)
+    assert hub.data["server"]["password"] == "plain-PW-9" and hub.data["viewers"] == {"gate": ["u"]}
+    assert "plain-PW-9" not in json.dumps(hass_storage[STORE_KEY]) and "SECRET-CAMERA" not in json.dumps(hass_storage[BACKUP_KEY])
+    assert (await hub._backups())[0]["text"] == nvr.raw
+    assert _own_key.stat().st_mode & 0o777 == 0o600 and len(_own_key.read_bytes()) == 32
+
+
+async def test_it_survives_a_restart_and_asks_again_without_the_key(hass, hass_ws_client, nvr, _own_key, hass_storage):
+    hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    await admin("nvr/detection", face={**(await admin("nvr/detection"))["result"]["face"], "match": 85})
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    hub = hass.data[DOMAIN]["camera"]
+    await _until(lambda: hub.online)
+    # a backup restored on another machine: the files are there, the key is not
+    sealed = hass_storage[STORE_KEY]["data"]["server"]["password"]
+    _own_key.unlink()
+    seen = len(nvr.seen)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    hub = hass.data[DOMAIN]["camera"]
+    got = (await admin("nvr/admin"))["result"]
+    assert got["error"] == "key" and got["backups"] == [] and hub.client is None and len(nvr.seen) == seen
+    await admin("nvr/set", enabled=False)  # saving something else does not destroy what may still be opened with the old key
+    assert hass_storage[STORE_KEY]["data"]["server"]["password"] == sealed
+    assert (await admin("nvr/connect", url=nvr.url, user="infinitix"))["error"]["code"] == "nvr_login"
+    assert (await admin("nvr/connect", url=nvr.url, user="infinitix", password="pw"))["success"]
+    await _until(lambda: hub.online)
+    assert (await admin("nvr/set", forget=True))["success"] and not _own_key.exists()
+
+
+def test_a_changed_or_swapped_secret_is_refused(hass, tmp_path):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    v = Vault(hass)
+    v._aes = AESGCM(b"k" * 32)
+    box = v.seal("x", "password")
+    assert v.unseal(box, "password") == "x" and v.seal("x", "password") != box
+    for raw, what in ((box, "backup"), ({"sealed": box["sealed"][:-4] + "AAA="}, "password"), ({"sealed": "?"}, "password"), ({}, "password"), (None, "password")):
+        with pytest.raises(VaultLocked):
+            v.unseal(raw, what)

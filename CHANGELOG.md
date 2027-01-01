@@ -3,6 +3,13 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.68.1
+
+- INFINITIX CAMERA: the password of the camera server, and the kept copies of Frigate's settings (they contain the passwords of the cameras), are encrypted on the home server's disk (AES-256-GCM). What 0.68.0 stored in readable form is encrypted at the first start.
+- The key is made on the server and lies in a folder that is left out of backups, so a backup holds no readable camera password. After a restore on another machine the password has to be typed again; the page says so.
+- Backups made with 0.68.0 still contain the readable password. Change the Frigate password if such a backup left the house.
+- Going back to 0.68.0 needs the password to be typed again.
+
 ## 0.68.0
 
 - New module, off until a technician connects a server: INFINITIX CAMERA, with a Frigate server (0.18.4 or newer) on a computer in the home network. Menu > "Cameras and security"; settings in Technician settings.
