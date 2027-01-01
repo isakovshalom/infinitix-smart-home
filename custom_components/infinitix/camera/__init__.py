@@ -1,0 +1,342 @@
+"""INFINITIX CAMERA: live pictures, events and recordings of a Frigate server, with INFINITIX's own screens and permissions.
+
+Off until a technician connects a server.  Frigate records and detects; this side shows, decides who may see which camera, and changes
+the detection settings.  Everything a browser gets goes through here (see views.py), so a person without permission gets nothing,
+also when the address is known.
+
+Compatible with Frigate; not made or endorsed by Frigate, Inc.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+import json
+import logging
+import secrets
+import time
+from typing import Any
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .. import permissions
+from . import model
+from .client import FrigateClient, FrigateError, clean_url, fingerprint
+
+_LOGGER = logging.getLogger(__name__)
+
+STORE_KEY = "infinitix.camera"
+BACKUP_KEY = "infinitix.camera_backup"  # Frigate's own configuration holds camera passwords: it stays on the server
+BACKUPS = 5
+TICKET_LIVE, TICKET_PLAY = 60, 6 * 3600
+MAX_TICKETS = 2000
+
+
+def valid(raw: Any) -> dict[str, Any]:
+    raw = raw if isinstance(raw, dict) else {}
+    server = raw.get("server") if isinstance(raw.get("server"), dict) else None
+    viewers = raw.get("viewers") if isinstance(raw.get("viewers"), dict) else {}
+    walls = raw.get("walls") if isinstance(raw.get("walls"), dict) else {}
+    return {
+        "enabled": bool(raw.get("enabled")) and server is not None,
+        "server": {k: str(server.get(k) or "") for k in ("url", "user", "password", "pin")} if server else None,
+        "viewers": {str(k): [str(u) for u in v] for k, v in viewers.items() if isinstance(v, list)},  # a camera that is missing here: everybody with the permission
+        "walls": {str(u): w for u, w in walls.items() if isinstance(w, dict)},
+    }
+
+
+class CameraHub:
+    def __init__(self, hass: HomeAssistant, manager: Any) -> None:
+        self.hass, self._manager = hass, manager
+        self.data = valid(None)
+        self._store: Store = Store(hass, 1, STORE_KEY, private=True)
+        self._backup: Store = Store(hass, 1, BACKUP_KEY, private=True)
+        self.client: FrigateClient | None = None
+        self.cams: dict[str, dict[str, Any]] = {}
+        self.version, self.error, self.online, self.restart = "", "", False, False
+        self.lights = model.Lights()
+        self._task: asyncio.Task | None = None
+        self._listeners: set[Callable[[], None]] = set()
+        self._soon: Callable[[], None] | None = None
+        self._tickets: dict[str, dict[str, Any]] = {}
+        self._owner: dict[str, str] = {}  # event -> camera, so a picture of an event is checked without asking twice
+
+    # -- life
+    async def async_load(self) -> None:
+        try:
+            self.data = valid(await self._store.async_load())
+        except Exception:  # noqa: BLE001 - a damaged file means no cameras; it never stops the integration
+            _LOGGER.warning("The camera settings could not be read; INFINITIX CAMERA stays off", exc_info=True)
+
+    async def async_remove(self) -> None:
+        await self._store.async_remove()
+        await self._backup.async_remove()
+
+    @callback
+    def async_start(self) -> None:
+        if self.data["enabled"] and self._task is None:
+            s = self.data["server"]
+            self.client = FrigateClient(async_create_clientsession(self.hass), s["url"], s["user"], s["password"], s["pin"])
+            self._task = self.hass.async_create_background_task(self._run(), "infinitix_camera")
+
+    async def async_stop(self) -> None:
+        task, self._task, self.client = self._task, None, None
+        if task:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        if self._soon:
+            self._soon()
+            self._soon = None
+        self._tickets.clear()
+        self.online, self.lights = False, model.Lights()
+
+    async def _run(self) -> None:
+        """Stays connected to Frigate's feed; comes back by itself."""
+        wait = 2
+        while True:
+            try:
+                client = self.client
+                self.version = await client.version()
+                if not model.version_tuple(self.version):
+                    raise FrigateError("answer", "this is not a Frigate server")
+                self.cams = model.cameras(await client.json("GET", "/api/config"))
+                ws = await client.socket("/ws")
+                try:
+                    self.lights, self.online, self.error, wait = model.Lights(), True, "", 2  # nothing from before the break is believed
+                    self._tell()
+                    async for msg in ws:
+                        try:
+                            m = json.loads(msg.data)
+                            payload = m.get("payload")
+                            if isinstance(payload, str) and payload[:1] == "{":
+                                payload = json.loads(payload)
+                        except (TypeError, ValueError, AttributeError):
+                            continue
+                        if self.lights.take(str(m.get("topic") or ""), payload, time.monotonic()):
+                            self._tell()
+                finally:
+                    await ws.close()
+                self.error = "network"
+            except FrigateError as err:
+                self.error = err.code
+                _LOGGER.debug("Frigate: %s %s", err.code, err)
+            except Exception:  # noqa: BLE001 - whatever it was, the cameras come back
+                self.error = "answer"
+                _LOGGER.exception("INFINITIX CAMERA lost the camera server")
+            self.online, self.lights = False, model.Lights()
+            self._tell()
+            await asyncio.sleep(wait if self.error == "network" else max(wait, 30))  # a refused password is not hammered
+            wait = min(wait * 2, 60)
+
+    # -- who sees what
+    def may(self, user: Any, cam: str) -> bool:
+        if cam not in self.cams or user is None or not permissions.allowed(self._manager.data, user, "cameras"):
+            return False
+        return bool(user.is_admin) or (only := self.data["viewers"].get(cam)) is None or user.id in only
+
+    def may_rewind(self, user: Any, cam: str) -> bool:
+        return self.may(user, cam) and permissions.allowed(self._manager.data, user, "recordings")
+
+    def public(self, user: Any) -> dict[str, Any]:
+        mine = [c for c in self.cams if self.may(user, c)]
+        now = time.monotonic()
+        return {
+            "enabled": self.data["enabled"], "online": self.online, "error": self.error if user.is_admin else ("network" if self.error else ""),
+            "rewind": permissions.allowed(self._manager.data, user, "recordings"),
+            "cameras": [{"id": c, "name": self.cams[c]["name"], "live": bool(self.cams[c]["main"]), "zones": self.cams[c]["zones"], "away": now - self.lights.away.get(c, now) > 60, "light": self.lights.of(c)} for c in mine],
+            "wall": self.data["walls"].get(user.id) or {"n": 4, "order": []},
+        }
+
+    @callback
+    def listen(self, func: Callable[[], None]) -> Callable[[], None]:
+        self._listeners.add(func)
+        return lambda: self._listeners.discard(func)
+
+    @callback
+    def _tell(self) -> None:
+        if self._soon is None:  # one person crossing the yard is many messages
+            self._soon = async_call_later(self.hass, 0.15, self._told)
+
+    @callback
+    def _told(self, _now: Any) -> None:
+        self._soon = None
+        for func in list(self._listeners):
+            func()
+
+    # -- tickets: a player cannot send a sign-in, so it gets a random address of its own
+    def ticket(self, user: Any, cam: str, **what: Any) -> str:
+        now = time.monotonic()
+        if len(self._tickets) > MAX_TICKETS:
+            self._tickets = {k: v for k, v in self._tickets.items() if v["until"] > now}
+        key = secrets.token_urlsafe(32)
+        self._tickets[key] = {"user": user.id, "camera": cam, "until": now + (TICKET_PLAY if "start" in what else TICKET_LIVE), **what}
+        return key
+
+    async def redeem(self, key: str, once: bool = False) -> dict[str, Any] | None:
+        """The ticket, if it still holds: in time, and its owner may still see this camera."""
+        t = self._tickets.pop(key, None) if once else self._tickets.get(key)
+        if t is None or t["until"] < time.monotonic() or self.client is None:
+            return None
+        user = await self.hass.auth.async_get_user(t["user"])
+        if user is None or not user.is_active:
+            return None
+        return t if (self.may_rewind if "start" in t else self.may)(user, t["camera"]) else None
+
+    def live(self, user: Any, cam: str, quality: str) -> str | None:
+        stream = self.cams[cam]["main" if quality == "main" else "sub"]
+        return self.ticket(user, cam, stream=stream) if stream else None
+
+    # -- events
+    async def events(self, user: Any, q: dict[str, Any]) -> dict[str, Any]:
+        mine = [c for c in self.cams if self.may_rewind(user, c)]
+        cams = [c for c in q.get("cameras") or mine if c in mine]
+        if not cams or self.client is None:
+            return {"events": [], "more": False}
+        limit = q.get("limit", 50)
+        params = {"cameras": ",".join(cams), "limit": str(limit + 1), "include_thumbnails": "0"}
+        for ours, theirs in (("label", "labels"), ("name", "sub_labels"), ("before", "before"), ("after", "after")):
+            if q.get(ours) is not None:
+                params[theirs] = str(q[ours])
+        rows = [e for e in map(model.event, await self.client.json("GET", "/api/events", params=params)) if e and e["camera"] in cams]
+        for e in rows:
+            self._remember(e["id"], e["camera"])
+        return {"events": rows[:limit], "more": len(rows) > limit}
+
+    def _remember(self, eid: str, cam: str) -> None:
+        self._owner[eid] = cam
+        while len(self._owner) > 5000:
+            self._owner.pop(next(iter(self._owner)))
+
+    async def event_camera(self, eid: str) -> str | None:
+        if eid not in self._owner and self.client:
+            try:
+                e = model.event(await self.client.json("GET", f"/api/events/{eid}"))
+            except FrigateError:
+                e = None
+            if e:
+                self._remember(eid, e["camera"])
+        return self._owner.get(eid)
+
+    # -- the technician
+    async def async_admin(self) -> dict[str, Any]:
+        s = self.data["server"]
+        users = [{"id": u.id, "name": u.name or "?"} for u in await self.hass.auth.async_get_users() if u.is_active and not u.system_generated and not u.is_admin]
+        kept = await self._backup.async_load() or []
+        return {
+            "enabled": self.data["enabled"], "online": self.online, "error": self.error, "version": self.version, "restart": self.restart,
+            "old": bool(self.version) and model.version_tuple(self.version) < model.OLDEST, "oldest": ".".join(map(str, model.OLDEST)),
+            "server": {"url": s["url"], "user": s["user"], "pin": s["pin"]} if s else None,
+            "cameras": [{"id": c, "name": v["name"], "live": bool(v["main"]), "record": v["record"], "viewers": self.data["viewers"].get(c)} for c, v in self.cams.items()],
+            "users": users, "backups": [b["at"] for b in kept],
+        }
+
+    async def async_connect(self, url: str, user: str, password: str | None, trust: bool) -> None:
+        """Checks a server completely before anything is saved."""
+        url, old = clean_url(url), self.data["server"]
+        if password is None:
+            if not old or old["url"] != url or old["user"] != user:
+                raise FrigateError("login", "a password is needed")
+            password = old["password"]
+        pin = await fingerprint(url)
+        if old and old["url"] == url and old["pin"] and old["pin"] != pin and not trust:
+            raise FrigateError("certificate")
+        client = FrigateClient(async_create_clientsession(self.hass), url, user, password, pin)
+        version = await client.version()
+        if not model.version_tuple(version):
+            raise FrigateError("answer", "this is not a Frigate server")
+        me = await client.json("GET", "/api/profile")
+        if not isinstance(me, dict) or me.get("role") != "admin":
+            raise FrigateError("role")
+        cams = model.cameras(await client.json("GET", "/api/config"))
+        await self.async_stop()
+        self.data["server"], self.data["enabled"] = {"url": url, "user": user, "password": password, "pin": pin}, True
+        self.version, self.cams, self.error = version, cams, ""
+        await self._store.async_save(self.data)
+        self.async_start()
+
+    async def async_switch(self, on: bool) -> None:
+        if on and not self.data["server"]:
+            raise FrigateError("address")
+        self.data["enabled"] = on
+        await self._store.async_save(self.data)
+        await self.async_stop()
+        self.async_start()
+        self._tell()
+
+    async def async_forget(self) -> None:
+        await self.async_stop()
+        self.data, self.cams, self.version, self.error = valid(None), {}, "", ""
+        await self.async_remove()
+        self._tell()
+
+    async def async_viewers(self, cam: str, users: list[str] | None) -> None:
+        if cam not in self.cams:
+            raise ValueError("unknown camera")
+        self.data["viewers"].pop(cam, None)
+        if users is not None:
+            self.data["viewers"][cam] = users
+        await self._store.async_save(self.data)
+        self._tell()
+
+    async def async_wall(self, uid: str, n: int, order: list[str]) -> None:
+        self.data["walls"][uid] = {"n": n, "order": list(dict.fromkeys(c for c in order if c in self.cams))}
+        await self._store.async_save(self.data)
+
+    def _need(self) -> FrigateClient:
+        if self.client is None:
+            raise FrigateError("network")
+        return self.client
+
+    async def async_detection(self, cam: str | None) -> dict[str, Any]:
+        config = await self._need().json("GET", "/api/config")
+        if cam is not None and cam not in self.cams:
+            raise ValueError("unknown camera")
+        return model.detection(config, cam)
+
+    async def _keep(self) -> None:
+        """Frigate's configuration as it is now, before it is changed."""
+        text = await self._need().json("GET", "/api/config/raw")
+        if not isinstance(text, str) or not text.strip():
+            raise FrigateError("answer", "the configuration could not be read")
+        kept = await self._backup.async_load() or []
+        if kept and kept[0]["text"] == text:
+            return
+        await self._backup.async_save([{"at": dt_util.utcnow().isoformat(), "text": text}, *kept][:BACKUPS])
+
+    async def async_set_detection(self, cam: str | None, face: dict[str, Any] | None, objects: dict[str, Any] | None) -> None:
+        client = self._need()
+        config = await client.json("GET", "/api/config")
+        if cam is not None and cam not in self.cams:
+            raise ValueError("unknown camera")
+        jobs: list[dict[str, Any]] = []
+        if face is not None:
+            new, old = model.face_update(face), config.get("face_recognition") or {}
+            big = new["enabled"] != bool(old.get("enabled")) or new["model_size"] != old.get("model_size")  # these load other models
+            jobs.append({"config_data": {"face_recognition": new}, **({"requires_restart": 1} if big else {"requires_restart": 0, "update_topic": "config/face_recognition"})})
+        if objects is not None:
+            part = {"objects": model.objects_update(objects, config, cam)}
+            jobs.append({"config_data": {"cameras": {cam: part}} if cam else part, "requires_restart": 1})
+        if not jobs:
+            return
+        await self._keep()
+        for job in jobs:
+            r = await client.json("PUT", "/api/config/set", json=job)  # Frigate checks the result, and puts the old file back when it is wrong
+            if not isinstance(r, dict) or not r.get("success"):
+                raise FrigateError("refused", str((r or {}).get("message") or "")[:300])
+            self.restart = self.restart or bool(job["requires_restart"])
+
+    async def async_restore(self, at: str) -> None:
+        text = next((b["text"] for b in await self._backup.async_load() or [] if b["at"] == at), None)
+        if text is None:
+            raise ValueError("this copy is gone")
+        await self._keep()
+        await self._need().json("POST", "/api/config/save", params={"save_option": "saveonly"}, data=text.encode(), headers={"Content-Type": "text/plain"})
+        self.restart = True
+
+    async def async_restart_server(self) -> None:
+        await self._need().json("POST", "/api/restart")
+        self.restart = False

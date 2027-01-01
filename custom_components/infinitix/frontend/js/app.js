@@ -49,6 +49,9 @@ import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityP
 import { carPageHTML, carAct, loadCar, stopCar } from "./car.js";
 import { carSettingsHTML, carSettingsAct } from "./carsettings.js";
 import { CAR_CSS } from "./carstyles.js";
+import { nvrPageHTML, act as nvrAct, loadNvr, stopNvr, mountNvr, bindNvr } from "./nvr.js";
+import { nvrSettingsHTML, nvrSettingsAct, nvrInput } from "./nvrset.js";
+import { NVR_CSS } from "./nvrstyles.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
 import { showSplash, bootHTML, inApp, leaveBoot } from "./splash.js";
@@ -72,7 +75,7 @@ export class InfinitixPanel extends HTMLElement {
     this._drag = null; this._viewKey = ""; this._lang = "he"; this.t = makeT("he");
 
     const style = document.createElement("style");
-    style.textContent = CSS + CAR_CSS;
+    style.textContent = CSS + CAR_CSS + NVR_CSS;
     this._app = document.createElement("div");
     this._app.className = "app";
     this._overlay = document.createElement("div");
@@ -93,7 +96,7 @@ export class InfinitixPanel extends HTMLElement {
     this._app.addEventListener("change", (e) => this._onChange(e));
     this._app.addEventListener("input", (e) => this._onInput(e));
     this._overlay.addEventListener("click", (e) => this._onOverlay(e));
-    bindEditor(this); bindPrefs(this); bindPropMap(this); bindDrag(this); bindClimate(this); this._prefs = null; this._pedit = false;
+    bindEditor(this); bindPrefs(this); bindPropMap(this); bindDrag(this); bindClimate(this); bindNvr(this); this._prefs = null; this._pedit = false;
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); }
       else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }
@@ -121,7 +124,7 @@ export class InfinitixPanel extends HTMLElement {
     this._langAttrs(); // attributes must not be set in the constructor (custom element rules)
     this._onResize = () => { this._fitDock(); clearTimeout(this._rz); this._rz = setTimeout(() => { if (!this._loading && this._curMode && this._mode() !== this._curMode) this.render(); }, 150); };
     window.addEventListener("resize", this._onResize);
-    this._onVis = () => { if (!document.hidden && this._cfg && !this._loading) loadLists(this, true); }; // back from Home Assistant's own pages: refresh the lists
+    this._onVis = () => { if (!this._loading && this._view.name === "nvr") mountNvr(this); if (!document.hidden && this._cfg && !this._loading) loadLists(this, true); }; // back from Home Assistant's own pages: refresh the lists
     document.addEventListener("visibilitychange", this._onVis);
     this._onDocKey = (e) => { if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); } }; // focus may have left the window after a re-render
     document.addEventListener("keydown", this._onDocKey);
@@ -152,7 +155,7 @@ export class InfinitixPanel extends HTMLElement {
     try { this._unsubRegistry?.(); } catch { /* ignore */ }
     try { this._unsubShop?.(); } catch { /* ignore */ }
     this._unsubShop = null;
-    stopCar(this);
+    stopCar(this); stopNvr(this);
   }
 
   // ------------------------------------------------------------ small API for modules
@@ -296,7 +299,7 @@ export class InfinitixPanel extends HTMLElement {
       loadFloors(this).then(() => { if (["home", "rooms"].includes(this._view.name)) this.render(); });
       await loadPrefs(this);
       loadLists(this);
-      this._carOn = !!r.car; loadCar(this);
+      this._carOn = !!r.car; loadCar(this); this._nvrOn = !!r.nvr; loadNvr(this);
       this._loading = false;
       if (!this._cfg.wizard.completed && this._isAdmin) { startWizard(this); }
       else { this.render(); showSplash(this); }
@@ -316,7 +319,7 @@ export class InfinitixPanel extends HTMLElement {
     const r = await this.callWS({ type: "infinitix/get_config" });
     this._cfg = r.config; this._isAdmin = r.is_admin; this._perms = r.perms || this._perms; this._options = r.options; this._tech = r.tech || this._tech; this._access = r.access || this._access;
     if (this._isAdmin) { try { await this._loadInventory(); } catch { /* ignore */ } }
-    this._carOn = !!r.car; loadCar(this);
+    this._carOn = !!r.car; loadCar(this); this._nvrOn = !!r.nvr; loadNvr(this);
     this.render();
   }
   async _loadInventory() {
@@ -401,6 +404,8 @@ export class InfinitixPanel extends HTMLElement {
     if (v === "car") { this._app.className = "app"; return `${carPageHTML(this)}${drawerHTML(this)}${sheetHTML(this)}`; }   // its own full page
     if (v === "wizard") content = renderWizard(this);
     else if (v === "settings") content = renderSettings(this);
+    else if (v === "nvr") content = nvrPageHTML(this);
+    else if (v === "nvrsetup" && this._isAdmin) content = nvrSettingsHTML(this);
     else if (v === "carsetup" && this._isAdmin) content = carSettingsHTML(this);
     else if (v === "manage" && this._isAdmin) content = renderManage(this);
     else if (v === "cameras" && this._isAdmin) content = renderCamerasPage(this);
@@ -441,7 +446,7 @@ export class InfinitixPanel extends HTMLElement {
     const roomTabs = visibleRooms(cfg).map((r) => `<button class="tab" data-act="open-room" data-room="${esc(r.id)}" aria-current="${v === "room" && this._view.room === r.id ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon(r.icon || "mdi:door", "generic")}</span><span>${esc(roomName(r, t))}</span></button>`).join("");
     const homeTab = `<button class="tab" data-act="go-home" aria-current="${v === "home" ? "page" : "false"}"><span class="ti" aria-hidden="true">${icon("mdi:home-variant-outline", "generic")}</span><span>${esc(t("home"))}</span></button>`;
     const deskTabs = mode === "desktop" && !rail && !stage;
-    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "energymgmt" || v === "histhealth" || v === "dashmgr" || v === "propmap" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "energy" || v === "design" || v === "prices"
+    const nav = deskTabs ? `<nav class="nav sections" aria-label="${esc(t("nav_main"))}">${sectionTabsHTML(this)}</nav>` : dash || v === "settings" || v === "manage" || v === "cameras" || v === "scenarios" || v === "pairing" || v === "energymgmt" || v === "histhealth" || v === "dashmgr" || v === "propmap" || v === "media" || v === "alarm" || v === "shopping" || v === "mynotify" || v === "secretary" || v === "search" || v === "cameracenter" || v === "nvr" || v === "energy" || v === "design" || v === "prices"
       ? `<nav class="nav" aria-label="${esc(t("rooms"))}">${homeTab}${roomTabs}</nav>` : `<div style="flex:1"></div>`;
     const admin = bellHTML(this);
     // the real INFINITIX logo (the light-letters file on dark surfaces); plain text only if the image cannot load
@@ -509,6 +514,7 @@ export class InfinitixPanel extends HTMLElement {
     if (mb) { mb.hass = this._hass; mb.narrow = this._narrow; }
     fillSheet(this);
     hydrateImages(this);
+    mountNvr(this);
     this._postRender?.();
     this._postRender = null;
   }
@@ -619,7 +625,8 @@ export class InfinitixPanel extends HTMLElement {
       el.style.setProperty("--pct", `${((Number(el.value) - Number(el.min)) / ((Number(el.max) - Number(el.min)) || 1)) * 100}%`);  // the filled part of the track
       const out = el.parentElement.querySelector("output");
       if (out) out.textContent = `${Math.round(el.value)}${out.textContent.replace(/^[\d.\-]+/, "")}`;
-    } else if (el.dataset?.act === "ss-q") searchInput(this, el.value);
+    } else if (el.dataset?.act === "ns-v") nvrInput(el);
+    else if (el.dataset?.act === "ss-q") searchInput(this, el.value);
     else if (el.dataset?.field && el.type !== "checkbox" && el.type !== "color" && el.tagName === "INPUT") this._field(el);
   }
   _field(el) {
@@ -635,6 +642,8 @@ export class InfinitixPanel extends HTMLElement {
     if (el.closest?.(".drawer") && act !== "dm-open") this._drawer = false; // choosing an entry closes the menu
     if (act.startsWith("sx-")) return sheetAct(this, act, el);
     if (act.startsWith("car-")) return carAct(this, act, el);
+    if (act.startsWith("nv-")) return nvrAct(this, act, el);
+    if (act.startsWith("ns-")) return nvrSettingsAct(this, act, el);
     if (act.startsWith("cs-")) return carSettingsAct(this, act, el);
     if (act.startsWith("sm-")) return smartAct(this, act, el);
     if (act.startsWith("im-")) return importAct(this, act, el);

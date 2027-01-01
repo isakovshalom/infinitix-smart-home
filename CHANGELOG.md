@@ -3,6 +3,17 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.68.0
+
+- New module, off until a technician connects a server: INFINITIX CAMERA, with a Frigate server (0.18.4 or newer) on a computer in the home network. Menu > "Cameras and security"; settings in Technician settings.
+- Live wall of 1, 4, 8 or 16 cameras. Drag a camera onto another and they change places (on a touch screen: hold, then drag; on a keyboard: Ctrl and an arrow). Every user has an order of their own.
+- A thin light around a camera shows what it sees: blue a person, red motion, green an object. With the name, when the face is known. A parked car gives no light.
+- Events with filters. A tap on an event plays its recording, from five seconds before. Recordings can also be opened by date and time.
+- Technician settings: face recognition (least match, unknown limit, number of matches, face size, model) and objects with their certainty, for all cameras or for one. Frigate checks every change; a copy of its settings is kept before each one and can be put back.
+- Two new permissions, off for regular users: live cameras, and events and recordings. Each camera can also be limited to chosen people.
+- The browser never talks to Frigate. Its address, user and password stay on the home server, and every picture and video is checked there for the person who asks. The server's certificate is remembered, and a changed one is refused until the technician accepts it.
+- Not in this version: adding people's faces from INFINITIX, scenarios from cameras, opening the gate, detection zones, storage and health pages.
+
 ## 0.67.1
 
 - Adding a car: a connection that was downloaded, or installed without signing in to the car account, was shown as "not installed". Now the page says what is missing (restart, sign-in, switched off, new sign-in, not working, no car in it) with a button to the right screen.

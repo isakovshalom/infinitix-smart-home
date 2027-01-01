@@ -1,0 +1,237 @@
+"""A stand-in for a Frigate 0.18 server: the same addresses and answers as its source code gives, with made-up content.
+
+Used by tests/test_camera_nvr.py, and by hand for a look at the screens:  python tests/fake_frigate.py 8971 [folder with live.mp4, clip.mp4, 1.jpg …]
+It proves that INFINITIX speaks this protocol; it says nothing about a real server or a real camera.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import datetime
+import json
+from pathlib import Path
+import ssl
+import struct
+import sys
+import tempfile
+import time
+
+from aiohttp import WSMsgType, web
+
+CONFIG = {
+    "go2rtc": {"streams": {"gate": ["rtsp://x"], "gate_sub": ["rtsp://x"], "yard": ["rtsp://x"]}},
+    "face_recognition": {"enabled": True, "recognition_threshold": 0.9, "unknown_score": 0.8, "min_faces": 1, "min_area": 750, "model_size": "small"},
+    "objects": {"track": ["person", "car"], "filters": {"person": {"min_score": 0.5, "threshold": 0.7}, "car": {"min_score": 0.5, "threshold": 0.7}}},
+    "cameras": {
+        "gate": {"enabled": True, "friendly_name": "שער", "live": {"streams": {"Main": "gate", "Sub": "gate_sub"}}, "objects": {"track": ["person", "car"], "filters": {"person": {"min_score": 0.5, "threshold": 0.7}}}, "zones": {"drive_way": {}}, "record": {"enabled": True}},
+        "yard": {"enabled": True, "live": {"streams": {"yard": "yard"}}, "objects": {"track": ["person"], "filters": {}}, "zones": {}, "record": {"enabled": True}},
+        "old": {"enabled": False},
+    },
+}
+RAW = "mqtt:\n  enabled: false\ncameras:\n  gate:\n    ffmpeg:\n      inputs:\n        - path: rtsp://admin:SECRET-CAMERA-PASSWORD@10.0.0.9/1\n"
+
+
+def certificate() -> ssl.SSLContext:
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key, name = ec.generate_private_key(ec.SECP256R1()), x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "fake")])
+    now = datetime.datetime.now(datetime.UTC)
+    cert = x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(1).not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=9)).sign(key, hashes.SHA256())
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    with tempfile.NamedTemporaryFile(suffix=".pem") as f:
+        f.write(cert.public_bytes(serialization.Encoding.PEM) + key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        f.flush()
+        ctx.load_cert_chain(f.name)
+    return ctx
+
+
+class FakeFrigate:
+    def __init__(self, media: Path | None = None) -> None:
+        self.config, self.raw, self.media = copy.deepcopy(CONFIG), RAW, media
+        self.version, self.role, self.password = "0.18.4-abc", "admin", "pw"
+        self.tokens: set[str] = set()
+        self.feeds: set[web.WebSocketResponse] = set()
+        self.seen: list[tuple[str, str, dict]] = []
+        self.sets: list[dict] = []
+        self.refuse = ""
+        now = time.time()
+        self.events = [
+            self.make("3.1-gate", "gate", "person", now - 60, sub="Shalom", score=0.94),
+            self.make("2.1-yard", "yard", "person", now - 400),
+            self.make("1.1-gate", "gate", "car", now - 900),
+        ]
+        app = web.Application(middlewares=[self.guard])
+        app.router.add_post("/api/login", self.login)
+        for path, func in (
+            ("/api/version", lambda _r: web.Response(text=self.version)), ("/api/profile", lambda _r: web.json_response({"username": "u", "role": self.role})),
+            ("/api/config", lambda _r: web.json_response(self.config)), ("/api/config/raw", lambda _r: web.json_response(self.raw)),
+            ("/api/events", self.list), ("/api/events/{id}", self.one), ("/api/events/{id}/{file}", self.picture), ("/api/{cam}/latest.jpg", self.picture),
+            ("/api/{cam}/start/{s}/end/{e}/clip.mp4", self.clip), ("/vod/{cam}/start/{s}/end/{e}/{file}", self.vod), ("/ws", self.feed), ("/live/mse/api/ws", self.mse),
+        ):
+            app.router.add_get(path, self.wrap(func))
+        app.router.add_put("/api/config/set", self.set)
+        app.router.add_post("/api/config/save", self.save)
+        app.router.add_post("/api/restart", self.restart)
+        self.app = app
+
+    @staticmethod
+    def wrap(func):
+        async def call(r):
+            out = func(r)
+            return await out if asyncio.iscoroutine(out) else out
+
+        return call
+
+    @staticmethod
+    def make(eid, cam, label, start, sub=None, score=None):
+        return {"id": eid, "camera": cam, "label": label, "sub_label": sub, "start_time": start, "end_time": start + 12, "zones": [], "has_clip": True, "has_snapshot": True, "retain_indefinitely": False, "data": {"top_score": 0.83, "sub_label_score": score}}
+
+    @web.middleware
+    async def guard(self, r, handler):
+        self.seen.append((r.method, r.path, dict(r.query)))
+        if r.path != "/api/login":
+            if r.headers.get("Authorization", "")[7:] not in self.tokens:
+                return web.Response(status=401)
+            if self.role != "admin" and r.path in ("/api/config/raw", "/api/config/set", "/api/restart"):
+                return web.json_response({"message": "no"}, status=403)
+        return await handler(r)
+
+    async def login(self, r):
+        body = await r.json()
+        if (body.get("user"), body.get("password")) != ("infinitix", self.password):
+            return web.json_response({"message": "Login failed"}, status=401)
+        token = f"t{len(self.seen)}"
+        self.tokens.add(token)
+        out = web.Response()
+        out.set_cookie("frigate_token", token, httponly=True, secure=True)
+        return out
+
+    def list(self, r):
+        q = r.query
+        rows = [e for e in self.events if e["camera"] in q["cameras"].split(",") and ("labels" not in q or e["label"] in q["labels"].split(",")) and ("sub_labels" not in q or e["sub_label"] in q["sub_labels"].split(",")) and ("before" not in q or e["start_time"] < float(q["before"]))]
+        return web.json_response(rows[: int(q["limit"])])
+
+    def one(self, r):
+        e = next((e for e in self.events if e["id"] == r.match_info["id"]), None)
+        return web.json_response(e) if e else web.json_response({"message": "Event not found"}, status=404)
+
+    def _file(self, name, kind, fallback):
+        f = self.media and self.media / name
+        return web.FileResponse(f, headers={"Content-Type": kind}) if f and f.is_file() else web.Response(body=fallback, content_type=kind)
+
+    def picture(self, r):
+        cams = list(self.config["cameras"])
+        cam = r.match_info.get("cam") or next((e["camera"] for e in self.events if e["id"] == r.match_info["id"]), "")
+        return self._file(f"{cams.index(cam) + 1 if cam in cams else 0}.jpg", "image/jpeg", b"\xff\xd8picture")
+
+    def clip(self, _r):
+        return self._file("clip.mp4", "video/mp4", b"mp4-bytes")
+
+    def vod(self, r):
+        return web.Response(text="#EXTM3U8\nindex-v1.m3u8\n", content_type="application/vnd.apple.mpegurl") if r.match_info["file"].endswith("m3u8") else web.Response(body=b"segment", content_type="video/mp4")
+
+    async def feed(self, r):
+        ws = web.WebSocketResponse()
+        await ws.prepare(r)
+        self.feeds.add(ws)
+        async for _ in ws:
+            pass
+        self.feeds.discard(ws)
+        return ws
+
+    async def say(self, topic, payload):
+        for ws in list(self.feeds):
+            await ws.send_str(json.dumps({"topic": topic, "payload": payload if isinstance(payload, str) else json.dumps(payload)}))
+
+    async def mse(self, r):
+        """Like go2rtc: waits for the codecs, names the one it sends, then fragments."""
+        ws = web.WebSocketResponse()
+        await ws.prepare(r)
+        ask = await ws.receive()
+        if ask.type is not WSMsgType.TEXT:
+            return ws
+        await ws.send_str(json.dumps({"type": "mse", "value": 'video/mp4; codecs="avc1.42c01f"'}))
+        f = self.media and self.media / "live.mp4"
+        parts = boxes(f.read_bytes()) if f and f.is_file() else [b"init", b"frag"]
+        try:
+            await ws.send_bytes(parts[0])
+            for part in parts[1:]:
+                await ws.send_bytes(part)
+                if f:
+                    await asyncio.sleep(0.5)
+            await ws.receive()
+        except ConnectionError:
+            pass
+        return ws
+
+    async def set(self, r):
+        body = await r.json()
+        self.sets.append(body)
+        if self.refuse:
+            return web.json_response({"success": False, "message": self.refuse}, status=400)
+
+        def merge(a, b):
+            for k, v in b.items():
+                if isinstance(v, dict):
+                    merge(a.setdefault(k, {}), v)
+                else:
+                    a[k] = v
+
+        merge(self.config, body["config_data"])
+        return web.json_response({"success": True, "message": "ok"})
+
+    async def save(self, r):
+        self.raw = await r.text()
+        return web.json_response({"success": True, "message": "ok"})
+
+    async def restart(self, _r):
+        return web.json_response({"success": True, "message": "Restarting"})
+
+    async def start(self, port=0, tls=True):
+        self.runner = web.AppRunner(self.app)
+        await self.runner.setup()
+        site = web.TCPSite(self.runner, "127.0.0.1", port, ssl_context=await asyncio.to_thread(certificate) if tls else None)
+        await site.start()
+        self.port = site._server.sockets[0].getsockname()[1]  # noqa: SLF001
+        self.url = f"{'https' if tls else 'http'}://127.0.0.1:{self.port}"
+        return self
+
+    async def stop(self):
+        for ws in list(self.feeds):
+            await ws.close()
+        await self.runner.cleanup()
+
+
+def boxes(blob: bytes) -> list[bytes]:
+    """A fragmented mp4 cut the way go2rtc sends it: the head, then moof+mdat pairs."""
+    out, pos, cur = [], 0, b""
+    while pos + 8 <= len(blob):
+        size, kind = struct.unpack(">I4s", blob[pos : pos + 8])
+        if kind == b"moof":
+            out.append(cur)
+            cur = b""
+        if kind != b"mfra":
+            cur += blob[pos : pos + size]
+        pos += size
+    return [*out, cur]
+
+
+async def _demo(port: int, media: Path) -> None:
+    f = FakeFrigate(media)
+    names = ["שער וכניסה", "חצר קדמית", "חניה", "חצר אחורית", "דלת כניסה", "גינה", "מחסן", "גג"]
+    f.config["cameras"] = {f"cam{i + 1}": {"enabled": True, "friendly_name": n, "live": {"streams": {"Main": "gate"}}, "objects": {"track": ["person", "car", "dog"], "filters": {}}, "zones": {}, "record": {"enabled": True}} for i, n in enumerate(names)}
+    now = time.time()
+    f.events = [f.make(f"{i}.1-x", f"cam{i % 8 + 1}", ("person", "car", "dog")[i % 3], now - 300 * i - 60, *(("Shalom", 0.94) if i % 6 == 0 else ())) for i in range(120)]
+    await f.start(port)
+    while True:
+        await f.say("cam2/motion", "ON")
+        await f.say("events", {"type": "update", "after": {"id": "a", "camera": "cam1", "label": "person", "sub_label": ["Shalom", 0.94]}})
+        await f.say("events", {"type": "update", "after": {"id": "b", "camera": "cam3", "label": "car"}})
+        await asyncio.sleep(3)
+
+
+if __name__ == "__main__":
+    asyncio.run(_demo(int(sys.argv[1]), Path(sys.argv[2])))

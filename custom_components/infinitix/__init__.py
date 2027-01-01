@@ -30,6 +30,8 @@ from .shopping_notify import ShoppingWatcher
 from .wall_panel import WallPanelBridge
 from .knobs import KnobHub, KnobView
 from .vehicles import VehicleHub
+from .camera import CameraHub
+from .camera.views import VIEWS as CAMERA_VIEWS
 from .storage import ConfigManager
 from .validation import ConfigError, validate_access
 from .scenario_ext import ExtStore
@@ -67,6 +69,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         hass.http.register_view(ImageUploadView())
         hass.http.register_view(ImageFileView())
         hass.http.register_view(KnobView())
+        for view in CAMERA_VIEWS:
+            hass.http.register_view(view())
         domain_data["static_registered"] = True
     if "login_brand" not in domain_data:
         # Branding of the sign-in page and the home-screen manifest. It can never stop startup and falls back to Home Assistant's own page.
@@ -143,9 +147,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await cars.async_load()
     domain_data["car"] = cars
     entry.async_on_unload(cars.async_stop)
+    nvr = CameraHub(hass, manager)
+    await nvr.async_load()
+    domain_data["camera"] = nvr
+    nvr.async_start()
 
     async def _stop_knobs(_event: Event) -> None:
         await knobs.async_stop()
+        await nvr.async_stop()
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stop_knobs))
     if hass.state is CoreState.running:
@@ -222,6 +231,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("push", None)
     hass.data[DOMAIN].pop("wall_panel", None)
     hass.data[DOMAIN].pop("car", None)
+    if nvr := hass.data[DOMAIN].pop("camera", None):
+        await nvr.async_stop()
     if knobs := hass.data[DOMAIN].pop("knobs", None):
         await knobs.async_stop()
     hass.data[DOMAIN].pop("energy_guard", None)
@@ -238,3 +249,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await WallPanelBridge(hass, lambda _domain, _key: None).async_remove()
     await KnobHub(hass, None).async_remove()
     await VehicleHub(hass, None).async_remove()
+    await CameraHub(hass, None).async_remove()

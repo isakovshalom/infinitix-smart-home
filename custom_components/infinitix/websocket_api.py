@@ -39,6 +39,7 @@ from .cameras import CameraError, async_add_camera, async_discover
 from . import scenario_ext_ws
 from .login_brand import clean_support_url
 from . import images, permissions, prefs, receipts, voice_assistant
+from .camera.ws import commands as camera_commands
 from .const import DOMAIN, PANEL_URL_PATH
 from .discovery import (
     collect_inventory,
@@ -75,7 +76,7 @@ def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = 
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview", "nvr/admin",
 })
 
 
@@ -226,6 +227,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_car_preview,
         ws_car_save,
         ws_car_set,
+        *camera_commands(_require_perm, _require_tech),
         ws_access_super_login,
         ws_access_super_lock,
         ws_access_set_super,
@@ -313,6 +315,7 @@ def ws_get_config(hass, connection, msg) -> None:
             "access": access.public(hass, _manager(hass).data, connection.user.id, connection.user.is_admin),
             "options": hass.data[DOMAIN]["options"],
             "car": bool(perms["car"] and (cars := hass.data[DOMAIN].get("car")) and cars.data["enabled"]),
+            "nvr": bool(perms["cameras"] and (nvr := hass.data[DOMAIN].get("camera")) and nvr.data["enabled"]),
         },
     )
 

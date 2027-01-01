@@ -1,3 +1,9 @@
+## 0.68.0
+
+**Verified:** Python 330 and JS 167 passed (2 known environment failures deselected). Against a stand-in server written from the source code of Frigate 0.18.4 (`tests/fake_frigate.py`): sign-in, a wrong password, a user without the admin role, a changed certificate, reconnecting, every command and address as a user without permission, permission taken away while an address is in use, live video, recordings, settings with a copy and back. In Chrome on a real Home Assistant 2026.12.3 (throw-away sandbox) with that stand-in and H.264 test video: connecting, eight cameras live at once, lights in three colours, moving a camera with mouse, touch and keyboard without the videos starting again, one camera, events, a recording, at desktop and phone width.
+
+**Not verified:** a real Frigate server, a real camera, go2rtc itself, H.265 cameras, sound, Safari and iPhone (other video paths are used there), HLS in a browser, the INFINITIX Pro app, 16 real streams on real hardware, face recognition, remote access, Russian on screen.
+
 ## 0.67.1
 
 **Verified:** Python 317 and JS 159 passed (2 known environment failures deselected). In Chrome at phone width on a real Home Assistant 2026.12.3 (sandbox) with the real BYD Vehicle integration: not installed, downloaded without a restart, and installed without an account are told apart; the button opens the restart screen or the sign-in of the integration; "Check again" answers.
