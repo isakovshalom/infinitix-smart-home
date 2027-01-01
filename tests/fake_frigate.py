@@ -29,7 +29,7 @@ CONFIG = {
         "old": {"enabled": False},
     },
 }
-RAW = "mqtt:\n  enabled: false\ncameras:\n  gate:\n    ffmpeg:\n      inputs:\n        - path: rtsp://admin:SECRET-CAMERA-PASSWORD@10.0.0.9/1\n"
+RAW = "mqtt:\n  enabled: false\ncameras:\n  gate:\n    ffmpeg:\n      inputs:\n        - path: rtsp://10.0.0.9/1\n    onvif:\n      password: SECRET-CAMERA-PASSWORD\n"
 
 
 def certificate() -> ssl.SSLContext:
