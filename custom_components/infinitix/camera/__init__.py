@@ -24,7 +24,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .. import permissions
-from . import model
+from ..const import DOMAIN
+from . import model, recycle
 from .client import FrigateClient, FrigateError, clean_url, fingerprint
 from .vault import Vault, VaultLocked
 
@@ -46,6 +47,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "enabled": bool(raw.get("enabled")) and server is not None,
         "server": {k: str(server.get(k) or "") for k in ("url", "user", "password", "pin")} if server else None,
         "viewers": {str(k): [str(u) for u in v] for k, v in viewers.items() if isinstance(v, list)},  # a camera that is missing here: everybody with the permission
+        "recycle": recycle.valid(raw.get("recycle")),
         "walls": {str(u): w for u, w in walls.items() if isinstance(w, dict)},
     }
 
@@ -62,6 +64,8 @@ class CameraHub:
         self.version, self.error, self.online, self.restart = "", "", False, False
         self.lights = model.Lights()
         self._task: asyncio.Task | None = None
+        self._cleaner: asyncio.Task | None = None
+        self.recycler = recycle.Recycler(self)
         self._listeners: set[Callable[[], None]] = set()
         self._soon: Callable[[], None] | None = None
         self._tickets: dict[str, dict[str, Any]] = {}
@@ -126,12 +130,14 @@ class CameraHub:
             s = self.data["server"]
             self.client = FrigateClient(async_create_clientsession(self.hass), s["url"], s["user"], s["password"], s["pin"])
             self._task = self.hass.async_create_background_task(self._run(), "infinitix_camera")
+            self._cleaner = self.hass.async_create_background_task(self.recycler.run(), "infinitix_camera_recycle")
 
     async def async_stop(self) -> None:
-        task, self._task, self.client = self._task, None, None
-        if task:
+        tasks = [x for x in (self._task, self._cleaner) if x]
+        self._task, self._cleaner, self.client = None, None, None
+        for task in tasks:
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+        await asyncio.gather(*tasks, return_exceptions=True)
         if self._soon:
             self._soon()
             self._soon = None
@@ -257,14 +263,14 @@ class CameraHub:
         """The days, in that time zone, of which this camera has a recording."""
         if not self.may_rewind(user, cam):
             raise ValueError("no such camera")
-        got = await self._need().json("GET", "/api/recordings/summary", params={"cameras": cam, "timezone": zone})
+        got = await self.need().json("GET", "/api/recordings/summary", params={"cameras": cam, "timezone": zone})
         return [str(k) for k, v in got.items() if v] if isinstance(got, dict) else []
 
     async def day(self, user: Any, cam: str, start: float, end: float) -> dict[str, Any]:
         """Everything the timeline of one camera and the log of all cameras show for one day."""
         if not self.may_rewind(user, cam) or not 0 < end - start <= model.DAY:
             raise ValueError("no such day")
-        client, now = self._need(), time.time()
+        client, now = self.need(), time.time()
         till = min(end, now)
         if till <= start:
             return {"gaps": [], "motion": [], "events": [], "more": False}
@@ -277,7 +283,7 @@ class CameraHub:
         return {"gaps": model.gaps(holes, start, till), "motion": model.movement(moves), **log}
 
     async def play(self, user: Any, cam: str, start: float, end: float) -> dict[str, Any]:
-        rows = await self._need().json("GET", f"/api/{cam}/recordings", params={"after": str(start), "before": str(end)})
+        rows = await self.need().json("GET", f"/api/{cam}/recordings", params={"after": str(start), "before": str(end)})
         got = model.pieces(rows, start, end)
         if not got:
             return {"pieces": []}
@@ -309,6 +315,7 @@ class CameraHub:
             "old": bool(self.version) and model.version_tuple(self.version) < model.OLDEST, "oldest": ".".join(map(str, model.OLDEST)),
             "server": {"url": s["url"], "user": s["user"], "pin": s["pin"]} if s else None,
             "cameras": [{"id": c, "name": v["name"], "live": bool(v["main"]), "record": v["record"], "viewers": self.data["viewers"].get(c)} for c, v in self.cams.items()],
+            "recycle": {**self.data["recycle"], "state": self.recycler.state if self.data["recycle"]["on"] else "", "until": self.recycler.until, "disk": await self._disk_or_none()},
             "users": users, "backups": [b["at"] for b in kept],
         }
 
@@ -364,13 +371,37 @@ class CameraHub:
         self.data["walls"][uid] = {"n": n, "order": list(dict.fromkeys(c for c in order if c in self.cams))}
         await self._save()
 
-    def _need(self) -> FrigateClient:
+    async def disk(self) -> dict[str, float] | None:
+        """Megabytes of the disk of the recordings, as Frigate measures it."""
+        got = await self.need().json("GET", "/api/stats")
+        part = next((v for k, v in ((got.get("service") or {}).get("storage") or {}).items() if k.rstrip("/").endswith("/recordings")), None) if isinstance(got, dict) else None
+        return {"free": float(part["free"]), "total": float(part["total"]), "at": (got["service"]).get("last_updated")} if part and part.get("total") else None
+
+    async def _disk_or_none(self) -> dict[str, float] | None:
+        if not self.online:
+            return None
+        try:
+            return await self.disk()
+        except FrigateError:
+            return None
+
+    async def async_recycle(self, on: bool, gb: int) -> None:
+        if on and (disk := await self._disk_or_none()) and gb * 1024 > disk["total"] / 2:
+            raise ValueError("more than half of the disk")
+        self.data["recycle"] = {"on": on, "gb": gb}
+        await self._save()
+
+    def note(self, what: str, detail: str) -> None:
+        if (log := self.hass.data.get(DOMAIN, {}).get("audit")) is not None:
+            log.record("config", what, detail=detail)
+
+    def need(self) -> FrigateClient:
         if self.client is None:
             raise FrigateError("network")
         return self.client
 
     async def async_detection(self, cam: str | None) -> dict[str, Any]:
-        config = await self._need().json("GET", "/api/config")
+        config = await self.need().json("GET", "/api/config")
         if cam is not None and cam not in self.cams:
             raise ValueError("unknown camera")
         return model.detection(config, cam)
@@ -381,12 +412,12 @@ class CameraHub:
         return [cam] if cam else list(self.cams)
 
     async def async_recording(self, cam: str | None) -> dict[str, Any]:
-        return model.recording(await self._need().json("GET", "/api/config"), self._which(cam))
+        return model.recording(await self.need().json("GET", "/api/config"), self._which(cam))
 
     async def async_set_recording(self, cam: str | None, raw: dict[str, Any]) -> None:
         """Written for every camera by itself, so "all cameras" also reaches one that had settings of its own."""
         new, cams = model.recording_update(raw), self._which(cam)
-        config = await self._need().json("GET", "/api/config")
+        config = await self.need().json("GET", "/api/config")
         if not cams:
             raise ValueError("there are no cameras")
         switched = any(bool((config["cameras"][c].get("record") or {}).get("enabled")) != new["enabled"] for c in cams)  # starts or stops a part of Frigate's video process
@@ -396,14 +427,14 @@ class CameraHub:
             self.cams[c]["record"] = new["enabled"]
 
     async def _apply(self, job: dict[str, Any]) -> None:
-        r = await self._need().json("PUT", "/api/config/set", json=job)  # Frigate checks the result, and puts the old file back when it is wrong
+        r = await self.need().json("PUT", "/api/config/set", json=job)  # Frigate checks the result, and puts the old file back when it is wrong
         if not isinstance(r, dict) or not r.get("success"):
             raise FrigateError("refused", str((r or {}).get("message") or "")[:300])
         self.restart = self.restart or bool(job["requires_restart"])
 
     async def _keep(self) -> None:
         """Frigate's configuration as it is now, before it is changed."""
-        text = await self._need().json("GET", "/api/config/raw")
+        text = await self.need().json("GET", "/api/config/raw")
         if not isinstance(text, str) or not text.strip():
             raise FrigateError("answer", "the configuration could not be read")
         kept = await self._backups()
@@ -414,7 +445,7 @@ class CameraHub:
         await self._backup.async_save([{**b, "text": self._vault.seal(b["text"], "backup")} for b in now])
 
     async def async_set_detection(self, cam: str | None, face: dict[str, Any] | None, objects: dict[str, Any] | None) -> None:
-        client = self._need()
+        client = self.need()
         config = await client.json("GET", "/api/config")
         if cam is not None and cam not in self.cams:
             raise ValueError("unknown camera")
@@ -437,9 +468,9 @@ class CameraHub:
         if text is None:
             raise ValueError("this copy is gone")
         await self._keep()
-        await self._need().json("POST", "/api/config/save", params={"save_option": "saveonly"}, data=text.encode(), headers={"Content-Type": "text/plain"})
+        await self.need().json("POST", "/api/config/save", params={"save_option": "saveonly"}, data=text.encode(), headers={"Content-Type": "text/plain"})
         self.restart = True
 
     async def async_restart_server(self) -> None:
-        await self._need().json("POST", "/api/restart")
+        await self.need().json("POST", "/api/restart")
         self.restart = False

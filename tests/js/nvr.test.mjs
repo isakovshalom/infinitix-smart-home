@@ -56,3 +56,11 @@ test("an unknown person is called unknown", () => assert.equal(L.title(t, { labe
 test("without MSE the picture stays, nothing throws", async () => {
   const seen = []; const p = new LivePlayer({ pause() {}, removeAttribute() {}, load() {} }, async () => "ws://x", (s) => seen.push(s)); p.start(); p.stop(); assert.deepEqual(seen, ["still"]);
 });
+
+test("a scenario builder offers nothing that opens a gate", async () => {
+  const { safeOps } = await import("../../custom_components/infinitix/frontend/js/scenarios.js");
+  assert.deepEqual(safeOps(["open", "close", "stop"], true), ["close", "stop"]);
+  assert.deepEqual(safeOps(["on", "off", "toggle"], true), ["off"]);
+  assert.deepEqual(safeOps(["activate"], true), []);
+  assert.deepEqual(safeOps(["open", "close"], false), ["open", "close"]);
+});

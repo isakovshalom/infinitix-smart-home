@@ -231,3 +231,25 @@ def recording_update(raw: dict[str, Any]) -> dict[str, Any]:
         return {"enabled": False}
     event = {"pre_capture": _whole(raw.get("before"), 0, 60, "before"), "post_capture": _whole(raw.get("after"), 0, 60, "after"), "retain": {"days": days["object"]}}
     return {"enabled": True, "continuous": {"days": days["always"]}, "motion": {"days": days["motion"]}, "alerts": event, "detections": event}
+
+
+def runs(rows: Any, kept: list[tuple[float, float]], start: float, end: float) -> list[tuple[float, float, float]]:
+    """What may go of the recordings that begin between two moments, as (from, to, megabytes).
+
+    Frigate deletes every recording that a range touches, and recordings overlap by a few hundredths of a second (their start is a whole
+    second, their length is not).  So a range ends before the next recording that stays begins, and starts after the one before it ended.
+    """
+    out: list[tuple[float, float, float]] = []
+    low, run = 0.0, None
+    for r in sorted(rows if isinstance(rows, list) else [], key=lambda r: r["start_time"]):
+        a, b, mb = float(r["start_time"]), float(r["end_time"]), float(r.get("segment_size") or 0)
+        if start <= a < end and not any(a < y and b > x for x, y in kept):
+            run = [run[0], max(run[1], b), run[2] + mb] if run else [max(a, low), b, mb]
+            continue
+        if run:
+            out.append((run[0], min(run[1], a), run[2]))
+            run = None
+        low = max(low, b)
+    if run:
+        out.append(tuple(run))
+    return [(round(a + 0.01, 3), round(b - 0.01, 3), mb) for a, b, mb in out if b - a > 0.05]

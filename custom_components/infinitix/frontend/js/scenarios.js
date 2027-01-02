@@ -50,7 +50,7 @@ const fresh = () => ({ loaded: false, loading: false, list: [], sources: {}, dra
 export const scState = (app) => (app._sc ||= fresh());
 export const resetScenarios = (app) => { app._sc = fresh(); app._quick = null; };
 
-const apply = (s, r) => { s.list = r.scenarios; s.sources = r.sources; };
+const apply = (s, r) => { s.list = r.scenarios; s.sources = r.sources; s.openings = r.openings || {}; s.refused = r.refused || []; s.allowed = r.allowed || []; s.full = !!r.full; };
 
 /** Ordinary scenarios + (when the feature is on) the extended ones, one list.  The extended ones are flagged `ext` and live in their own store. */
 async function fetchInto(app, s) {
@@ -107,7 +107,7 @@ function applyRules(app, rules) {
   for (const group of roomsWithDevices(app)) {
     for (const e of group.items) {
       const rule = rules.find((r) => r.d === dom(e.entity_id) && (!r.room || r.room.some((rx) => rx.test(group.name))));
-      if (rule) out.push(rule.value ? { entity_id: e.entity_id, op: rule.op, value: rule.value } : { entity_id: e.entity_id, op: rule.op });
+      if (rule && opsFor(app, e.entity_id).includes(rule.op)) out.push(rule.value ? { entity_id: e.entity_id, op: rule.op, value: rule.value } : { entity_id: e.entity_id, op: rule.op });
     }
   }
   return out;
@@ -136,7 +136,11 @@ const isExtAction = (a) => !!a.group_id || a.op === "toggle";
 const extActive = (app) => !!(scState(app).ext?.enabled && scState(app).ext?.can_manage);
 const EXT_DOMAINS = ["light", "switch", "fan", "input_boolean"];
 /** Ops offered for a device: the server's table, plus "toggle" for the four domains the extension allows (not for devices marked excluded). */
-const opsFor = (app, eid) => {
+const OPENING = ["open", "on", "toggle", "activate"];
+/** What is left for a device: nothing that opens a gate or a door (the server refuses it as well). */
+export const safeOps = (ops, blocked) => (blocked ? ops.filter((o) => !OPENING.includes(o)) : ops);
+const opsFor = (app, eid) => safeOps(allOps(app, eid), !!scState(app).openings?.[eid]);
+const allOps = (app, eid) => {
   const base = OPS[dom(eid)];
   if (!extActive(app) || !EXT_DOMAINS.includes(dom(eid)) || (scState(app).ext.excluded || []).some((x) => x.entity_id === eid)) return base;
   return [...base, "toggle"];
@@ -185,6 +189,8 @@ export function renderScenariosBody(app) {
       <button class="tpl scratch" data-act="sc-auto"><span class="tpl-ic" aria-hidden="true">⚡</span><b>${esc(t("sc_auto"))}</b><span class="muted small">${esc(t("sc_auto_d"))}</span></button>
       <button class="tpl scratch" data-act="sc-new"><span class="tpl-ic" aria-hidden="true">＋</span><b>${esc(t("sc_scratch"))}</b><span class="muted small">${esc(t("sc_scratch_d"))}</span></button></div>
     <p class="muted small"><b>${esc(t("sc_greg", { d: gregorianDate(new Date()) }))}</b><br><b>${esc(t("sc_heb", { d: hebrewDate(new Date(), app.lang) }))}</b></p></div>`;
+  if (s.refused?.length) html += `<div class="panel"><h2 style="margin-block-start:0">${esc(t("sc_op_h"))}</h2><p class="muted">${esc(t("sc_op_d"))}</p>${[...new Map(s.refused.map((r) => [r.entity_id, r])).values()].map((r) => `<div class="erow" data-eid="${esc(r.entity_id)}"><div class="meta"><div class="nm">${esc(r.name)}</div><div class="id">${esc(t("sc_op_in", { list: [...new Set(s.refused.filter((x) => x.entity_id === r.entity_id).map((x) => x.scenario))].join(", ") }))}</div><div class="id">${esc(t(`sc_op_${r.kind || "gate"}`))}</div></div><div class="acts"><button class="btn" data-act="sc-op-ok">${esc(t("sc_op_allow"))}</button></div></div>`).join("")}</div>`;
+  if (s.allowed?.length) html += `<div class="panel"><h2 style="margin-block-start:0">${esc(t("sc_op_allowed"))}</h2>${s.allowed.map((r) => `<div class="erow" data-eid="${esc(r.entity_id)}"><div class="meta"><div class="nm">${esc(r.name)}</div></div><div class="acts"><button class="btn" data-act="sc-op-undo">${esc(t("sc_op_undo"))}</button></div></div>`).join("")}</div>`;
   html += s.list.length ? `<h2>${esc(t("sc_my"))}</h2>` : (s.loaded ? `<p class="muted">${esc(t("sc_empty"))}</p>` : "");
   html += `<div class="elist">${s.list.map((x) => {
     const nxt = fmt(x.next_run), last = x.last_run;
@@ -244,12 +250,13 @@ function groupRows(app, d) {
 }
 
 function deviceRow(app, e, a) {
-  const { t } = app, eid = e.entity_id, d = dom(eid), ops = opsFor(app, eid);
+  const { t } = app, eid = e.entity_id, d = dom(eid), ops = opsFor(app, eid), shut = scState(app).openings?.[eid];
   const name = esc(devName(app, eid));
   let extra = "";
   if (a && d === "light" && a.op === "on") extra = `<label class="sc-val"><span class="muted small">${esc(t("sc_brightness"))}</span><input class="input" type="number" min="1" max="100" step="1" inputmode="numeric" dir="ltr" data-sc-val="${esc(eid)}" value="${a.value ?? ""}" placeholder="—"></label>`;
   if (a && d === "climate" && a.op === "temperature") extra = `<label class="sc-val"><span class="muted small">${esc(t("sc_degrees"))}</span><input class="input" type="number" min="5" max="35" step="0.5" inputmode="decimal" dir="ltr" data-sc-val="${esc(eid)}" value="${a.value ?? 22}"></label>`;
-  return `<div class="sc-dev ${a ? "on" : ""}" data-eid="${esc(eid)}"><label class="row"><input type="checkbox" class="chk" data-act="sc-pick" ${a ? "checked" : ""}><span class="sc-dn">${name}</span></label>
+  return `<div class="sc-dev ${a ? "on" : ""}" data-eid="${esc(eid)}"><label class="row"><input type="checkbox" class="chk" data-act="sc-pick" ${a ? "checked" : ""} ${a || ops.length ? "" : "disabled"}><span class="sc-dn">${name}</span></label>
+    ${shut ? `<p class="muted small">${esc(t(`sc_op_${shut}`))} ${scState(app).full ? `<button class="btn" data-act="sc-op-ok">${esc(t("sc_op_allow"))}</button>` : ""}</p>` : ""}
     ${a ? `<div class="sc-ops" role="group" aria-label="${name}">${ops.map((o) => `<button class="chip" data-act="sc-op" data-op="${o}" aria-pressed="${a.op === o}">${esc(t(`scop_${o}`))}</button>`).join("")}</div>${extra}` : ""}</div>`;
 }
 
@@ -366,7 +373,7 @@ async function persist(app, list) {
     }
     await fetchInto(app, s);
     s.error = null; app._quick = null; return true;
-  } catch (err) { s.error = err?.message || String(err); return false; }
+  } catch (err) { s.error = err?.code === "opening_blocked" ? app.t("sc_op_refused", { list: err.message }) : err?.message || String(err); return false; }
   finally { s.busy = false; }
 }
 
@@ -428,9 +435,15 @@ export async function scenariosAct(app, act, el) {
       return app.render();
     }
     case "sc-prev": d.error = ""; d.step -= 1; return app.render();
+    case "sc-op-ok": case "sc-op-undo": {
+      const eid = el.closest("[data-eid]").dataset.eid, ok = act === "sc-op-ok";
+      if (ok && !(await app._confirm(t("sc_op_q", { dev: devName(app, eid) }))).ok) return undefined;
+      try { await app.callWS({ type: "infinitix/scenarios/opening", entity_id: eid, ok }); await fetchInto(app, s); } catch (err) { app.toast(`${t("failed")}: ${err?.message || err}`, true); }
+      return app.render();
+    }
     case "sc-pick": {
       const eid = el.closest("[data-eid]").dataset.eid;
-      if (el.checked) d.actions.push({ entity_id: eid, op: OPS[dom(eid)][0] });
+      if (el.checked) d.actions.push({ entity_id: eid, op: opsFor(app, eid)[0] });
       else d.actions = d.actions.filter((a) => a.entity_id !== eid);
       return app.render();
     }

@@ -58,6 +58,10 @@ class FakeFrigate:
         self.seen: list[tuple[str, str, dict]] = []
         self.sets: list[dict] = []
         self.refuse = ""
+        self.disk = {"total": 200000.0, "free": 90000.0}
+        self.other = None  # when set: the disk fills with the recordings below, and this much is free without them
+        self.past: dict[str, list[list[float]]] = {}  # recordings of earlier days: [start, end, megabytes]
+        self.measured = 0
         self.holes: list[tuple[float, float]] = []  # when nothing was recorded
         now = time.time()
         self.events = [
@@ -72,9 +76,10 @@ class FakeFrigate:
             ("/api/config", lambda _r: web.json_response(self.config)), ("/api/config/raw", lambda _r: web.json_response(self.raw)),
             ("/api/events", self.list), ("/api/events/{id}", self.one), ("/api/events/{id}/{file}", self.picture), ("/api/{cam}/latest.jpg", self.picture),
             ("/api/recordings/summary", self.summary), ("/api/recordings/unavailable", self.unavailable), ("/api/review/activity/motion", self.motion), ("/api/{cam}/recordings", self.recordings),
-            ("/api/{cam}/start/{s}/end/{e}/clip.mp4", self.clip), ("/vod/{cam}/start/{s}/end/{e}/{file}", self.vod), ("/ws", self.feed), ("/live/mse/api/ws", self.mse),
+            ("/api/{cam}/start/{s}/end/{e}/clip.mp4", self.clip), ("/vod/{cam}/start/{s}/end/{e}/{file}", self.vod), ("/ws", self.feed), ("/api/stats", self.stats), ("/api/{cam}/recordings/summary", self.hours), ("/live/mse/api/ws", self.mse),
         ):
             app.router.add_get(path, self.wrap(func))
+        app.router.add_delete("/api/recordings/start/{s}/end/{e}", self.delete)
         app.router.add_put("/api/config/set", self.set)
         app.router.add_post("/api/config/save", self.save)
         app.router.add_post("/api/restart", self.restart)
@@ -114,6 +119,8 @@ class FakeFrigate:
 
     def list(self, r):
         q = r.query
+        if q.get("favorites") == "1":
+            return web.json_response([e for e in self.events if e["retain_indefinitely"]])
         rows = [e for e in self.events if e["camera"] in q["cameras"].split(",") and ("labels" not in q or e["label"] in q["labels"].split(",")) and ("sub_labels" not in q or e["sub_label"] in q["sub_labels"].split(",")) and ("after" not in q or e["start_time"] > float(q["after"])) and ("before" not in q or e["start_time"] < float(q["before"]))]
         return web.json_response(rows[: int(q["limit"])])
 
@@ -142,7 +149,32 @@ class FakeFrigate:
                 yield t, t + 10
             t += 10
 
+    def stats(self, _r):
+        self.measured += 1
+        if self.other is not None:
+            self.disk["free"] = self.other - sum(mb for rows in self.past.values() for _a, _b, mb in rows)
+        return web.json_response({"service": {"last_updated": self.measured, "storage": {"/media/frigate/recordings": {**self.disk, "used": 1, "mount_type": "ext4"}, "/dev/shm": {"total": 64, "free": 60}}}})
+
+    def hours(self, r):
+        days: dict[str, set[int]] = {}
+        for a, _b, _mb in self.past.get(r.match_info["cam"], []):
+            d = datetime.datetime.fromtimestamp(a, datetime.UTC)
+            days.setdefault(d.date().isoformat(), set()).add(d.hour)
+        return web.json_response([{"day": d, "events": 0, "hours": [{"hour": f"{h:02}", "events": 0} for h in sorted(hs, reverse=True)]} for d, hs in sorted(days.items(), reverse=True)])
+
+    def delete(self, r):
+        """Like Frigate: everything that the range touches, whether an event is kept or not."""
+        s, e = float(r.match_info["s"]), float(r.match_info["e"])
+        if s >= e:
+            return web.json_response({"success": False, "message": "Start time must be less than end time."}, status=400)
+        for cam in r.query["cameras"].split(","):
+            self.past[cam] = [x for x in self.past.get(cam, []) if x[0] > e or x[1] < s]
+        return web.json_response({"success": True, "message": "ok"})
+
     def recordings(self, r):
+        if self.past:
+            a, b = float(r.query["after"]), float(r.query["before"])
+            return web.json_response([{"id": str(x), "start_time": x, "end_time": y, "duration": y - x, "segment_size": mb} for x, y, mb in self.past.get(r.match_info["cam"], []) if y >= a and x <= b])
         return web.json_response([{"id": str(a), "start_time": a, "end_time": b, "duration": b - a, "motion": 9, "objects": 0} for a, b in self.segments(float(r.query["after"]), float(r.query["before"]))])
 
     def unavailable(self, r):

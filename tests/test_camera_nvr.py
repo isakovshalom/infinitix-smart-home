@@ -1,6 +1,7 @@
 """INFINITIX CAMERA against a stand-in server (tests/fake_frigate.py).  No real Frigate and no real camera takes part."""
 
 import asyncio
+import copy
 import json
 import logging
 import time
@@ -385,3 +386,64 @@ async def test_recording_settings_reach_frigate(hass, hass_ws_client, nvr):
     assert r["restart"] is True and nvr.sets[-1]["config_data"] == {"cameras": {"yard": {"record": {"enabled": False}}}} and "update_topic" not in nvr.sets[-1]
     assert (await admin("nvr/recording"))["result"]["mixed"] is True
     assert (await admin("nvr/recording", camera="nope"))["error"]["code"] == "invalid" and (await admin("nvr/recording", set={"always": 1}))["error"]["code"] == "invalid"
+
+
+def _past(hours, mb=100.0):
+    """Recordings of 600 seconds that overlap the next one a little, as Frigate's do; they start `hours` ago, at a full hour."""
+    first = (time.time() // 3600 - hours) * 3600
+    return [[first + i * 600, first + i * 600 + 600.04, mb] for i in range(hours * 6)]
+
+
+def test_what_may_be_deleted():
+    rows = [{"start_time": i * 10.0, "end_time": i * 10 + 10.05, "segment_size": 2} for i in range(6)]
+    assert model.runs(rows, [], 0, 60) == [(0.01, 60.04, 12)]
+    got = model.runs(rows, [(21, 29)], 0, 50)  # the third stays, and so does the one that begins after the hour
+    assert got == [(0.01, 19.99, 4), (30.06, 49.99, 4)]
+    gone = lambda a, b: [i for i, r in enumerate(rows) if r["start_time"] <= b and r["end_time"] >= a]  # noqa: E731
+    assert [gone(a, b) for a, b, _ in got] == [[0, 1], [3, 4]]
+
+
+async def test_recycling_keeps_space_free(hass, hass_ws_client, nvr, hass_storage):
+    hub, admin, first = await _connected(hass, hass_ws_client, nvr)
+    nvr.past = {"gate": _past(30), "yard": _past(20)}  # 30 GB
+    nvr.other = 35000.0
+    assert first["recycle"]["on"] is False and first["recycle"]["gb"] == 10  # deletes, so it is off until someone wants it
+    kept = nvr.past["gate"][8]
+    nvr.events.append({**nvr.make("9.1-gate", "gate", "person", kept[0] + 100), "retain_indefinitely": True})
+    newest = {c: [x for x in rows if x[0] > time.time() - 3 * 3600] for c, rows in nvr.past.items()}
+    r = (await admin("nvr/set", recycle={"on": True, "gb": 10}))["result"]["recycle"]
+    assert r["disk"]["free"] == 5000 and hass_storage[STORE_KEY]["data"]["recycle"] == {"on": True, "gb": 10}
+    assert await hub.recycler.round() is True and hub.recycler.state == "ok"
+    await hub.disk()
+    assert 11264 <= nvr.disk["free"] < 11264 + 2000  # the threshold and a little more, not everything
+    assert kept in nvr.past["gate"] and min(x[0] for x in nvr.past["yard"]) >= min(x[0] for x in nvr.past["gate"] if x != kept) - 3600  # the oldest of all cameras
+    before = copy.deepcopy(nvr.past)
+    assert await hub.recycler.round() is False  # waits for a new measurement
+    assert await hub.recycler.round() is True and nvr.past == before
+    hub.recycler.__init__(hub)
+    nvr.other = 5000.0  # something else fills the disk
+    await hub.recycler.round()
+    assert hub.recycler.state == "stuck" and kept in nvr.past["gate"]
+    assert all(x in nvr.past[c] for c, rows in newest.items() for x in rows)
+    assert (await admin("nvr/admin"))["result"]["recycle"]["state"] == "stuck"
+    assert any(e["action"] == "nvr/recycle" for e in hass.data[DOMAIN]["audit"].entries)
+
+
+async def test_recycling_does_not_trust_an_old_measurement(hass, hass_ws_client, nvr):
+    hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    nvr.past, nvr.disk["free"] = {"gate": _past(40)}, 5000.0
+    await admin("nvr/set", recycle={"on": True, "gb": 10})
+    await hub.recycler.round()
+    left = len(nvr.past["gate"])
+    with patch.object(type(hub), "disk", return_value={"free": 5000.0, "total": 200000.0, "at": 7}):
+        for _ in range(4):
+            assert await hub.recycler.round() is False
+    assert len(nvr.past["gate"]) == left
+
+
+async def test_recycling_settings_are_checked(hass, hass_ws_client, hass_read_only_access_token, nvr):
+    hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    for bad in ({"on": True, "gb": 1}, {"on": True}, {"on": True, "gb": 150}):  # 150 of 195 GB would empty the disk
+        assert not (await admin("nvr/set", recycle=bad))["success"]
+    user = Client(await hass_ws_client(hass, hass_read_only_access_token))
+    assert not (await user("nvr/set", recycle={"on": True, "gb": 10}))["success"] and hub.data["recycle"]["on"] is False

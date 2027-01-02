@@ -1,3 +1,9 @@
+## 0.70.0
+
+**Verified:** Python 368 and JS 173 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server, whose delete and disk answers follow the source of Frigate 0.18.4: recycling was switched on in Chrome with 4.9 GB free and a threshold of 12 GB, and within five minutes the background check by itself deleted 8.2 GB of the oldest recordings and stopped at 13.1 GB free. The tests cover a kept event in the middle, recordings that overlap, the newest hours, a disk filled by something else, an old measurement that must not delete twice, and who may change it. Scenarios: demo gate and garage were not ticked by "Good morning", could be closed but not opened, and the technician's confirmation worked and was taken back. The run-time block for scenarios of earlier versions was tested in unit tests.
+
+**Not verified:** deleting on a real Frigate server, a real disk that fills up, how fast a real server deletes, a real gate, the list of affected scenarios with a real old scenario on screen (shown with made-up content), Russian on screen. The owner reported that 0.69.0 works on his system with two real cameras: live pictures, events, faces and recordings.
+
 ## 0.69.0
 
 **Verified:** Python 338 and JS 172 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and generated H.264 video, as HLS and as MP4: playing, dragging the timeline, ten seconds on, four times the speed, a click into a time without a recording, an event of the log, the keyboard, an older day from the calendar, a downloaded file, recording settings, the permission group; at desktop and phone width.

@@ -177,8 +177,17 @@ async def ws_scenarios_save(hass, connection, msg) -> None:
     mgr = _manager(hass)
     replaces = set(msg["replaces"])
     config_ids = {s["id"] for s in mgr.data.get("scenarios", [])} - replaces
+    openings = hass.data[DOMAIN].get("openings")
+
+    def change(d):
+        old = list(d["scenarios"])
+        result = ext.op_scenarios_save(d, msg["scenarios"], config_ids)
+        if openings is not None and (names := openings.fresh(d["scenarios"], old)):
+            raise ext.ExtError("opening_blocked", ", ".join(names))
+        return result
+
     try:
-        await st.async_mutate(lambda d: ext.op_scenarios_save(d, msg["scenarios"], config_ids))
+        await st.async_mutate(change)
     except ext.ExtError as err:
         _note(hass, connection, "scenario_ext/scenarios_save", err.code, ok=False)
         _fail(connection, msg, err)

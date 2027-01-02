@@ -29,6 +29,7 @@ from homeassistant.exceptions import Unauthorized
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers import (
     area_registry as ar,
+    config_validation as cv,
     device_registry as dr,
     entity_registry as er,
     floor_registry as fr,
@@ -262,6 +263,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_shopping_notify_services,
         ws_alerts_dismiss,
         ws_scenarios_save,
+        ws_scenarios_opening,
         ws_scenarios_ids,
         ws_scenarios_add,
         ws_scenarios_run,
@@ -615,7 +617,35 @@ def _scenario_view(hass: HomeAssistant, connection=None) -> dict[str, Any]:
     for sc in _manager(hass).data.get("scenarios", []):
         mine = full or (connection is not None and sc.get("owner") == connection.user.id)
         items.append({**sc, "next_run": runner.next_run(sc) if runner and sc.get("enabled") else None, "editable": mine})
-    return {"scenarios": items, "sources": runner.sources() if runner else {}, "full": full}
+    out = {"scenarios": items, "sources": runner.sources() if runner else {}, "full": full}
+    if (openings := hass.data[DOMAIN].get("openings")) is not None:
+        out["openings"] = openings.table()
+        if full:
+            every = [*_manager(hass).data.get("scenarios", []), *(runner.ext.data["scenarios"] if runner and runner.ext else [])]
+            out |= {"refused": openings.report(every), "allowed": [{"entity_id": e, "name": openings.name(e)} for e in sorted(openings.ok)]}
+    return out
+
+
+def _refuse_openings(hass, connection, msg, new: list[dict[str, Any]], old: list[dict[str, Any]]) -> bool:
+    """True, and an error was sent, when a scenario would be able to open the house."""
+    openings = hass.data[DOMAIN].get("openings")
+    if openings is None or not (names := openings.fresh(new, old)):
+        return False
+    _note(hass, connection, "denied", "scenarios/save", "opening: " + ", ".join(names), ok=False)
+    connection.send_error(msg["id"], "opening_blocked", ", ".join(names))
+    return True
+
+
+@websocket_api.websocket_command({vol.Required("type"): "infinitix/scenarios/opening", vol.Required("entity_id"): cv.entity_id, vol.Required("ok"): bool})
+@_require_tech
+@websocket_api.async_response
+async def ws_scenarios_opening(hass, connection, msg) -> None:
+    """The technician says that a device is not a gate or a door, or takes that back."""
+    if (openings := hass.data[DOMAIN].get("openings")) is None:
+        connection.send_error(msg["id"], "not_ready", "not running")
+        return
+    await openings.async_allow(msg["entity_id"], msg["ok"])
+    connection.send_result(msg["id"], _scenario_view(hass, connection))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/scenarios/list"})
@@ -649,6 +679,8 @@ async def ws_scenarios_add(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "invalid_scenarios", str(err))
         return
     existing = list(manager.data.get("scenarios", []))
+    if _refuse_openings(hass, connection, msg, fresh, existing):
+        return
     ids, names = {s["id"] for s in existing}, {s["name"] for s in existing}
     added: list[dict[str, Any]] = []
     skipped = 0
@@ -691,6 +723,8 @@ async def ws_scenarios_save(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "invalid_scenarios", str(err))
         return
     old_list = list(manager.data.get("scenarios", []))
+    if _refuse_openings(hass, connection, msg, clean, old_list):
+        return
     old = {s["id"]: s for s in old_list}
     uid = connection.user.id
     if _scn_full(hass, connection):

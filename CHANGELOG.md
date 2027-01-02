@@ -3,6 +3,16 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.70.0
+
+- Recording settings: **recycling**. When free space on the disk of the recordings falls below a threshold (10 GB unless changed), the oldest recordings of all cameras are deleted until there is room again. Off until the technician switches it on, because deleting is final. The page shows the free space now, up to when recordings were recycled, and says so when deleting recordings cannot help.
+- Recordings of the last three hours and events that Frigate marks as kept are never recycled. The threshold can be at most half of the disk. Every round is written in the system log.
+- Security: a scenario can no longer open a gate, a garage or a door, whatever it is made of (a cover, a switch, a group or a Home Assistant scene or script with such a name or content). This is refused when a scenario is saved and again when it runs, also for scenarios saved by earlier versions; their other actions still run. Closing and stopping work, and so does the gate's own button.
+- The scenarios page lists the scenarios that are affected. A cover that does not say what it is is refused too, until the technician confirms that it is not a gate or a door; this can be taken back.
+- The ready-made "Good morning" idea ticks only shutters, not gates.
+- Not covered: what a Home Assistant script or automation does inside, when neither its name nor its members show a gate.
+- Not in this version: the timeline under the live wall.
+
 ## 0.69.0
 
 - INFINITIX CAMERA has a recordings screen: a player, a timeline of the day (the whole day, 6 hours or 1 hour), a calendar that marks the days with a recording, and a log of the day.

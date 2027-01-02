@@ -30,6 +30,7 @@ from .shopping_notify import ShoppingWatcher
 from .wall_panel import WallPanelBridge
 from .knobs import KnobHub, KnobView
 from .vehicles import VehicleHub
+from .openings import Openings
 from .camera import CameraHub
 from .camera.views import VIEWS as CAMERA_VIEWS
 from .storage import ConfigManager
@@ -140,6 +141,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await panels.async_load()
     domain_data["wall_panel"] = panels
     entry.async_on_unload(panels.async_stop)
+    openings = Openings(hass, manager, lambda: set(panels.settings["covers"]))
+    await openings.async_load()
+    domain_data["openings"] = openings
     knobs = KnobHub(hass, manager, lambda: set(panels.settings["covers"]))
     await knobs.async_load()
     domain_data["knobs"] = knobs
@@ -231,6 +235,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("push", None)
     hass.data[DOMAIN].pop("wall_panel", None)
     hass.data[DOMAIN].pop("car", None)
+    hass.data[DOMAIN].pop("openings", None)
     if nvr := hass.data[DOMAIN].pop("camera", None):
         await nvr.async_stop()
     if knobs := hass.data[DOMAIN].pop("knobs", None):
@@ -248,5 +253,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await ConfigManager(hass).async_remove()
     await WallPanelBridge(hass, lambda _domain, _key: None).async_remove()
     await KnobHub(hass, None).async_remove()
+    await Openings(hass, None, set).async_remove()
     await VehicleHub(hass, None).async_remove()
     await CameraHub(hass, None).async_remove()

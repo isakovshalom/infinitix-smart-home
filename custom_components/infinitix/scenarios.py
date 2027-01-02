@@ -416,7 +416,11 @@ class ScenarioRunner:
             return await self._raise_alert(scenario, extra)
 
         errors: list[str] = []
+        openings = self.hass.data.get(DOMAIN, {}).get("openings")
         for action in scenario["actions"]:
+            if openings is not None and (shut := openings.refused(action)):  # whatever was saved, by whom or when
+                errors.append(f"blocked_opening: {', '.join(openings.name(e) for e in shut)}")
+                continue
             if self.ext is not None and ("group_id" in action or action.get("op") == "toggle"):
                 if (problem := await self.ext.run_action(action, who=f"scenario:{scenario['name']}")) is not None:
                     errors.append(problem)

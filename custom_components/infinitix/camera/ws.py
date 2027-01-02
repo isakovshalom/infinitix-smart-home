@@ -166,6 +166,7 @@ def commands(require_perm, require_tech, note) -> list:
             vol.Exclusive("forget", "what"): True,
             vol.Exclusive("restart", "what"): True,
             vol.Exclusive("restore", "what"): vol.All(str, vol.Length(max=40)),
+            vol.Exclusive("recycle", "what"): {vol.Required("on"): bool, vol.Required("gb"): vol.All(int, vol.Range(min=2, max=2000))},
             vol.Exclusive("viewers", "what"): {vol.Required("camera"): CAMERA, vol.Required("users"): vol.Any(None, vol.All([vol.All(str, vol.Length(max=64))], vol.Length(max=200)))},
         }
     )
@@ -180,6 +181,8 @@ def commands(require_perm, require_tech, note) -> list:
             await hub.async_restart_server()
         elif "restore" in msg:
             await hub.async_restore(msg["restore"])
+        elif "recycle" in msg:
+            await hub.async_recycle(**msg["recycle"])
         elif "viewers" in msg:
             await hub.async_viewers(msg["viewers"]["camera"], msg["viewers"]["users"])
         return await hub.async_admin()

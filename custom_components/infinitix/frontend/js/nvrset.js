@@ -39,6 +39,16 @@ function recordHTML(app, s) {
     ${r.mixed ? `<p class="note">${esc(t("nq_mixed"))}</p>` : ""}${["always", "motion", "object"].map((k) => line(k, DAYS_MAX, t(`nq_${k}`), t(`nq_${k}_d`), daysText(t, r[k]))).join("")}
     ${line("before", 60, t("nq_before"), t("nq_around"), r.before)}${line("after", 60, t("nq_after"), "", r.after)}<p class="muted small">${esc(t("nq_disk"))}</p><button class="btn primary" data-act="ns-rsave" ${s.busy ? "disabled" : ""}>${esc(t("save"))}</button></div>`;
 }
+const GB = (mb) => Math.round(mb / 102.4) / 10;
+function recycleHTML(app, s) {
+  const { t } = app, r = s.data.recycle, f = s.cyc ||= { on: r.on, gb: r.gb }, d = r.disk;
+  return `<div class="panel"><h2>${esc(t("nc_title"))}</h2><p class="muted">${esc(t("nc_d"))}</p>
+    <p><b>${esc(d ? t("nc_disk", { free: GB(d.free), total: GB(d.total) }) : t("nc_nodisk"))}</b></p>
+    ${r.state === "stuck" ? `<p class="nv-red">${esc(t("nc_stuck"))}</p>` : ""}${r.until ? `<p class="muted small">${esc(t("nc_until", { when: new Date(r.until * 1000).toLocaleString(app.lang) }))}</p>` : ""}
+    <label class="nv-set"><span><b>${esc(t("nc_on"))}</b><small class="muted">${esc(t("nc_on_d"))}</small></span><input type="checkbox" class="chk" data-act="ns-cyc" ${f.on ? "checked" : ""}></label>
+    <label class="nv-set"><span><b>${esc(t("nc_gb"))}</b><small class="muted">${esc(t("nc_gb_d"))}</small></span><input class="input" type="number" inputmode="numeric" data-act="ns-cycgb" min="2" max="2000" value="${f.gb}"></label>
+    <button class="btn primary" data-act="ns-cycsave" ${s.busy ? "disabled" : ""}>${esc(t("save"))}</button></div>`;
+}
 const daysText = (t, n) => (n ? t("nq_days", { n }) : t("nq_off"));
 function connectHTML(app, s) {
   const { t } = app, d = s.data, f = s.form ||= { url: d.server?.url || "", user: d.server?.user || "", trust: false };
@@ -78,7 +88,7 @@ export function nvrSettingsHTML(app) {
     ${d.old ? `<p class="nv-red">${esc(t("ns_old", { v: d.oldest }))}</p>` : ""}${d.server.url.startsWith("http:") ? `<p class="nv-red">${esc(t("ns_plain"))}</p>` : ""}
     ${d.restart ? `<p class="note">${esc(t("ns_restart"))}</p><button class="btn primary" data-act="ns-restart">${esc(t("ns_restart_btn"))}</button>` : ""}
     <label class="nv-set"><span><b>${esc(t("ns_enable"))}</b><small class="muted">${esc(t("ns_enable_d"))}</small></span><input type="checkbox" class="chk" data-act="ns-on" ${d.enabled ? "checked" : ""}></label></div>` : `<div class="panel"><h1>${esc(t("nv_title"))}</h1><p class="muted">${esc(t("ns_intro"))}</p></div>`;
-  return `<div class="page nv"><div class="row" style="margin-block-end:12px">${back}</div>${state}${d.server && d.enabled ? `${recordHTML(app, s)}${detectHTML(app, s)}${camerasHTML(app, s)}` : ""}${connectHTML(app, s)}
+  return `<div class="page nv"><div class="row" style="margin-block-end:12px">${back}</div>${state}${d.server && d.enabled ? `${recordHTML(app, s)}${recycleHTML(app, s)}${detectHTML(app, s)}${camerasHTML(app, s)}` : ""}${connectHTML(app, s)}
     ${d.backups.length ? `<div class="panel"><h2>${esc(t("ns_backups"))}</h2><p class="muted">${esc(t("ns_backups_d"))}</p><div class="row">${d.backups.map((b) => `<button class="btn" data-act="ns-restore" data-at="${esc(b)}">${esc(new Date(b).toLocaleString(app.lang))}</button>`).join("")}</div></div>` : ""}
     ${d.server ? `<div class="panel"><p class="muted">${esc(t("ns_forget_d"))}</p><button class="btn danger" data-act="ns-forget">${esc(t("ns_forget"))}</button></div>` : ""}
     <p class="muted small">${esc(t("ns_credit"))}</p></div>`;
@@ -115,6 +125,15 @@ export async function nvrSettingsAct(app, act, el) {
       const { always, motion, object, before, after } = s.rec;
       if (!always && !motion && !object && !(await app._confirm(t("nq_none_q"))).ok) return undefined;
       return run(app, { type: "infinitix/nvr/recording", set: { always: Math.round(always), motion: Math.round(motion), object: Math.round(object), before, after }, ...(s.rscope ? { camera: s.rscope } : {}) }, async (r) => { s.rec = { ...r }; s.data = await app.callWS({ type: "infinitix/nvr/admin" }); app.toast(t("ns_saved")); });
+    }
+    case "ns-cyc": s.cyc.on = el.checked; return undefined;
+    case "ns-cycgb": s.cyc.gb = Number(el.value); return undefined;
+    case "ns-cycsave": {
+      const on = s.cyc.on, gb = Math.max(2, Math.min(2000, Math.round(s.cyc.gb) || 10)), d = s.data.recycle.disk;
+      if (on && d && gb * 1024 > d.total / 2) return app.toast(t("nc_big"), true);
+      const changed = !s.data.recycle.on || gb > s.data.recycle.gb;
+      if (on && changed && !(await app._confirm(`${t("nc_q", { gb })}${d && d.free < gb * 1024 ? ` ${t("nc_now")}` : ""}`)).ok) return undefined;
+      return set(app, { recycle: { on, gb } }, () => { s.cyc = null; app.toast(t("ns_saved")); });
     }
     case "ns-scope": s.scope = el.value; return detection(app);
     case "ns-v": {
