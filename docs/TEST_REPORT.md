@@ -1,3 +1,9 @@
+## 0.78.1
+
+**Verified:** Python 398 and JS 184 passed (2 known environment failures deselected). In Chrome 158 with a simulated phone on its side (844 x 390): one picture and a recording take exactly the whole screen, four and eight fill it; the timeline at the bottom, zooming, opening a camera, back. The fault after a turn without a touch was reproduced; the first touch now brings the real full screen.
+
+**Not verified:** the turn without any touch. Chrome allows a page to fill the screen in that moment only when a real phone reports the turn, which a simulation cannot; its answer there ("not granted" instead of "permissions check failed") is the sign that this is the right moment. Also not verified: iPhone (it has no real full screen for pages), the INFINITIX Pro app.
+
 ## 0.78.0
 
 **Verified:** Python 398 and JS 184 passed (2 known environment failures deselected). In Chrome 158 with a simulated phone that is turned: one, four and eight pictures, the arrow, tapping the timeline, zooming, opening a camera and a recording, hiding the line, closing, leaving the page; the same without the full-screen function of the browser; a desktop with eight pictures. Nothing lies outside the window; no errors in the console.

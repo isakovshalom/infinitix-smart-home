@@ -113,7 +113,7 @@ export function recHTML(app, cams) {
   const label = r.day.start === dayOf(now()).start ? t("nr_today") : fmt(app, r.day.start + 43200, { weekday: "long", day: "numeric", month: "long" });
   return `<div class="nv-recs"><section>
     <div class="row nv-strip" role="group" aria-label="${esc(t("nv_cam"))}">${cams.map((c) => chip("nv-rcam", esc(c.id), c.id === r.cam, c.name)).join("")}</div>
-    <div class="nv-box"><div data-nvstage></div>${growHTML(app)}</div>
+    <div class="nv-box"><div data-nvstage data-act="nv-maxtap"></div>${growHTML(app)}</div>
     <div class="panel nv-recp"><div class="row spread"><div><b class="nv-clock" data-nvclock>${esc(time(app, r.at))}</b> <span class="muted">${esc(label)}</span></div>${zoomHTML(app, r, "nv-rzoom")}</div>
       ${r.err ? `<p class="note" role="alert">${esc(r.err)}</p>` : ""}<div data-nvtlbox>${lineHTML(app, r, "data-nvtl", t("nr_line", { c: nameOf(app, r.cam) }))}</div><p class="muted small">${esc(t("nr_zoom_d"))}</p>
       <div class="row nv-keys"><button class="btn" data-act="nv-rev" data-d="-1" data-i="⏮">${esc(t("nr_prev"))}</button><button class="btn" data-act="nv-rskip" data-d="-10" data-i="−10">${esc(t("nr_back10"))}</button>${playBtn(app, "nv-rplay", r.on)}<button class="btn" data-act="nv-rskip" data-d="10" data-i="+10">${esc(t("nr_on10"))}</button><button class="btn" data-act="nv-rev" data-d="1" data-i="⏭">${esc(t("nr_next"))}</button></div>

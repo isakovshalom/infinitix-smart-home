@@ -167,7 +167,9 @@ test("the plus and minus of the timeline reach seconds and the whole day, and sa
 test("hours that do not fit beside each other are not written", () => {
   assert.equal(L.tickStep(60), 15); assert.equal(L.tickStep(60, 3), 30); assert.equal(L.tickStep(30, 3), 10); assert.equal(L.tickStep(600, 3), 300);
 });
-test("the large view makes all pictures as large as they can be together", () => {
-  assert.equal(L.bestCols(1, 844, 260, 6).cols, 1); assert.equal(L.bestCols(4, 844, 260, 6).cols, 2); assert.equal(L.bestCols(8, 844, 260, 6).cols, 4); assert.equal(L.bestCols(4, 380, 700, 6).cols, 1); assert.equal(L.bestCols(4, 1600, 900, 6).cols, 2);
-  for (const [n, w, h] of [[1, 844, 260], [4, 844, 260], [8, 844, 260], [16, 1900, 900], [3, 400, 700]]) { const { cols, width } = L.bestCols(n, w, h, 6), rows = Math.ceil(n / cols); assert.ok(cols * width + 6 * (cols - 1) <= w && rows * width * 9 / 16 + 6 * (rows - 1) <= h + 1, `${n}`); }
+test("the large view fills the screen, and cuts only a little off", () => {
+  const f = (n, w, h) => L.fillCells(n, w, h, 3);
+  assert.deepEqual([f(1, 844, 390).width, f(1, 844, 390).height], [844, 390]);
+  assert.deepEqual([f(4, 844, 390).cols, f(8, 844, 390).cols, f(4, 1600, 900).cols, f(4, 390, 844).cols], [2, 4, 2, 1]);
+  for (const [n, w, h] of [[1, 844, 390], [3, 844, 390], [4, 844, 390], [8, 844, 390], [16, 1900, 900], [4, 390, 844]]) { const { cols, width, height } = f(n, w, h), rows = Math.ceil(n / cols), a = width / height; assert.ok(cols * width + 3 * (cols - 1) <= w && rows * height + 3 * (rows - 1) <= h && a > 1.45 && a < 2.3, `${n} ${a}`); }
 });

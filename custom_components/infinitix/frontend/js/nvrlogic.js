@@ -19,12 +19,14 @@ export function swapped(ids, a, b) {
 export const pages = (count, n) => Math.max(1, Math.ceil(count / n));
 export const pageOf = (list, n, page) => list.slice(page * n, page * n + n);
 /** How many pictures may be live at once.  A phone decodes few videos well; the rest show a picture that is renewed. */
-/** How many pictures (16:9) beside each other make all of them as large as possible in this space, and how wide each one gets. */
-export function bestCols(n, w, h, gap) {
-  let best = { cols: 1, width: 0 };
+/** The large view: the pictures fill the whole space.  A picture may lose a little at its edges for that (between 3:2 and 9:4), never more;
+ *  an arrangement with an empty place has to be clearly larger to be chosen. */
+export function fillCells(n, w, h, gap) {
+  let best = { cols: 1, width: 0, height: 0, score: 0 };
   for (let cols = 1; cols <= Math.max(1, n); cols++) {
-    const rows = Math.ceil(n / cols), width = Math.floor(Math.min((w - gap * (cols - 1)) / cols, ((h - gap * (rows - 1)) / rows) * (16 / 9)));
-    if (width > best.width) best = { cols, width };
+    const rows = Math.ceil(n / cols), cw = (w - gap * (cols - 1)) / cols, ch = (h - gap * (rows - 1)) / rows;
+    const width = Math.floor(Math.min(cw, ch * 2.25)), height = Math.floor(Math.min(ch, cw / 1.5)), score = width * height * (n % cols ? 0.8 : 1);
+    if (score > best.score) best = { cols, width, height, score };
   }
   return best;
 }

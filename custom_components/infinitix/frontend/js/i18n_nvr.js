@@ -508,6 +508,8 @@ const he = {
   nx_in: "חזרה לגודל רגיל",
   nx_line: "הצגת ציר הזמן",
   nx_turn: "סובב את הטלפון לרוחב כדי לקבל תמונה גדולה יותר.",
+  nx_back: "חזרה",
+  nx_whole: "תמונה שלמה, בלי חיתוך בקצוות",
 };
 const en = {
   nv_title: "Cameras and security",
@@ -1018,6 +1020,8 @@ const en = {
   nx_in: "Back to normal size",
   nx_line: "Show the timeline",
   nx_turn: "Turn the phone on its side for larger pictures.",
+  nx_back: "Back",
+  nx_whole: "The whole picture, nothing cut off",
 };
 const ru = {
   nv_title: "Камеры и безопасность",
@@ -1528,5 +1532,7 @@ const ru = {
   nx_in: "Обычный размер",
   nx_line: "Показать шкалу времени",
   nx_turn: "Поверните телефон горизонтально, чтобы увеличить изображение.",
+  nx_back: "Назад",
+  nx_whole: "Всё изображение, без обрезки краёв",
 };
 export const NVR_STRINGS = { he, en, ru };

@@ -3,6 +3,12 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.78.1
+
+- Cameras over the whole screen: the pictures now really fill it, from edge to edge, and the timeline lies on them at the bottom. A picture can lose a little at its edges for that; one button shows it whole.
+- A clear "Back" button. With one camera or a recording a tap on the picture hides the timeline and brings it back.
+- Fixed: after turning the phone without touching it first, the bars of the phone and of the browser stayed. The full screen is now asked for in the moment of the turn, where a browser allows it, and otherwise with the first touch.
+
 ## 0.78.0
 
 - Cameras over the whole screen, with the timeline below: by the arrow on the pictures, or by turning a phone on its side. One, four, eight or sixteen pictures, one camera, and the recordings. All pictures together are made as large as they can be.

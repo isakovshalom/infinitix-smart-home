@@ -236,7 +236,7 @@ export function act(app, what, el) {
   const s = S(app), d = D(app);
   switch (what) {
     case "nv-open": s.cam = ""; s.tab = "live"; return app._go({ name: "nvr" });
-    case "nv-cam": if (s.cam || Date.now() - (s.dropped || 0) < 350) return undefined; if (pastOn(app)) return openRec(app, { cam: el.dataset.id, at: pastAt(app), play: true }); s.cam = el.dataset.id; s.sound = false; s.lf = ""; app.render(); return d.rewind ? loadEvents(app) : undefined;
+    case "nv-cam": if (s.cam && s.max) return maxAct(app, "nv-maxline"); if (s.cam || Date.now() - (s.dropped || 0) < 350) return undefined; if (pastOn(app)) return openRec(app, { cam: el.dataset.id, at: pastAt(app), play: true }); s.cam = el.dataset.id; s.sound = false; s.lf = ""; app.render(); return d.rewind ? loadEvents(app) : undefined;
     case "nv-see": s.tab = "live"; s.cam = el.dataset.id; s.sound = false; s.lf = ""; app._go({ name: "nvr" }); return d.rewind ? loadEvents(app) : undefined;
     case "nv-go": s.cam = ""; s.tab = el.dataset.tab; app._go({ name: "nvr" }); return s.tab === "rec" ? openRec(app) : s.tab === "events" ? loadEvents(app) : undefined;
     case "nv-wall": s.cam = ""; s.sound = false; s.rows = null; return app.render();
@@ -247,7 +247,8 @@ export function act(app, what, el) {
     case "nv-page": s.page += Number(el.dataset.d); return app.render();
     case "nv-sound": s.sound = !s.sound; return app.render();
     case "nv-full": return enterMax(app);
-    case "nv-max": case "nv-maxline": return maxAct(app, what);
+    case "nv-maxtap": return s.max ? maxAct(app, "nv-maxline") : undefined;
+    case "nv-max": case "nv-maxline": case "nv-maxwhole": return maxAct(app, what);
     case "nv-step": { const ids = ordered(d.cameras, d.wall.order).map((c) => c.id), o = ids[ids.indexOf(s.cam) + Number(el.dataset.d)]; if (!o) return undefined; d.wall = { ...d.wall, order: swapped(ids, s.cam, o) }; save(app); return app.toast(app.t("nv_moved", { n: d.wall.order.indexOf(s.cam) + 1 })); }
     case "nv-cf": s.cf = el.value; app.render(); return loadEvents(app);
     case "nv-lf": s.lf = el.dataset.l; app.render(); return loadEvents(app);
