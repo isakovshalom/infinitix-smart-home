@@ -74,7 +74,10 @@ class FakeFrigate:
             self.make("2.1-yard", "yard", "person", now - 400),
             self.make("1.1-gate", "gate", "car", now - 900),
         ]
-        app = web.Application(middlewares=[self.guard])
+        self.faces: dict[str, list[str]] = {"train": [], "Shalom": [f"Shalom-{now - 9000 + i}.webp" for i in range(3)]}
+        self.nobody = False  # no face on the next picture
+        self.uploads: list[bytes] = []
+        app = web.Application(middlewares=[self.guard], client_max_size=8 * 1024**2)
         app.router.add_post("/api/login", self.login)
         for path, func in (
             ("/api/version", lambda _r: web.Response(text=self.version)), ("/api/profile", lambda _r: web.json_response({"username": "u", "role": self.role})),
@@ -89,6 +92,16 @@ class FakeFrigate:
         app.router.add_post("/api/exports/delete", self.export_delete)
         app.router.add_post("/api/events/{id}/retain", self.retain)
         app.router.add_delete("/api/events/{id}/retain", self.retain)
+        app.router.add_get("/api/faces", lambda _r: web.json_response(self.faces))
+        app.router.add_get("/api/event_ids", lambda r: web.json_response([e for e in self.events if e["id"] in r.query["ids"].split(",")]))
+        app.router.add_get("/clips/faces/{name}/{file}", self.face)
+        app.router.add_post("/api/faces/recognize", self.recognize)
+        app.router.add_post("/api/faces/train/{name}/classify", self.classify)
+        app.router.add_post("/api/faces/{name}/register", self.register)
+        app.router.add_post("/api/faces/{name}/reclassify", self.reclassify)
+        app.router.add_post("/api/faces/{name}/delete", self.face_delete)
+        app.router.add_put("/api/faces/{name}/rename", self.face_rename)
+        app.router.add_post("/api/events/{id}/sub_label", self.sub_label)
         app.router.add_put("/api/config/set", self.set)
         app.router.add_post("/api/config/save", self.save)
         app.router.add_post("/api/restart", self.restart)
@@ -217,6 +230,66 @@ class FakeFrigate:
         next(e for e in self.events if e["id"] == r.match_info["id"])["retain_indefinitely"] = r.method == "POST"
         return web.json_response({"success": True, "message": "ok"})
 
+    # -- faces: folders of pictures, like in frigate/api/classification.py
+    def face(self, r):
+        name, file = r.match_info["name"], r.match_info["file"]
+        if file not in self.faces.get(name, []):
+            return web.Response(status=404)
+        return self._file(f"faces/t{file.split('.')[0]}.webp", "image/webp", b"face:" + file.encode()) if name == "train" else self._file(f"faces/{name}.webp", "image/webp", b"face:" + file.encode())
+
+    async def _upload(self, r):
+        part = await (await r.multipart()).next()
+        assert part.name == "file"
+        self.uploads.append(bytes(await part.read()))
+        return None if self.nobody else True
+
+    async def recognize(self, r):
+        if not await self._upload(r):
+            return web.json_response({"message": "No face was detected.", "success": False}, status=400)
+        return web.json_response({"success": True, "score": 0.934, "face_name": "Shalom"})
+
+    async def register(self, r):
+        if not await self._upload(r):
+            return web.json_response({"message": "No face was detected.", "success": False}, status=400)
+        name = r.match_info["name"]
+        self.faces.setdefault(name, []).append(f"{name}_{time.time()}.webp")
+        return web.json_response({"message": "Successfully registered face.", "success": True})
+
+    async def classify(self, r):
+        name, f = r.match_info["name"], (await r.json())["training_file"]
+        if f not in self.faces["train"]:
+            return web.json_response({"success": False, "message": f"Invalid filename or no file exists: {f}"}, status=404)
+        self.faces["train"].remove(f)
+        self.faces.setdefault(name, []).append(f"{name}-{time.time()}.webp")
+        return web.json_response({"success": True, "message": "ok"})
+
+    async def reclassify(self, r):
+        name, body = r.match_info["name"], await r.json()
+        self.faces[name].remove(body["id"])
+        self.faces.setdefault(body["new_name"], []).append(f"{body['new_name']}-{time.time()}.webp")
+        if not self.faces[name]:
+            self.faces.pop(name)
+        return web.json_response({"success": True, "message": "ok"})
+
+    async def face_delete(self, r):
+        name = r.match_info["name"]
+        ids = (await r.json())["ids"]
+        self.faces[name] = [f for f in self.faces[name] if f not in ids]
+        if not self.faces[name] and name != "train":
+            self.faces.pop(name)
+        return web.json_response({"success": True, "message": "ok"})
+
+    async def face_rename(self, r):
+        self.faces[(await r.json())["new_name"]] = self.faces.pop(r.match_info["name"])
+        return web.json_response({"success": True, "message": "ok"})
+
+    async def sub_label(self, r):
+        e, body = next(e for e in self.events if e["id"] == r.match_info["id"]), await r.json()
+        e["sub_label"] = body["subLabel"] or None
+        if not e["sub_label"]:
+            e["data"]["sub_label_score"] = None
+        return web.json_response({"success": True, "message": "ok"})
+
     def previews(self, r):
         """A small video for every full hour that is over, like Frigate; none for the camera `self.bare`."""
         s, e, cam = float(r.match_info["s"]), float(r.match_info["e"]), r.match_info["cam"]
@@ -340,6 +413,7 @@ async def _demo(port: int, media: Path) -> None:
     now = time.time()
     f.events = [f.make(f"{i}.1-x", f"cam{i % 8 + 1}", ("person", "car", "dog")[i % 3], now - 300 * i - 60, *(("Shalom", 0.94) if i % 6 == 0 else ())) for i in range(120)]
     f.bare, f.slow = "cam7", 0
+    f.faces = {"train": [f"{i}.1-x-{now - 300 * i - 50}-{n}-{s}.webp" for i, (n, s) in enumerate((("Shalom", 0.95), ("unknown", 0.61), ("unknown", 0.0), ("Noa", 0.84), ("unknown", 0.42), ("Shalom", 0.81), ("unknown", 0.58)))], "Shalom": [f"Shalom-{now - 9000 - i}.webp" for i in range(22)], "Noa": [f"Noa-{now - 9000 - i}.webp" for i in range(9)]}
     f.disk, f.usage = {"total": 953000.0, "free": 412000.0}, {n: {"usage": 38000.0 + 2500 * i, "bandwidth": 1500.0 + 90 * i, "usage_percent": 4} for i, n in enumerate(names)}
     f.holes = [(now - 9 * 3600, now - 8.4 * 3600), (now - 3000, now - 2400)]
     await f.start(port)

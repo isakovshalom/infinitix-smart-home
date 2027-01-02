@@ -52,6 +52,7 @@ import { CAR_CSS } from "./carstyles.js";
 import { ownPref } from "./systems_logic.js";
 import { nvrPageHTML, act as nvrAct, loadNvr, stopNvr, mountNvr, bindNvr, openLink } from "./nvr.js";
 import { nvrSettingsHTML, nvrSettingsAct, nvrInput } from "./nvrset.js";
+import { facesAct } from "./nvrfaces.js";
 import { NVR_CSS } from "./nvrstyles.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
 import { displayName, bindDrag, sceneAct, bindPrefs, editAct, loadPrefs, personalize, canEditHome, myTemplate } from "./prefs.js";
@@ -647,6 +648,7 @@ export class InfinitixPanel extends HTMLElement {
     if (act.startsWith("sx-")) return sheetAct(this, act, el);
     if (act.startsWith("car-")) return carAct(this, act, el);
     if (act.startsWith("nv-")) return nvrAct(this, act, el);
+    if (act.startsWith("nf-")) return facesAct(this, act, el);
     if (act.startsWith("ns-")) return nvrSettingsAct(this, act, el);
     if (act.startsWith("cs-")) return carSettingsAct(this, act, el);
     if (act.startsWith("sm-")) return smartAct(this, act, el);

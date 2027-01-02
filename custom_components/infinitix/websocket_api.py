@@ -121,6 +121,19 @@ def _require_perm(key: str):
     return deco
 
 
+def _require_faces(func):
+    """Administrators and extended members: the people that the cameras recognise."""
+
+    @wraps(func)
+    def wrapper(hass, connection, msg):
+        if not permissions.may_manage_faces(_manager(hass).data, connection.user):
+            _note(hass, connection, "denied", str(msg.get("type", "")).removeprefix("infinitix/"), "needs faces", ok=False)
+            raise Unauthorized()
+        return func(hass, connection, msg)
+
+    return wrapper
+
+
 def _scn_full(hass: HomeAssistant, connection) -> bool:
     """The technician (administrator with the technician login open) manages every scenario; everybody else only their own."""
     return connection.user.is_admin and technician.allowed(hass, _manager(hass).data, connection.user.id)
@@ -233,7 +246,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_car_preview,
         ws_car_save,
         ws_car_set,
-        *camera_commands(_require_perm, _require_tech, _note_download),
+        *camera_commands(_require_perm, _require_tech, _note_download, _require_faces),
         ws_access_super_login,
         ws_access_super_lock,
         ws_access_set_super,
@@ -1237,7 +1250,7 @@ def _notify_cameras(hass, manager, user) -> dict[str, Any]:
     if hub is None or not hub.data["enabled"]:
         return {}
     conf = (manager.data.get("user_notify") or {}).get(user.id)
-    return {"nvr": user_notify.camera_choice(conf), "nvr_cameras": [{"id": c, "name": v["name"]} for c, v in hub.cams.items() if hub.may_rewind(user, c)], "nvr_faces": hub.faces, "admin": user.is_admin}
+    return {"nvr": user_notify.camera_choice(conf), "nvr_cameras": [{"id": c, "name": v["name"]} for c, v in hub.cams.items() if hub.may_rewind(user, c)], "nvr_faces": hub.faces, "nvr_people": hub.library.names if permissions.allowed(manager.data, user, "recordings") else [], "admin": user.is_admin}
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/user_notify/get"})

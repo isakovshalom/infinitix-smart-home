@@ -118,3 +118,19 @@ export function plan(info, scope = "", days = null) {
 }
 /** Before there is a server: days of continuous recording for a disk.  Makers count a terabyte as 1000 gigabytes; a tenth stays free. */
 export const daysFor = (tb, cams, mbit) => (tb * 1e12 * 0.9) / ((cams * mbit * 1e6 * 86400) / 8);
+
+// ---- faces ----
+/** How many pictures a person has, in three steps (0: none). */
+export const strength = (n) => (n >= 20 ? 3 : n >= 8 ? 2 : n ? 1 : 0);
+/** The people whom somebody hears about: nobody, chosen ones, or everybody. */
+export const peopleChoice = (n, all) => (!n.kinds.includes("known") ? [] : n.people === null || n.people === undefined ? all : all.filter((p) => n.people.includes(p)));
+/** Is this face good to learn from?  A rough look at the picture itself: night (no colour), small, blur, or ok. */
+export function quality(px, w, h) {
+  const g = new Float32Array(w * h); let colour = 0;
+  for (let i = 0, p = 0; i < g.length; i++, p += 4) { const r = px[p], gr = px[p + 1], b = px[p + 2]; g[i] = 0.3 * r + 0.59 * gr + 0.11 * b; colour += Math.max(r, gr, b) - Math.min(r, gr, b); }
+  if (colour / g.length < 6) return "night";
+  if (Math.min(w, h) < 48) return "small";
+  let sum = 0, sq = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, v = g[i - 1] + g[i + 1] + g[i - w] + g[i + w] - 4 * g[i]; sum += v; sq += v * v; n++; }
+  return sq / n - (sum / n) ** 2 < 40 ? "blur" : "ok";
+}

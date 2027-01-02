@@ -53,6 +53,13 @@ def allowed(data: dict[str, Any], user, key: str) -> bool:
     return effective(data, user).get(key, False)
 
 
+def may_manage_faces(data: dict[str, Any], user) -> bool:
+    """Who may add, correct and delete the people that the cameras recognise: administrators and extended members, decided by the owner.
+    It goes with the level and is not a permission that can be ticked for somebody else; they also need the recordings."""
+    mine = effective(data, user)
+    return bool(getattr(user, "is_admin", False)) or (level_of(mine) == "trusted" and mine["cameras"] and mine["recordings"])
+
+
 def level_of(perms: dict[str, bool]) -> str | None:
     """Name of the ready-made level these effective permissions equal, else None (customised).  The car and camera permissions are given person by person and do not change the name."""
     return next((name for name, lv in LEVELS.items() if all(bool(perms.get(k)) == v for k, v in lv.items() if k not in PERSONAL)), None)

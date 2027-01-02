@@ -7,6 +7,7 @@ import { pastOn, pastAt, pastHTML, pastMount, pastIdle, pastStop, pastAct, pastB
 import { miniMount, miniPaint, miniStop } from "./nvrmini.js";
 import { takeAlerts } from "./bell.js";
 import { countUnseen, leftText, watched, loadKept, keptHTML, keptMount, keptAct } from "./nvrkept.js";
+import { loadFaces, facesHTML, facesMount } from "./nvrfaces.js";
 import { LAYOUTS, KINDS, labelName, lightText, ordered, swapped, pages, pageOf, liveLimit, title } from "./nvrlogic.js";
 
 const FILTERS = ["person", "car", "dog", "cat", "package"];
@@ -93,7 +94,7 @@ export function mountNvr(app) {
   const want = box ? box.dataset.nvwall.split(" ").filter(Boolean) : [];
   for (const [id, x] of s.tiles) if (!want.includes(id)) { x.stop(); x.el.remove(); if (!cams.some((c) => c.id === id)) s.tiles.delete(id); }
   if (app._view.name === "nvr") pictures(app);
-  recMount(app); miniMount(app); keptMount(app);
+  recMount(app); miniMount(app); keptMount(app); facesMount(app);
   if (!box) { pastMount(app); return; }
   const past = pastOn(app);
   const limit = liveLimit(isPhone(app)), big = !!s.cam;
@@ -210,11 +211,12 @@ export function nvrPageHTML(app) {
     <div class="nv-wall n1" data-nvwall="${esc(one.id)}"></div>
     <div class="row"><button class="btn" data-act="nv-sound" aria-pressed="${s.sound}">${esc(t(s.sound ? "nv_mute" : "nv_listen"))}</button><button class="btn" data-act="nv-full">${esc(t("nv_full"))}</button><button class="btn" data-act="nv-step" data-d="-1">${esc(t("nv_earlier"))}</button><button class="btn" data-act="nv-step" data-d="1">${esc(t("nv_later"))}</button></div>${legend(t)}
     ${d.rewind ? `<h2>${esc(t("nv_recent"))}</h2>${list(app, s)}` : ""}</div>`;
-  const tabs = d.rewind ? `<div class="row" role="group" aria-label="${esc(t("nv_title"))}">${["live", "rec", "events", "kept"].map((k) => `<button class="chip" data-act="nv-tab" data-tab="${k}" aria-pressed="${s.tab === k}">${esc(t(`nv_t_${k}`))}${k === "events" ? `<span class="nv-left" dir="ltr" data-nvleft ${s.left ? "" : "hidden"}>${leftText(app)}</span>` : ""}</button>`).join("")}</div>` : "";
+  const tabs = d.rewind ? `<div class="row" role="group" aria-label="${esc(t("nv_title"))}">${["live", "rec", "events", "kept", ...(d.faces ? ["faces"] : [])].map((k) => `<button class="chip" data-act="nv-tab" data-tab="${k}" aria-pressed="${s.tab === k}">${esc(t(`nv_t_${k}`))}${k === "events" ? `<span class="nv-left" dir="ltr" data-nvleft ${s.left ? "" : "hidden"}>${leftText(app)}</span>` : ""}</button>`).join("")}</div>` : "";
   const head = `<div class="row nv-bar"><h1>${esc(t("nv_title"))}</h1>${tabs}${setup}</div>${down}`;
   if (!cams.length) return `<div class="page nv">${head}<div class="empty">${esc(t("nv_nocams"))}</div></div>`;
   if (s.tab === "rec" && d.rewind) return `<div class="page nv nv-wide">${head}${recHTML(app, cams)}</div>`;
   if (s.tab === "kept" && d.rewind) return `<div class="page nv">${head}${keptHTML(app)}</div>`;
+  if (s.tab === "faces" && d.faces) return `<div class="page nv nv-wide">${head}${facesHTML(app)}</div>`;
   if (s.tab === "events" && d.rewind) return `<div class="page nv">${head}
     <div class="row"><select class="input" data-act="nv-cf" aria-label="${esc(t("nv_cam"))}"><option value="">${esc(t("nv_allcams"))}</option>${cams.map((c) => `<option value="${esc(c.id)}" ${s.cf === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
     ${["", ...FILTERS].map((l) => `<button class="chip" data-act="nv-lf" data-l="${l}" aria-pressed="${s.lf === l}">${esc(l ? labelName(t, l) : t("nv_any"))}</button>`).join("")}</div>
@@ -236,7 +238,7 @@ export function act(app, what, el) {
     case "nv-see": s.tab = "live"; s.cam = el.dataset.id; s.sound = false; s.lf = ""; app._go({ name: "nvr" }); return d.rewind ? loadEvents(app) : undefined;
     case "nv-go": s.cam = ""; s.tab = el.dataset.tab; app._go({ name: "nvr" }); return s.tab === "rec" ? openRec(app) : s.tab === "events" ? loadEvents(app) : undefined;
     case "nv-wall": s.cam = ""; s.sound = false; s.rows = null; return app.render();
-    case "nv-tab": s.tab = el.dataset.tab; app.render(); if (s.tab === "rec") return openRec(app); if (s.tab === "kept") return loadKept(app); return s.tab === "events" ? loadEvents(app) : undefined;
+    case "nv-tab": s.tab = el.dataset.tab; app.render(); if (s.tab === "rec") return openRec(app); if (s.tab === "kept") return loadKept(app); if (s.tab === "faces") return loadFaces(app, "people"); return s.tab === "events" ? loadEvents(app) : undefined;
     case "nv-uf": s.uf = !s.uf; app.render(); return loadEvents(app);
     case "nv-allseen": return app._confirm(app.t("ne_all_q"), { danger: false }).then(async (r) => { if (!r.ok) return; await countUnseen(app, { all: true }); loadEvents(app); });
     case "nv-n": d.wall = { ...d.wall, n: Number(el.dataset.n) }; s.page = 0; save(app); return app.render();

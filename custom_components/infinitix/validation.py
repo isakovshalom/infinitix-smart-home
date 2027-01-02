@@ -232,14 +232,15 @@ def validate_user_notify(raw: Any) -> dict[str, dict[str, Any]]:
         out[user_id] = {"categories": {c: bool(cats.get(c, False)) for c in CATEGORIES}, "rules": clean_rules}
         if (nvr := conf.get("nvr")) is not None:
             merged = {**DEFAULT_CAMERAS, **nvr} if isinstance(nvr, dict) else {}
-            kinds, cams = merged.get("kinds"), merged.get("cameras")
+            kinds, cams, people = merged.get("kinds"), merged.get("cameras"), merged.get("people")
             if (
                 set(merged) != set(DEFAULT_CAMERAS) or not isinstance(merged["picture"], bool)
                 or not isinstance(kinds, list) or any(k not in CAMERA_KINDS for k in kinds)
                 or not (cams is None or isinstance(cams, list) and len(cams) <= 64 and all(isinstance(c, str) and re.match(r"^[A-Za-z0-9_-]{1,64}$", c) for c in cams))
+                or not (people is None or isinstance(people, list) and len(people) <= 200 and all(isinstance(p, str) and 0 < len(p) <= 60 for p in people))
             ):
                 raise ConfigError("invalid choice of camera alerts")
-            out[user_id]["nvr"] = {"kinds": [k for k in CAMERA_KINDS if k in kinds], "cameras": cams if cams is None else sorted(set(cams)), "picture": merged["picture"]}
+            out[user_id]["nvr"] = {"kinds": [k for k in CAMERA_KINDS if k in kinds], "cameras": cams if cams is None else sorted(set(cams)), "picture": merged["picture"], **({} if people is None else {"people": sorted(set(people))})}
     return out
 
 

@@ -172,6 +172,8 @@ class Alerts:
             user = await hub.hass.auth.async_get_user(uid)
             if user is None or not user.is_active or not (hub.may_rewind(user, cam) if cam else user.is_admin):
                 continue
+            if not corrected and kind == "known" and choice["people"] is not None and news["name"] not in choice["people"]:
+                continue
             wanted.add(uid)
             # the correction of a message goes out at once: it takes the place of the first one
             phones = recipients(hub.hass, data, "nvr", only={uid}, urgent=corrected, scope=f"{cam}:{news['label']}" if kind in TROUBLE else cam)

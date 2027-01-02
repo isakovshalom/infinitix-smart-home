@@ -1,3 +1,9 @@
+## 0.76.0
+
+**Verified:** Python 390 and JS 180 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and drawn faces: adding a person from a seen face and a file, sorting, moving, renaming, correcting an event, deleting, testing a picture, choosing people for alerts; desktop and phone width; no errors in the console. The tests cover who may get in, cameras a person may not see, names and files that try to leave their folder, and signing in again in the middle of an upload. The addresses and answers follow the source of Frigate 0.18.4.
+
+**Not verified:** a real Frigate, real faces and how well they are recognised, the limits for blur and size on real pictures (they are an estimate), taking a picture with a real phone, HEIC pictures, iPhone and the INFINITIX Pro app, Russian on screen.
+
 ## 0.75.0
 
 **Verified:** Python 383 and JS 178 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and eight cameras: the disk, the cameras, the answer that follows the sliders, the calculator, the steps for a network drive; desktop and phone width; no errors in the console. The tests cover a disk that fills up, with and without recycling, a network drive that disappears, a camera that flickers between offline and online the way the documentation of Frigate describes it, and who may see it. The steps for a network drive follow the guide of Frigate.

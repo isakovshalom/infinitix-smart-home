@@ -11,6 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
 from .client import FrigateError
+from .faces import GROUPS
 from .model import LAYOUTS, NAME, WINDOW
 
 CAMERA = vol.Match(NAME)
@@ -23,7 +24,7 @@ def _zone(raw: Any) -> str:
     return raw
 
 
-def commands(require_perm, require_tech, note) -> list:
+def commands(require_perm, require_tech, note, require_faces) -> list:
     """The handlers, wrapped by the permission checks of websocket_api.py (which imports this module)."""
 
     def hub_of(hass: HomeAssistant, connection, msg):
@@ -260,4 +261,37 @@ def commands(require_perm, require_tech, note) -> list:
             await hub.async_set_detection(cam, msg.get("face"), msg.get("objects"))
         return {**await hub.async_detection(cam), "restart": hub.restart}
 
-    return [ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_storage, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/faces"})
+    @require_faces
+    @answering
+    async def ws_nvr_faces(hub, user, msg) -> Any:
+        """The people that the cameras know, and the faces they saw lately."""
+        return await hub.library.view(user)
+
+    @websocket_api.websocket_command(
+        {
+            vol.Required("type"): "infinitix/nvr/faces_edit",
+            vol.Required("do"): vol.In(("learn", "photo", "move", "drop", "forget", "rename", "group", "fix")),
+            vol.Optional("name"): vol.All(str, vol.Length(max=60)),
+            vol.Optional("to"): vol.All(str, vol.Length(max=60)),
+            vol.Optional("files", default=list): vol.All([vol.All(str, vol.Length(max=220))], vol.Length(max=100), vol.Unique()),
+            vol.Optional("image", default=""): vol.All(str, vol.Length(max=3_400_000)),
+            vol.Optional("group"): vol.In(GROUPS),
+            vol.Optional("agreed", default=False): bool,
+            vol.Optional("event"): vol.Match(r"^[\w.-]{1,80}$"),
+        }
+    )
+    @require_faces
+    @answering
+    async def ws_nvr_faces_edit(hub, user, msg) -> Any:
+        """One change; answers with everything as it is afterwards.  Who changed what is written in the log of the system."""
+        note(hub.hass, user, await hub.library.edit(user, msg), f"nvr/faces_{msg['do']}")
+        return await hub.library.view(user)
+
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/face_test", vol.Required("image"): vol.All(str, vol.Length(max=3_400_000))})
+    @require_faces
+    @answering
+    async def ws_nvr_face_test(hub, user, msg) -> Any:
+        return await hub.library.test(msg["image"])
+
+    return [ws_nvr_faces, ws_nvr_faces_edit, ws_nvr_face_test, ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_storage, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]

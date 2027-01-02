@@ -49,7 +49,7 @@ DEFAULT_RULE = {"mode": "always", "from": "22:00", "to": "07:00", "days": [0, 1,
 
 # cameras (camera/alerts.py): what to tell about, from which cameras (None: all that the person may see), and whether with a picture
 CAMERA_KINDS = ("unknown", "known", "car", "pet", "off", "norec", "disk")
-DEFAULT_CAMERAS: dict[str, Any] = {"kinds": ["unknown", "off", "norec", "disk"], "cameras": None, "picture": True}
+DEFAULT_CAMERAS: dict[str, Any] = {"kinds": ["unknown", "off", "norec", "disk"], "cameras": None, "picture": True, "people": None}  # people: None, everybody whom the cameras know
 
 
 def default_rule(category: str) -> dict[str, Any]:

@@ -63,7 +63,7 @@ def test_a_camera_without_a_picture_is_told_once():
 def test_the_choice_is_checked():
     good = {"u": {"categories": {"nvr": True}, "nvr": {"kinds": ["car", "unknown"], "cameras": ["b", "a", "a"], "picture": False}}}
     assert validate_user_notify(good)["u"]["nvr"] == {"kinds": ["unknown", "car"], "cameras": ["a", "b"], "picture": False}
-    for bad in ({"kinds": ["motion"]}, {"cameras": ["../x"]}, {"picture": 1}, {"x": 1}, [], "x"):
+    for bad in ({"kinds": ["motion"]}, {"cameras": ["../x"]}, {"picture": 1}, {"people": [1]}, {"people": "x"}, {"x": 1}, [], "x"):
         with pytest.raises(ConfigError):
             validate_user_notify({"u": {"nvr": bad}})
     assert "nvr" not in validate_user_notify({"u": {"categories": {"car": True}}})["u"]  # what 0.71 saved stays as it was
@@ -81,7 +81,7 @@ async def test_a_message_with_a_picture_that_opens_the_recording(hass, hass_ws_c
     await nvr.say("events", _ev("5.5-x", "car", start_time=now, frame_time=now + 1))
     await nvr.say("gate/motion", "ON")
     me = (await admin("user_notify/get"))["result"]["me"]
-    assert me["nvr"] == {"kinds": ["unknown", "off", "norec", "disk"], "cameras": None, "picture": True} and [c["id"] for c in me["nvr_cameras"]] == ["gate", "yard"] and me["rules"]["nvr"]["cooldown"] == 5
+    assert me["nvr"] == {"kinds": ["unknown", "off", "norec", "disk"], "cameras": None, "picture": True, "people": None} and [c["id"] for c in me["nvr_cameras"]] == ["gate", "yard"] and me["rules"]["nvr"]["cooldown"] == 5
     assert not calls  # off until this person switches it on
     await admin("user_notify/set", categories={"nvr": True}, nvr={"kinds": ["known", "car"]}, rules={"nvr": {"cooldown": 0}})
     await nvr.say("events", _ev("3.1-gate", sub_label=["Shalom", 0.94], start_time=now, frame_time=now + 1))

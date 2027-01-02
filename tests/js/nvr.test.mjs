@@ -132,3 +132,19 @@ test("the disk calculator", async () => {
   assert.equal(plan({ ...info, disk: null }).fits, null);
   assert.equal(Math.floor(daysFor(4, 8, 4)), 10);
 });
+
+test("a face that is good to learn from is told apart from a dark, small or blurred one", () => {
+  const make = (w, h, f) => { const px = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px.set([...f(x, y), 255], (y * w + x) * 4); return px; };
+  const sharp = (x, y) => ((x >> 2) + (y >> 2)) % 2 ? [200, 150, 120] : [90, 50, 40], soft = (x) => [120 + x / 2, 90 + x / 2, 60 + x / 2];
+  assert.equal(L.quality(make(80, 90, sharp), 80, 90), "ok");
+  assert.equal(L.quality(make(80, 90, soft), 80, 90), "blur");
+  assert.equal(L.quality(make(80, 90, (x, y) => Array(3).fill(sharp(x, y)[0])), 80, 90), "night");
+  assert.equal(L.quality(make(30, 40, sharp), 30, 40), "small");
+});
+test("whom somebody hears about", () => {
+  const all = ["a", "b"];
+  assert.deepEqual(L.peopleChoice({ kinds: ["known"], people: null }, all), all);
+  assert.deepEqual(L.peopleChoice({ kinds: ["known"], people: ["b", "gone"] }, all), ["b"]);
+  assert.deepEqual(L.peopleChoice({ kinds: ["car"], people: null }, all), []);
+  assert.deepEqual([0, 1, 7, 8, 20].map(L.strength), [0, 1, 1, 2, 3]);
+});

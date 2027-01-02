@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from .. import permissions
 from ..const import DOMAIN
-from . import alerts, kept, model, recycle, storage
+from . import alerts, faces, kept, model, recycle, storage
 from .client import FrigateClient, FrigateError, clean_url, fingerprint
 from .vault import Vault, VaultLocked
 
@@ -50,6 +50,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "recycle": recycle.valid(raw.get("recycle")),
         "net": raw.get("net") is True,  # the recordings went to a network drive
         "kept": kept.valid(raw.get("kept")),
+        "people": faces.valid(raw.get("people")),
         "walls": {str(u): w for u, w in walls.items() if isinstance(w, dict)},
     }
 
@@ -72,6 +73,7 @@ class CameraHub:
         self._watcher: asyncio.Task | None = None
         self.kept, self.seen = kept.Kept(self), kept.Seen(hass)
         self.storage = storage.Storage(self)
+        self.library, self.need_match = faces.Faces(self, manager), 90
         self._listeners: set[Callable[[], None]] = set()
         self._soon: Callable[[], None] | None = None
         self._tickets: dict[str, dict[str, Any]] = {}
@@ -173,6 +175,8 @@ class CameraHub:
                     raise FrigateError("answer", "this is not a Frigate server")
                 config = await client.json("GET", "/api/config")
                 self.cams, self.faces = model.cameras(config), bool((config.get("face_recognition") or {}).get("enabled"))
+                self.need_match = round(float((config.get("face_recognition") or {}).get("recognition_threshold") or 0.9) * 100)
+                await self.library.refresh()
                 ws = await client.socket("/ws")
                 try:
                     self.lights, self.online, self.error, wait = model.Lights(), True, "", 2  # nothing from before the break is believed
@@ -223,12 +227,15 @@ class CameraHub:
     def may_keep(self, user: Any, cam: str) -> bool:
         return self.may_rewind(user, cam) and permissions.allowed(self._manager.data, user, "camera_keep")
 
+    def may_faces(self, user: Any) -> bool:
+        return permissions.may_manage_faces(self._manager.data, user)
+
     def public(self, user: Any) -> dict[str, Any]:
         mine = [c for c in self.cams if self.may(user, c)]
         now = time.monotonic()
         return {
             "enabled": self.data["enabled"], "online": self.online, "error": self.error if user.is_admin else ("network" if self.error else ""),
-            "rewind": permissions.allowed(self._manager.data, user, "recordings"), "download": permissions.allowed(self._manager.data, user, "camera_download"), "keep": permissions.allowed(self._manager.data, user, "camera_keep"),
+            "rewind": permissions.allowed(self._manager.data, user, "recordings"), "download": permissions.allowed(self._manager.data, user, "camera_download"), "keep": permissions.allowed(self._manager.data, user, "camera_keep"), "faces": self.may_faces(user),
             "cameras": [{"id": c, "name": self.cams[c]["name"], "live": bool(self.cams[c]["main"]), "zones": self.cams[c]["zones"], "away": now - self.lights.away.get(c, now) > 60, "light": self.lights.of(c)} for c in mine],
             "alerts": self.alerts.mine(user),
             "wall": self.data["walls"].get(user.id) or {"n": 4, "order": []},
@@ -359,6 +366,12 @@ class CameraHub:
             return {"pieces": []}
         base = f"/api/infinitix/nvr/play/{self.ticket(user, cam, start=start, end=end)}"
         return {"pieces": got, "hls": f"{base}/master.m3u8", "mp4": f"{base}/clip.mp4"}
+
+    def owner(self, eid: str) -> str | None:
+        return self._owner.get(eid)
+
+    def remember(self, eid: str, cam: str) -> None:
+        self._remember(eid, cam)
 
     def _remember(self, eid: str, cam: str) -> None:
         self._owner[eid] = cam
@@ -548,6 +561,8 @@ class CameraHub:
         await self._keep()
         for job in jobs:
             await self._apply(job)
+        if face is not None:
+            self.need_match = round(new["recognition_threshold"] * 100)
 
     async def async_restore(self, at: str) -> None:
         text = next((b["text"] for b in await self._backups() if b["at"] == at), None)

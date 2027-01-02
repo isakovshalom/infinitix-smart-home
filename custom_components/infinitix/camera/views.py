@@ -89,6 +89,22 @@ class KeptPictureView(HomeAssistantView):
         return await _relay(request, hub, path, "private, max-age=3600") if path else web.Response(status=404)
 
 
+class FacePictureView(HomeAssistantView):
+    """A face that a camera saw ("train"), or a picture from which a person is recognised."""
+
+    url = "/api/infinitix/nvr/face/{person}/{file}"
+    name = "api:infinitix:nvr:face"
+    requires_auth = True
+
+    async def get(self, request: web.Request, person: str, file: str) -> web.StreamResponse:
+        hub = _hub(request)
+        try:
+            path = await hub.library.path(request["hass_user"], person, file) if hub and hub.client else ""
+        except FrigateError:
+            return web.Response(status=502)
+        return await _relay(request, hub, path, "private, max-age=3600") if path else web.Response(status=404)
+
+
 class AlertPictureView(HomeAssistantView):
     """The picture of a message on a phone: the best one so far, for a quarter of an hour."""
 
@@ -182,4 +198,4 @@ class LiveView(HomeAssistantView):
         return down
 
 
-VIEWS = (CameraPictureView, EventPictureView, KeptPictureView, AlertPictureView, PlayView, LiveView)
+VIEWS = (CameraPictureView, EventPictureView, KeptPictureView, FacePictureView, AlertPictureView, PlayView, LiveView)

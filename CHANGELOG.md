@@ -3,6 +3,16 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.76.0
+
+- Cameras: a new part "Faces", only for administrators and extended members ("trusted" level, together with cameras and recordings). The server checks it, and every change is written in the system log.
+- People: add somebody from pictures or from faces the cameras saw, move and delete pictures, rename, delete a person with every picture. Adding somebody new needs a confirmation that this person agreed.
+- Faces to sort: what the cameras saw lately. Several pictures of one person are given a name at once. A rough look at each picture warns about blur, night pictures and faces that are too small. Somebody who may not see a camera does not see its faces either.
+- "This is not ...": corrects the name of an event. The server learns who somebody is, never who somebody is not, so nothing is learned from a correction by itself.
+- Test a picture: whom does the system recognise? The picture is not kept.
+- Camera alerts can be limited to chosen people. Everybody chooses for themselves, here or in "My notifications".
+- Opening a gate by face is not part of this version.
+
 ## 0.75.0
 
 - Camera settings: a page part for the disk of the recordings. What recordings, other things and free space take, what each camera uses and what a day of its continuous recording takes (as Frigate measures it), and for how many days the disk lasts.
