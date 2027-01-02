@@ -43,6 +43,15 @@ def _keys(data: dict, prefix: str = "") -> set[str]:
     return out
 
 
+def test_nothing_but_our_own_files_is_shipped():
+    """Once packages that a tool had downloaded were committed along with the browser code, and made the release three times as large."""
+    allowed = {".css", ".html", ".js", ".json", ".jpg", ".md", ".png", ".py", ".svg", ".txt", ".webp", ".woff2", ".yaml"}
+    shipped = [f for f in _tracked_files() if f.startswith("custom_components/")]
+    strange = [f for f in shipped if Path(f).suffix not in allowed and "LICENSE" not in f and "OFL" not in f]
+    assert not strange, strange
+    assert {Path(f).suffix for f in shipped if "/frontend/js/" in f} <= {".js"}
+
+
 def test_one_version_everywhere():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     assert re.fullmatch(r"\d+\.\d+\.\d+", version), f"VERSION is not MAJOR.MINOR.PATCH: {version!r}"

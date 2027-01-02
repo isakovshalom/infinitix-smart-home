@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.81.1
+
+- Removed eleven unrelated Python packages that 0.81.0 carried by mistake. They were never loaded or run; the download is small again. Nothing else changed.
+
 ## 0.81.0
 
 - A new screen for one camera, for live and for recordings alike. The picture and the timeline stay in place and only the log of events scrolls. Pause, ten seconds back and on, sound and full screen lie on the picture; a touch shows or hides them, and they go away by themselves while it plays.

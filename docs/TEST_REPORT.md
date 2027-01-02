@@ -1,3 +1,9 @@
+## 0.81.1
+
+**Verified:** Python 418 and JS 186 passed (2 known environment failures deselected). Apart from the removed files and the version number the code is the one of 0.81.0. A new test refuses any file in the package that is not of a kind it needs.
+
+**Not verified:** the same as for 0.81.0.
+
 ## 0.81.0
 
 **Verified:** Python 417 and JS 186 passed (2 known environment failures deselected). In Chrome 158 at phone (touch), phone on its side and computer size, on a real Home Assistant with the stand-in camera server: live, holding the picture, ten seconds back, events, pause, dragging, zoom, previous event, another day, speed, the windows for day and saving, back to live, another camera; opened from the wall (live and past), a card, the events and a message; a day on which only events were recorded; a person without recordings. The picture stayed in the same place throughout. No errors in the browser.
