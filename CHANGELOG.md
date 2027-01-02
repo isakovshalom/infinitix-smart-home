@@ -3,6 +3,15 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.81.0
+
+- A new screen for one camera, for live and for recordings alike. The picture and the timeline stay in place and only the log of events scrolls. Pause, ten seconds back and on, sound and full screen lie on the picture; a touch shows or hides them, and they go away by themselves while it plays.
+- One row of signs for the previous and the next event, the day, the speed and saving, in place of large buttons. An event plays at once in the picture above, and the log can show only people, or only cars and pets.
+- "Live" and "Back to live" are always in the same place. The live picture can be held, and while a finger moves the time a small preview follows.
+- On a phone the camera takes the whole screen, with its own way back; on a computer the log lies beside the picture. "Recordings" and the messages on a phone open the same screen. Several cameras together are as they were.
+- Fixed: a touch close to now, or after the last recording, showed a black picture. Now the last recording before it plays.
+- Recordings start without sound, like live; the loudspeaker on the picture switches it on.
+
 ## 0.80.0
 
 - Recordings on another disk of the computer: the camera settings list the disks, and one press moves the recordings there. Frigate is stopped, the old folder laid aside, the disk connected, the files copied (also the learned faces and the locked recordings), Frigate started again, and it is checked that it really records there. Nothing is formatted or deleted on the disk.

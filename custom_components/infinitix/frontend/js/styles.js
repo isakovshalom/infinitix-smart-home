@@ -412,7 +412,7 @@ select, .input { min-height: var(--ix-touch); border: 1px solid var(--ix-border)
 .iconpick button[aria-pressed="true"] { border-color: var(--ix-accent); background: var(--ix-on); }
 
 /* ---------- modal / toast ---------- */
-.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); display: grid; place-items: center; z-index: 20; padding: var(--ix-sp-4); }
+.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); display: grid; place-items: center; z-index: 45; padding: var(--ix-sp-4); }
 .modal { background: var(--ix-surface); color: var(--ix-text); border-radius: var(--ix-radius-lg); padding: var(--ix-sp-5); width: min(520px, 100%); max-height: 90vh; overflow: auto; box-shadow: var(--ix-shadow); }
 .modal h3 { font-size: var(--ix-fs-lg); margin-block-end: var(--ix-sp-3); }
 .modal .row { justify-content: flex-end; margin-block-start: var(--ix-sp-4); }

@@ -180,3 +180,9 @@ export function camChoice(n, ids, id, change) {
   each[id] = { kinds: null, zones: [], ...(each[id] || {}), ...change };
   return { ...n, cameras: null, each };
 }
+
+/** The last recorded moment before `t`; null when there is none that day. */
+export function recordedBefore(gaps, t, start) {
+  for (const [a, b] of [...gaps].sort((x, y) => y[0] - x[0])) if (t > a && t <= b + 2) t = a - 1;
+  return t > start ? t : null;
+}

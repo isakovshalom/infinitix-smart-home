@@ -10,6 +10,8 @@ export class LivePlayer {
     Object.assign(this, { video, address, state, sound, on: false, fails: 0 });
   }
   start() { if (!this.on) { this.on = true; this._open(); } }
+  /** Holds the picture that is shown, or goes on with now. */
+  hold(on) { this.held = on; if (on) this.video.pause(); else this._next(); }
   stop() {
     this.on = false; clearTimeout(this._again); this._close();
     try { this.video.pause(); this.video.removeAttribute("src"); this.video.load(); } catch { /* ignore */ }
@@ -62,8 +64,8 @@ export class LivePlayer {
       if (b.length) {
         const end = b.end(b.length - 1), start = b.start(0);
         if (end - start > KEEP * 2) return void sb.remove(start, end - KEEP);
-        if (v.currentTime < b.start(b.length - 1) || end - v.currentTime > 4) v.currentTime = Math.max(b.start(b.length - 1), end - 0.6);   // a tab that slept comes back to now
-        if (v.paused) v.play().catch(() => {});
+        if (!this.held && (v.currentTime < b.start(b.length - 1) || end - v.currentTime > 4)) v.currentTime = Math.max(b.start(b.length - 1), end - 0.6);   // a tab that slept comes back to now
+        if (v.paused && !this.held) v.play().catch(() => {});
         if (v.readyState >= 2 && !this._shown) { this._shown = true; this.fails = 0; this.state("live"); }
       }
       if (this._queue.length) sb.appendBuffer(this._queue.shift());

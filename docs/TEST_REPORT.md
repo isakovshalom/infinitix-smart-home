@@ -1,3 +1,9 @@
+## 0.81.0
+
+**Verified:** Python 417 and JS 186 passed (2 known environment failures deselected). In Chrome 158 at phone (touch), phone on its side and computer size, on a real Home Assistant with the stand-in camera server: live, holding the picture, ten seconds back, events, pause, dragging, zoom, previous event, another day, speed, the windows for day and saving, back to live, another camera; opened from the wall (live and past), a card, the events and a message; a day on which only events were recorded; a person without recordings. The picture stayed in the same place throughout. No errors in the browser.
+
+**Not verified:** a real phone, iPhone, the INFINITIX Pro app, real cameras, the sound of a real recording, saving from the new window on a real phone.
+
 ## 0.80.0
 
 **Verified:** Python 417 and JS 185 passed (2 known environment failures deselected). The whole move, the way back, a failure in each of five places, a power cut in the middle with Frigate starting by itself, and a disk that is gone were run against a stand-in for the system that refuses what the source of Supervisor refuses. The requests were sent with the real client of Home Assistant 2026.2 and 2026.12.3 to a stand-in server. The addresses and fields were compared with the source of Supervisor 2026.10.2, 2026.11.0 and 2026.12.5. The screens were seen in Chrome 158 at phone and computer size with prepared answers.

@@ -12,7 +12,7 @@ const TICK = 200, PATIENCE = 4000, REFRESH = 60000;
 const now = () => Date.now() / 1000;
 const q = (app, x) => app._app.querySelector(x);
 const P = (app) => (S(app).past ||= { on: false, play: false, drag: false, at: now(), day: dayOf(now()), zoom: PRESETS[1], win: null, frac: LIVE, cam: "", motion: [], busy: false, loading: false, cams: {}, gaps: [], events: [], layers: new Map(), full: [], key: "", till: 0, loaded: 0 });
-const here = (app) => app._view.name === "nvr" && S(app).tab === "live";
+const here = (app) => app._view.name === "nvr" && S(app).tab === "live" && !S(app).cam;
 const url = (app, x) => (app._hass.hassUrl ? app._hass.hassUrl(x) : x);
 const limit = (app) => (isPhone(app) || smallScreen() ? 1 : 4);
 export const pastOn = (app) => !!S(app).past?.on;
@@ -207,6 +207,12 @@ export function pastBind(app) {
     key: (t) => { const p = P(app); enter(app); p.frac = 0.5; p.play = true; go(app, t); },
     leave: () => { if (P(app).on) { leave(app); line(app); mountNvr(app); } },
   });
+}
+/** The light previews of one camera, for the player of nvrrec.js while a finger moves the time. */
+export function peek(app, was, host, cam, day) {
+  const p = P(app); p.day = day; let x = was;
+  if (!x || x.id !== cam) { was?.remove(); x = new Layer(app, { id: cam, el: host, tag: host.lastChild }); x.words = () => {}; const look = x.look.bind(x); x.look = (t) => { x.last = t; look(t); }; const blank = x.blank.bind(x); x.blank = () => { x.last = 0; blank(""); }; }
+  load(app, [cam]).then(() => x.last && x.look(x.last)); return x;
 }
 /** The moment the wall shows, for opening one camera there. */
 export const pastAt = (app) => (pastOn(app) ? P(app).at : 0);

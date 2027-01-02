@@ -185,3 +185,13 @@ test("areas in the picture, and the choice for one camera", () => {
   assert.deepEqual(["a", "b", "c"].map((c) => L.camMode(m, c)), ["own", "all", "no"]);
   assert.equal(L.camMode(L.camChoice(m, ["a"], "a", { kinds: null }), "a"), "all");
 });
+
+test("the screen of one camera: the last recording before a time, and where the mark stands", async () => {
+  const gaps = [[100, 200], [300, 400], [398, 500]];
+  assert.equal(L.recordedBefore(gaps, 450, 0), 299); assert.equal(L.recordedBefore(gaps, 250, 0), 250); assert.equal(L.recordedBefore([[0, 500]], 450, 0), null);
+  const { frac, clip } = await import("../../custom_components/infinitix/frontend/js/nvrone.js"), now = Date.now() / 1000;
+  assert.equal(frac({ live: true, zoom: 3600 }).frac, 0.94); assert.equal(frac({ at: now - 86000, zoom: 3600 }).frac, 0.5);
+  const near = frac({ at: now - 360, zoom: 3600 }).frac; assert.ok(near > 0.83 && near < 0.85); assert.equal(frac({ drag: true, frac: 0.7, zoom: 60, at: 0 }).frac, 0.7);   // under a finger it does not move
+  const day = { start: now - 5000, end: now + 5000 }, c = clip({ live: true, len: 60, day }); assert.ok(Math.round(c.end - c.start) === 60 && c.end < now - 30);
+  assert.deepEqual(clip({ at: now - 1000, len: 60, day }), { start: now - 1000, end: now - 940 });
+});

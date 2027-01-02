@@ -18,7 +18,7 @@ const icon = (k) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none"
 /** The buttons that lie on the pictures. */
 export function growHTML(app) {
   const { t } = app, s = S(app), max = isMax(app), b = (act, key, k, more = "") => `<button class="nv-ib" data-act="${act}" aria-label="${esc(t(key))}" title="${esc(t(key))}" ${more}>${icon(k)}</button>`;
-  return `<div class="nv-grow">${max ? `<button class="nv-ib wide back" data-act="nv-max">${esc(t("nx_back"))}</button>` : ""}${max && S(app).cam ? `<button class="nv-ib wide" data-act="nv-wall">${esc(t("nv_all"))}</button>` : ""}${max && (s.cam || s.tab === "rec") ? b("nv-maxwhole", "nx_whole", "whole", `aria-pressed="${!!s.maxWhole}"`) : ""}${max ? b("nv-maxline", "nx_line", "line", `aria-pressed="${!S(app).maxBare}"`) : ""}${max ? "" : b("nv-max", "nx_out", "out")}</div>`;
+  return `<div class="nv-grow">${max ? `<button class="nv-ib wide back" data-act="nv-max">${esc(t("nx_back"))}</button>` : ""}${max && (s.cam || s.tab === "rec") ? b("nv-maxwhole", "nx_whole", "whole", `aria-pressed="${!!s.maxWhole}"`) : ""}${max && !(s.cam || s.tab === "rec") ? b("nv-maxline", "nx_line", "line", `aria-pressed="${!S(app).maxBare}"`) : ""}${max ? "" : b("nv-max", "nx_out", "out")}</div>`;
 }
 export const maxClass = (app) => (isMax(app) ? ` nv-max${S(app).maxBare ? " bare" : ""}${S(app).maxWhole ? " whole" : ""}` : "");
 

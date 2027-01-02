@@ -2,7 +2,8 @@
 // The browser talks to INFINITIX only (camera/views.py); it never learns the address or the password of the camera server.
 import { esc, locale } from "./util.js";
 import { LivePlayer } from "./nvrlive.js";
-import { openRec, recHTML, recAct, recMount, recBind, recStop } from "./nvrrec.js";
+import { openRec, oneOn, recAct, recMount, recBind, recStop } from "./nvrrec.js";
+import { oneHTML } from "./nvrone.js";
 import { pastOn, pastAt, pastHTML, pastMount, pastIdle, pastStop, pastAct, pastBind } from "./nvrpast.js";
 import { miniMount, miniPaint, miniStop } from "./nvrmini.js";
 import { takeAlerts } from "./bell.js";
@@ -77,6 +78,7 @@ class Tile {
       (st) => { this.live = st === "live"; this.video.hidden = !this.live; this.show(this.cam); }, { sound });
     this.player.start();
   }
+  hold(on) { this.player?.hold(on); }
   stop() { this.player?.stop(); this.player = null; this.live = false; this.video.hidden = true; if (this.cam) this.show(this.cam); }
   async picture(big) {
     if (this.past || this.busy || this.live && this.img.src) return;
@@ -98,17 +100,17 @@ export function mountNvr(app) {
   if (app._view.name === "nvr") pictures(app);
   recMount(app); miniMount(app); keptMount(app); facesMount(app); fitMax(app);
   if (!box) { pastMount(app); return; }
-  const past = pastOn(app);
-  const limit = liveLimit(isPhone(app)), big = !!s.cam;
+  const single = oneOn(app), past = pastOn(app) || (single && !s.rec?.live);
+  const limit = liveLimit(isPhone(app)), big = single;
   want.forEach((id, i) => {
     const c = cams.find((x) => x.id === id); if (!c) return;
     let x = s.tiles.get(id); if (!x) s.tiles.set(id, x = new Tile(app, c));
     x.show(c); box.append(x.el);
     if (past) x.stop(); else if (i < limit) x.play(big || want.length === 1 ? "main" : "sub", big && s.sound); else x.stop();
-    x.picture(big);
+    if (!past) x.picture(big);
   });
   pastMount(app);
-  s.timer = setInterval(() => { want.forEach((id) => s.tiles.get(id)?.picture(big)); pastIdle(app); }, 3000);
+  s.timer = setInterval(() => { if (!(oneOn(app) && (!s.rec?.live || s.rec.frozen))) want.forEach((id) => s.tiles.get(id)?.picture(big)); pastIdle(app); }, 3000);
 }
 
 // ---- moving the pictures: grab one and drop it on another; they change places ----
@@ -175,10 +177,10 @@ function save(app) {
 
 // ---- events and recordings ----
 async function loadEvents(app, more) {
-  const s = S(app), q = { type: "infinitix/nvr/events", limit: 40 }, cam = s.cam || s.cf, key = s.key = {};
+  const s = S(app), q = { type: "infinitix/nvr/events", limit: 40 }, cam = s.cf, key = s.key = {};
   if (cam) q.cameras = [cam];
   if (s.lf) q.label = s.lf;
-  if (s.uf && !s.cam) q.unseen = true;
+  if (s.uf) q.unseen = true;
   if (more && s.rows?.length) q.before = s.rows[s.rows.length - 1].start;
   if (!more) s.rows = null;
   s.err = "";
@@ -209,14 +211,11 @@ export function nvrPageHTML(app) {
   const cams = ordered(d.cameras, d.wall.order), one = s.cam && cams.find((c) => c.id === s.cam);
   const down = d.online ? "" : `<div class="panel nv-down" role="alert"><b>${esc(t("nv_down"))}</b><p class="muted">${esc(t("nv_down_d"))}</p></div>`;
   const setup = app._isAdmin ? `<button class="btn" data-act="ns-open">${esc(t("nv_setup"))}</button>` : "";
-  if (one) return `<div class="page nv${maxClass(app)}"><div class="row nv-bar"><button class="btn" data-act="nv-wall">${esc(t("nv_all"))}</button><h1>${esc(one.name)}</h1></div>${down}
-    <div class="nv-box"><div class="nv-wall n1" data-nvwall="${esc(one.id)}"></div>${growHTML(app)}</div>${d.rewind && d.online ? pastHTML(app) : ""}
-    <div class="row"><button class="btn" data-act="nv-sound" aria-pressed="${s.sound}">${esc(t(s.sound ? "nv_mute" : "nv_listen"))}</button><button class="btn" data-act="nv-full">${esc(t("nv_full"))}</button><button class="btn" data-act="nv-step" data-d="-1">${esc(t("nv_earlier"))}</button><button class="btn" data-act="nv-step" data-d="1">${esc(t("nv_later"))}</button></div>${legend(t)}
-    ${d.rewind ? `<h2>${esc(t("nv_recent"))}</h2>${list(app, s)}` : ""}</div>`;
+  if (one) return `<div class="page nv nv-wide nv-one nv-solo${maxClass(app)}">${oneHTML(app, cams, "", down)}</div>`;
   const tabs = d.rewind ? `<div class="row" role="group" aria-label="${esc(t("nv_title"))}">${["live", "rec", "events", "kept", ...(d.faces ? ["faces"] : [])].map((k) => `<button class="chip" data-act="nv-tab" data-tab="${k}" aria-pressed="${s.tab === k}">${esc(t(`nv_t_${k}`))}${k === "events" ? `<span class="nv-left" dir="ltr" data-nvleft ${s.left ? "" : "hidden"}>${leftText(app)}</span>` : ""}</button>`).join("")}</div>` : "";
   const head = `<div class="row nv-bar"><h1>${esc(t("nv_title"))}</h1>${tabs}${setup}</div>${down}`;
   if (!cams.length) return `<div class="page nv">${head}<div class="empty">${esc(t("nv_nocams"))}</div></div>`;
-  if (s.tab === "rec" && d.rewind) return `<div class="page nv nv-wide${maxClass(app)}">${head}${recHTML(app, cams)}</div>`;
+  if (s.tab === "rec" && d.rewind) return `<div class="page nv nv-wide nv-one nv-solo no-rec${maxClass(app)}">${oneHTML(app, cams, head.replace(down, ""), down)}</div>`;
   if (s.tab === "kept" && d.rewind) return `<div class="page nv">${head}${keptHTML(app)}</div>`;
   if (s.tab === "faces" && d.faces) return `<div class="page nv nv-wide">${head}${facesHTML(app)}</div>`;
   if (s.tab === "events" && d.rewind) return `<div class="page nv">${head}
@@ -236,24 +235,22 @@ export function act(app, what, el) {
   const s = S(app), d = D(app);
   switch (what) {
     case "nv-open": s.cam = ""; s.tab = "live"; return app._go({ name: "nvr" });
-    case "nv-cam": if (s.cam && s.max) return maxAct(app, "nv-maxline"); if (s.cam || Date.now() - (s.dropped || 0) < 350) return undefined; if (pastOn(app)) return openRec(app, { cam: el.dataset.id, at: pastAt(app), play: true }); s.cam = el.dataset.id; s.sound = false; s.lf = ""; app.render(); return d.rewind ? loadEvents(app) : undefined;
-    case "nv-see": s.tab = "live"; s.cam = el.dataset.id; s.sound = false; s.lf = ""; app._go({ name: "nvr" }); return d.rewind ? loadEvents(app) : undefined;
+    case "nv-cam": { if (oneOn(app) || Date.now() - (s.dropped || 0) < 350) return undefined; const at = pastAt(app), id = el.dataset.id; pastStop(app); s.cam = id; s.from = "live"; return openRec(app, { cam: id, ...(at ? { at, play: true } : { live: true }) }); }
+    case "nv-see": s.tab = "live"; s.cam = el.dataset.id; s.from = "live"; app._go({ name: "nvr" }); return openRec(app, { cam: s.cam, live: true });
     case "nv-go": s.cam = ""; s.tab = el.dataset.tab; app._go({ name: "nvr" }); return s.tab === "rec" ? openRec(app) : s.tab === "events" ? loadEvents(app) : undefined;
-    case "nv-wall": s.cam = ""; s.sound = false; s.rows = null; return app.render();
+    case "nv-wall": recStop(app); s.tab = (s.cam && s.from) || "live"; s.cam = s.from = ""; s.sound = false; app.render(); return s.tab === "events" && !s.rows ? loadEvents(app) : undefined;
     case "nv-tab": s.tab = el.dataset.tab; app.render(); if (s.tab === "rec") return openRec(app); if (s.tab === "kept") return loadKept(app); if (s.tab === "faces") return loadFaces(app, "people"); return s.tab === "events" ? loadEvents(app) : undefined;
     case "nv-uf": s.uf = !s.uf; app.render(); return loadEvents(app);
     case "nv-allseen": return app._confirm(app.t("ne_all_q"), { danger: false }).then(async (r) => { if (!r.ok) return; await countUnseen(app, { all: true }); loadEvents(app); });
     case "nv-n": d.wall = { ...d.wall, n: Number(el.dataset.n) }; s.page = 0; save(app); return app.render();
     case "nv-page": s.page += Number(el.dataset.d); return app.render();
-    case "nv-sound": s.sound = !s.sound; return app.render();
+    case "nv-sound": s.sound = !s.sound; if (s.rec?.video) s.rec.video.muted = !s.sound; return app.render();
     case "nv-full": return enterMax(app);
-    case "nv-maxtap": return s.max ? maxAct(app, "nv-maxline") : undefined;
     case "nv-max": case "nv-maxline": case "nv-maxwhole": return maxAct(app, what);
-    case "nv-step": { const ids = ordered(d.cameras, d.wall.order).map((c) => c.id), o = ids[ids.indexOf(s.cam) + Number(el.dataset.d)]; if (!o) return undefined; d.wall = { ...d.wall, order: swapped(ids, s.cam, o) }; save(app); return app.toast(app.t("nv_moved", { n: d.wall.order.indexOf(s.cam) + 1 })); }
     case "nv-cf": s.cf = el.value; app.render(); return loadEvents(app);
     case "nv-lf": s.lf = el.dataset.l; app.render(); return loadEvents(app);
     case "nv-more": return loadEvents(app, true);
-    case "nv-play": { const e = s.rows?.find((x) => x.id === el.dataset.id) || s.rec?.events.find((x) => x.id === el.dataset.id) || s.recent?.find((x) => x.id === el.dataset.id); if (e) watched(app, e.id); if (e && app._view.name !== "nvr") app._go({ name: "nvr" }); return e && openRec(app, { cam: e.camera, at: e.start - 5, play: true }); }
+    case "nv-play": { const e = s.rows?.find((x) => x.id === el.dataset.id) || s.rec?.events.find((x) => x.id === el.dataset.id) || s.recent?.find((x) => x.id === el.dataset.id); if (e) watched(app, e.id); if (!e) return undefined; if (!oneOn(app)) { s.from = app._view.name === "nvr" ? s.tab : "live"; s.tab = "live"; s.cam = e.camera; if (app._view.name !== "nvr") app._go({ name: "nvr" }); } return openRec(app, { cam: e.camera, at: e.start - 5, play: true, event: e }); }
   }
   if (what.startsWith("nv-l") && what !== "nv-lf") return pastAct(app, what, el);
   if (what.startsWith("nv-k")) return keptAct(app, what, el);
@@ -268,6 +265,6 @@ export function openLink(app) {
   if (/^[\w.-]{1,80}$/.test(id)) openEvent(app, id);
 }
 export async function openEvent(app, id) {
-  try { const e = await app.callWS({ type: "infinitix/nvr/event", event: id }); watched(app, e.id); S(app).cam = ""; S(app).tab = "rec"; app._go({ name: "nvr" }); return openRec(app, { cam: e.camera, at: e.start - 5, play: true, event: e }); }
+  try { const e = await app.callWS({ type: "infinitix/nvr/event", event: id }); watched(app, e.id); Object.assign(S(app), { cam: e.camera, tab: "live", from: "live" }); app._go({ name: "nvr" }); return openRec(app, { cam: e.camera, at: e.start - 5, play: true, event: e }); }
   catch (e) { return app.toast(e?.code === "invalid" || e?.code === "unauthorized" ? app.t("nm_noevent") : errorText(app, e), true); }
 }
