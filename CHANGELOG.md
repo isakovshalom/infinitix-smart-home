@@ -3,6 +3,13 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.78.0
+
+- Cameras over the whole screen, with the timeline below: by the arrow on the pictures, or by turning a phone on its side. One, four, eight or sixteen pictures, one camera, and the recordings. All pictures together are made as large as they can be.
+- On the large pictures: the timeline can be hidden for even larger ones, a camera is opened by a tap, and the arrow or turning the phone back closes it. Where a browser has no full screen for pages (iPhone), the page itself fills the window.
+- The older buttons "Full screen" open the same view, so the timeline is there too.
+- Fixed: after choosing how many pictures are shown, the choice could jump back for a moment or for good when a camera saw something just then.
+
 ## 0.77.1
 
 - Fixed: zooming the timeline of the cameras with two fingers only worked when both fingers were on the thin line. Now one of them is enough, and the hours below count as the line. The line is taller on touch screens.

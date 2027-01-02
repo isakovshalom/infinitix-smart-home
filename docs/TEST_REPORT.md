@@ -1,3 +1,9 @@
+## 0.78.0
+
+**Verified:** Python 398 and JS 184 passed (2 known environment failures deselected). In Chrome 158 with a simulated phone that is turned: one, four and eight pictures, the arrow, tapping the timeline, zooming, opening a camera and a recording, hiding the line, closing, leaving the page; the same without the full-screen function of the browser; a desktop with eight pictures. Nothing lies outside the window; no errors in the console.
+
+**Not verified:** turning a real phone (the browser decides whether the bars of the phone disappear), holding the phone on its side by the arrow, iPhone, the INFINITIX Pro app, a phone with four recordings at once.
+
 ## 0.77.1
 
 **Verified:** Python 398 and JS 183 passed (2 known environment failures deselected). In Chrome 158 with simulated touch at phone width, in the recordings, under the live wall and under one live camera: two fingers flat, slanted, one beside the line (either one first), both outside the thin line; two quick taps; plus down to 30 seconds; dragging by seconds; no labels over each other; the wheel on a desktop. The first two faults were reproduced before they were fixed.

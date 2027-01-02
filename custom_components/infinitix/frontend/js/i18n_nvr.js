@@ -504,6 +504,10 @@ const he = {
   nr_w_h: "{n} שעות",
   nr_w_m: "{n} דקות",
   nr_w_s: "{n} שניות",
+  nx_out: "הגדלה למסך מלא",
+  nx_in: "חזרה לגודל רגיל",
+  nx_line: "הצגת ציר הזמן",
+  nx_turn: "סובב את הטלפון לרוחב כדי לקבל תמונה גדולה יותר.",
 };
 const en = {
   nv_title: "Cameras and security",
@@ -1010,6 +1014,10 @@ const en = {
   nr_w_h: "{n} hours",
   nr_w_m: "{n} minutes",
   nr_w_s: "{n} seconds",
+  nx_out: "Fill the screen",
+  nx_in: "Back to normal size",
+  nx_line: "Show the timeline",
+  nx_turn: "Turn the phone on its side for larger pictures.",
 };
 const ru = {
   nv_title: "Камеры и безопасность",
@@ -1516,5 +1524,9 @@ const ru = {
   nr_w_h: "{n} ч",
   nr_w_m: "{n} мин",
   nr_w_s: "{n} с",
+  nx_out: "Во весь экран",
+  nx_in: "Обычный размер",
+  nx_line: "Показать шкалу времени",
+  nx_turn: "Поверните телефон горизонтально, чтобы увеличить изображение.",
 };
 export const NVR_STRINGS = { he, en, ru };

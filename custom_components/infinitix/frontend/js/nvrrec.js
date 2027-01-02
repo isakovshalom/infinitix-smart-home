@@ -1,8 +1,9 @@
 // INFINITIX CAMERA, recordings: a player, the timeline of a day, a calendar and the log of the day.
 // The video element is made once and moved along with every redraw.  While it plays, only what follows the time is repainted.
 import { esc, locale } from "./util.js";
-import { LAG, lastOf as last, fmt, hm, time, lineHTML, paintLine, zoomHTML, bindLine } from "./nvrline.js";
+import { LAG, lastOf as last, fmt, hm, time, lineHTML, paintLine, zoomHTML, bindLine, playText, playBtn } from "./nvrline.js";
 import { S, D, nameOf, errorText, pictures, row, clock } from "./nvr.js";
+import { enterMax, growHTML } from "./nvrmax.js";
 import { lock } from "./nvrkept.js";
 import { PRESETS, SPEEDS, dayOf, isoDay, monthCells, moveDay, recordedFrom, clockAt, videoAt, eventAt, nextEvent, seekable, stepZoom } from "./nvrlogic.js";
 
@@ -94,7 +95,7 @@ function follow(app) {
   const r = R(app); if (!here(app)) return;
   const line = q(app, "[data-nvtl]"); if (!line) return;
   paintLine(app, line, r);
-  q(app, "[data-nvclock]").textContent = time(app, r.at); q(app, "[data-act=nv-rplay]").textContent = app.t(r.on ? "nr_pause" : "nv_play");
+  q(app, "[data-nvclock]").textContent = time(app, r.at); playText(app, q(app, "[data-act=nv-rplay]"), r.on);
   const e = eventAt(r.events, r.cam, r.at)?.id || "";
   if (e !== r.cur) { r.cur = e; const b = q(app, "[data-nvlockev]"); if (b) b.hidden = !e; app._app.querySelectorAll(".nv-log .nv-ev").forEach((x) => (x.dataset.id === e ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current"))); }
 }
@@ -112,10 +113,10 @@ export function recHTML(app, cams) {
   const label = r.day.start === dayOf(now()).start ? t("nr_today") : fmt(app, r.day.start + 43200, { weekday: "long", day: "numeric", month: "long" });
   return `<div class="nv-recs"><section>
     <div class="row nv-strip" role="group" aria-label="${esc(t("nv_cam"))}">${cams.map((c) => chip("nv-rcam", esc(c.id), c.id === r.cam, c.name)).join("")}</div>
-    <div data-nvstage></div>
-    <div class="panel"><div class="row spread"><div><b class="nv-clock" data-nvclock>${esc(time(app, r.at))}</b> <span class="muted">${esc(label)}</span></div>${zoomHTML(app, r, "nv-rzoom")}</div>
+    <div class="nv-box"><div data-nvstage></div>${growHTML(app)}</div>
+    <div class="panel nv-recp"><div class="row spread"><div><b class="nv-clock" data-nvclock>${esc(time(app, r.at))}</b> <span class="muted">${esc(label)}</span></div>${zoomHTML(app, r, "nv-rzoom")}</div>
       ${r.err ? `<p class="note" role="alert">${esc(r.err)}</p>` : ""}<div data-nvtlbox>${lineHTML(app, r, "data-nvtl", t("nr_line", { c: nameOf(app, r.cam) }))}</div><p class="muted small">${esc(t("nr_zoom_d"))}</p>
-      <div class="row nv-keys"><button class="btn" data-act="nv-rev" data-d="-1">${esc(t("nr_prev"))}</button><button class="btn" data-act="nv-rskip" data-d="-10">${esc(t("nr_back10"))}</button><button class="btn primary" data-act="nv-rplay">${esc(t(r.on ? "nr_pause" : "nv_play"))}</button><button class="btn" data-act="nv-rskip" data-d="10">${esc(t("nr_on10"))}</button><button class="btn" data-act="nv-rev" data-d="1">${esc(t("nr_next"))}</button></div>
+      <div class="row nv-keys"><button class="btn" data-act="nv-rev" data-d="-1" data-i="⏮">${esc(t("nr_prev"))}</button><button class="btn" data-act="nv-rskip" data-d="-10" data-i="−10">${esc(t("nr_back10"))}</button>${playBtn(app, "nv-rplay", r.on)}<button class="btn" data-act="nv-rskip" data-d="10" data-i="+10">${esc(t("nr_on10"))}</button><button class="btn" data-act="nv-rev" data-d="1" data-i="⏭">${esc(t("nr_next"))}</button></div>
       <div class="row spread"><div class="row" role="group" aria-label="${esc(t("nr_speed"))}">${SPEEDS.map((v) => chip("nv-rspeed", v, r.speed === v, `×${v}`)).join("")}</div><button class="btn" data-act="nv-rfull">${esc(t("nv_full"))}</button></div>
       ${D(app).download || D(app).keep ? `<div class="row"><label class="row">${esc(t("nr_save_from"))} <select class="input" data-act="nv-rlen">${[30, 60, 300, 600, 1800].map((v) => `<option value="${v}" ${r.len === v ? "selected" : ""}>${esc(v < 60 ? t("nr_sec", { n: v }) : t("nr_min", { n: v / 60 }))}</option>`).join("")}</select></label>${D(app).download ? `<button class="btn" data-act="nv-rsave" ${r.saving ? "disabled" : ""}>${esc(t(r.saving ? "nr_saving" : "nr_save"))}</button>` : ""}${D(app).keep ? `<button class="btn" data-act="nv-rlock">${esc(t("nk_lock"))}</button>` : ""}</div>${D(app).keep ? `<div class="row"><button class="btn" data-act="nv-rlockev" data-nvlockev ${cur ? "" : "hidden"}>${esc(t("nk_lock_ev"))}</button></div>` : ""}` : ""}
       <ul class="nv-legend">${["person", "object", "motion"].map((k) => `<li data-kind="${k}">${esc(t(k === "motion" ? "nr_motion" : `nv_k_${k}`))}</li>`).join("")}<li class="gap">${esc(t("nr_gap"))}</li></ul></div></section>
@@ -166,7 +167,7 @@ export function recAct(app, what, el) {
     case "nv-rsave": return save(app);
     case "nv-rlock": return lock(app, { camera: r.cam, start: r.at, end: Math.min(r.at + r.len, last(r)) });
     case "nv-rlockev": { const e = r.events.find((x) => x.id === r.cur); if (!e) return undefined; return lock(app, { camera: e.camera, start: e.start - 5, end: Math.min(Math.max(e.end || 0, e.start + 10) + 5, e.start + 1790, last(r)), event: e.id }); }
-    case "nv-rfull": { const v = r.stage; const go = v?.requestFullscreen ? v.requestFullscreen() : r.video?.webkitEnterFullscreen?.(); return go?.catch?.(() => {}); }
+    case "nv-rfull": return enterMax(app);
   }
   return undefined;
 }

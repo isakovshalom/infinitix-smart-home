@@ -8,6 +8,7 @@ import { miniMount, miniPaint, miniStop } from "./nvrmini.js";
 import { takeAlerts } from "./bell.js";
 import { countUnseen, leftText, watched, loadKept, keptHTML, keptMount, keptAct } from "./nvrkept.js";
 import { loadFaces, facesHTML, facesMount } from "./nvrfaces.js";
+import { bindMax, enterMax, fitMax, growHTML, maxAct, maxClass } from "./nvrmax.js";
 import { LAYOUTS, KINDS, labelName, lightText, ordered, swapped, pages, pageOf, liveLimit, title } from "./nvrlogic.js";
 
 const FILTERS = ["person", "car", "dog", "cat", "package"];
@@ -23,14 +24,15 @@ export function loadNvr(app) {
   if (!app._nvrOn) { stopNvr(app); app._nvr = null; return; }
   if (app._nvrUnsub) return;
   app._nvrUnsub = () => {};
-  app._hass.connection.subscribeMessage((r) => { const first = !app._nvr, was = app._nvr; app._nvr = r; takeAlerts(app, r.alerts || [], nameOf); if (first) openLink(app); if (first || (r.alerts || []).length !== (was.alerts || []).length) countUnseen(app); update(app, first || was.cameras.length !== r.cameras.length || was.online !== r.online || was.enabled !== r.enabled); miniPaint(app); }, { type: "infinitix/nvr/subscribe" })
+  app._hass.connection.subscribeMessage((r) => { const first = !app._nvr, was = app._nvr; if (was && S(app).saving) r.wall = was.wall; app._nvr = r;   // a choice that is still on its way to the server is not taken back
+    takeAlerts(app, r.alerts || [], nameOf); if (first) openLink(app); if (first || (r.alerts || []).length !== (was.alerts || []).length) countUnseen(app); update(app, first || was.cameras.length !== r.cameras.length || was.online !== r.online || was.enabled !== r.enabled); miniPaint(app); }, { type: "infinitix/nvr/subscribe" })
     .then((u) => { app._nvrUnsub = u; }).catch(() => { app._nvrUnsub = null; });
 }
 export function stopNvr(app) {
   try { app._nvrUnsub?.(); } catch { /* ignore */ }
   app._nvrUnsub = null;
   for (const x of S(app).tiles.values()) x.stop();
-  recStop(app); pastStop(app); miniStop(app);
+  recStop(app); pastStop(app); miniStop(app); S(app).max = false;
 }
 /** A new light repaints only the frames: the videos go on. */
 function update(app, all) {
@@ -94,7 +96,7 @@ export function mountNvr(app) {
   const want = box ? box.dataset.nvwall.split(" ").filter(Boolean) : [];
   for (const [id, x] of s.tiles) if (!want.includes(id)) { x.stop(); x.el.remove(); if (!cams.some((c) => c.id === id)) s.tiles.delete(id); }
   if (app._view.name === "nvr") pictures(app);
-  recMount(app); miniMount(app); keptMount(app); facesMount(app);
+  recMount(app); miniMount(app); keptMount(app); facesMount(app); fitMax(app);
   if (!box) { pastMount(app); return; }
   const past = pastOn(app);
   const limit = liveLimit(isPhone(app)), big = !!s.cam;
@@ -111,7 +113,7 @@ export function mountNvr(app) {
 
 // ---- moving the pictures: grab one and drop it on another; they change places ----
 export function bindNvr(app) {
-  recBind(app); pastBind(app);
+  recBind(app); pastBind(app); bindMax(app);
   let g = null;
   const root = app._app, at = (x, y) => app.shadowRoot.elementFromPoint(x, y)?.closest?.(".nv-wall .nv-cam");
   const lift = () => { g.on = true; g.el.classList.add("drag"); try { g.el.setPointerCapture(g.id); } catch { /* ignore */ } navigator.vibrate?.(15); };
@@ -168,7 +170,7 @@ function move(app, a, b, from = {}) {
 }
 function save(app) {
   const w = D(app).wall; clearTimeout(S(app).saving);
-  S(app).saving = setTimeout(() => app.callWS({ type: "infinitix/nvr/wall", n: w.n, order: w.order }).catch((e) => app.toast(`${app.t("save_failed")}: ${e?.message || e}`, true)), 400);
+  const mine = S(app).saving = setTimeout(() => app.callWS({ type: "infinitix/nvr/wall", n: w.n, order: w.order }).catch((e) => app.toast(`${app.t("save_failed")}: ${e?.message || e}`, true)).finally(() => { if (S(app).saving === mine) S(app).saving = 0; }), 400);
 }
 
 // ---- events and recordings ----
@@ -207,14 +209,14 @@ export function nvrPageHTML(app) {
   const cams = ordered(d.cameras, d.wall.order), one = s.cam && cams.find((c) => c.id === s.cam);
   const down = d.online ? "" : `<div class="panel nv-down" role="alert"><b>${esc(t("nv_down"))}</b><p class="muted">${esc(t("nv_down_d"))}</p></div>`;
   const setup = app._isAdmin ? `<button class="btn" data-act="ns-open">${esc(t("nv_setup"))}</button>` : "";
-  if (one) return `<div class="page nv"><div class="row nv-bar"><button class="btn" data-act="nv-wall">${esc(t("nv_all"))}</button><h1>${esc(one.name)}</h1></div>${down}
-    <div class="nv-wall n1" data-nvwall="${esc(one.id)}"></div>${d.rewind && d.online ? pastHTML(app) : ""}
+  if (one) return `<div class="page nv${maxClass(app)}"><div class="row nv-bar"><button class="btn" data-act="nv-wall">${esc(t("nv_all"))}</button><h1>${esc(one.name)}</h1></div>${down}
+    <div class="nv-box"><div class="nv-wall n1" data-nvwall="${esc(one.id)}"></div>${growHTML(app)}</div>${d.rewind && d.online ? pastHTML(app) : ""}
     <div class="row"><button class="btn" data-act="nv-sound" aria-pressed="${s.sound}">${esc(t(s.sound ? "nv_mute" : "nv_listen"))}</button><button class="btn" data-act="nv-full">${esc(t("nv_full"))}</button><button class="btn" data-act="nv-step" data-d="-1">${esc(t("nv_earlier"))}</button><button class="btn" data-act="nv-step" data-d="1">${esc(t("nv_later"))}</button></div>${legend(t)}
     ${d.rewind ? `<h2>${esc(t("nv_recent"))}</h2>${list(app, s)}` : ""}</div>`;
   const tabs = d.rewind ? `<div class="row" role="group" aria-label="${esc(t("nv_title"))}">${["live", "rec", "events", "kept", ...(d.faces ? ["faces"] : [])].map((k) => `<button class="chip" data-act="nv-tab" data-tab="${k}" aria-pressed="${s.tab === k}">${esc(t(`nv_t_${k}`))}${k === "events" ? `<span class="nv-left" dir="ltr" data-nvleft ${s.left ? "" : "hidden"}>${leftText(app)}</span>` : ""}</button>`).join("")}</div>` : "";
   const head = `<div class="row nv-bar"><h1>${esc(t("nv_title"))}</h1>${tabs}${setup}</div>${down}`;
   if (!cams.length) return `<div class="page nv">${head}<div class="empty">${esc(t("nv_nocams"))}</div></div>`;
-  if (s.tab === "rec" && d.rewind) return `<div class="page nv nv-wide">${head}${recHTML(app, cams)}</div>`;
+  if (s.tab === "rec" && d.rewind) return `<div class="page nv nv-wide${maxClass(app)}">${head}${recHTML(app, cams)}</div>`;
   if (s.tab === "kept" && d.rewind) return `<div class="page nv">${head}${keptHTML(app)}</div>`;
   if (s.tab === "faces" && d.faces) return `<div class="page nv nv-wide">${head}${facesHTML(app)}</div>`;
   if (s.tab === "events" && d.rewind) return `<div class="page nv">${head}
@@ -224,10 +226,10 @@ export function nvrPageHTML(app) {
     ${list(app, s)}</div>`;
   const n = d.wall.n, count = pages(cams.length, n); s.page = Math.min(s.page, count - 1);
   const shown = pageOf(cams, n, s.page);
-  return `<div class="page nv nv-wide">${head}
+  return `<div class="page nv nv-wide${maxClass(app)}">${head}
     <div class="row nv-tools"><div class="row" role="group" aria-label="${esc(t("nv_howmany"))}">${LAYOUTS.map((k) => `<button class="chip" data-act="nv-n" data-n="${k}" aria-pressed="${n === k}">${k}</button>`).join("")}</div>${legend(t)}
     ${count > 1 ? `<div class="row"><button class="chip" data-act="nv-page" data-d="-1" ${s.page ? "" : "disabled"}>${esc(t("nv_prev"))}</button><span>${esc(t("nv_page", { n: s.page + 1, of: count }))}</span><button class="chip" data-act="nv-page" data-d="1" ${s.page < count - 1 ? "" : "disabled"}>${esc(t("nv_next"))}</button></div>` : ""}</div>
-    <div class="nv-wall n${Math.min(n, shown.length <= 1 ? 1 : shown.length <= 4 ? 4 : n)}${shown.length === 8 ? " full" : ""}" data-nvwall="${esc(shown.map((c) => c.id).join(" "))}"></div><p class="muted small">${esc(t(isPhone(app) ? "nv_drag_touch" : "nv_drag"))}</p><div class="nv-sr" aria-live="polite" data-nvsay></div>${d.rewind && d.online ? pastHTML(app) : ""}</div>`;
+    <div class="nv-box"><div class="nv-wall n${Math.min(n, shown.length <= 1 ? 1 : shown.length <= 4 ? 4 : n)}${shown.length === 8 ? " full" : ""}" data-nvwall="${esc(shown.map((c) => c.id).join(" "))}"></div>${growHTML(app)}</div><p class="muted small">${esc(t(isPhone(app) ? "nv_drag_touch" : "nv_drag"))}</p><div class="nv-sr" aria-live="polite" data-nvsay></div>${d.rewind && d.online ? pastHTML(app) : ""}</div>`;
 }
 
 export function act(app, what, el) {
@@ -244,7 +246,8 @@ export function act(app, what, el) {
     case "nv-n": d.wall = { ...d.wall, n: Number(el.dataset.n) }; s.page = 0; save(app); return app.render();
     case "nv-page": s.page += Number(el.dataset.d); return app.render();
     case "nv-sound": s.sound = !s.sound; return app.render();
-    case "nv-full": { const v = s.tiles.get(s.cam); if (!v) return undefined; const go = v.el.requestFullscreen ? v.el.requestFullscreen() : v.video.webkitEnterFullscreen?.(); return go?.catch?.(() => {}); }
+    case "nv-full": return enterMax(app);
+    case "nv-max": case "nv-maxline": return maxAct(app, what);
     case "nv-step": { const ids = ordered(d.cameras, d.wall.order).map((c) => c.id), o = ids[ids.indexOf(s.cam) + Number(el.dataset.d)]; if (!o) return undefined; d.wall = { ...d.wall, order: swapped(ids, s.cam, o) }; save(app); return app.toast(app.t("nv_moved", { n: d.wall.order.indexOf(s.cam) + 1 })); }
     case "nv-cf": s.cf = el.value; app.render(); return loadEvents(app);
     case "nv-lf": s.lf = el.dataset.l; app.render(); return loadEvents(app);

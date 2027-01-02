@@ -19,6 +19,15 @@ export function swapped(ids, a, b) {
 export const pages = (count, n) => Math.max(1, Math.ceil(count / n));
 export const pageOf = (list, n, page) => list.slice(page * n, page * n + n);
 /** How many pictures may be live at once.  A phone decodes few videos well; the rest show a picture that is renewed. */
+/** How many pictures (16:9) beside each other make all of them as large as possible in this space, and how wide each one gets. */
+export function bestCols(n, w, h, gap) {
+  let best = { cols: 1, width: 0 };
+  for (let cols = 1; cols <= Math.max(1, n); cols++) {
+    const rows = Math.ceil(n / cols), width = Math.floor(Math.min((w - gap * (cols - 1)) / cols, ((h - gap * (rows - 1)) / rows) * (16 / 9)));
+    if (width > best.width) best = { cols, width };
+  }
+  return best;
+}
 export const liveLimit = (phone) => (phone ? 6 : 16);
 /** What to call the light around a picture: a name when it is known, else what was seen. */
 export function lightText(t, light) {

@@ -38,6 +38,9 @@ export function paintLine(app, el, r, all) {
   if (all || r.zoom < DAYS) { frame(r); el.classList.toggle("tape", r.zoom < DAYS); el.innerHTML = inner(app, r); el.nextElementSibling.innerHTML = labels(app, r); } else el.querySelector(".now").style.left = `${Math.max(0, Math.min(100, X(r, r.at)))}%`;
   el.setAttribute("aria-valuenow", Math.round(r.at - r.day.start)); el.setAttribute("aria-valuetext", time(app, r.at));
 }
+/** In the large view the buttons are signs; the words stay for people who listen to the page. */
+export const playBtn = (app, act, on) => `<button class="btn primary" data-act="${act}" data-i="${on ? "❚❚" : "▶"}">${esc(app.t(on ? "nr_pause" : "nv_play"))}</button>`;
+export function playText(app, el, on) { if (!el) return; el.textContent = app.t(on ? "nr_pause" : "nv_play"); el.dataset.i = on ? "❚❚" : "▶"; }
 export const zoomHTML = (app, r, act) => `<div class="row nv-zoom" role="group" aria-label="${esc(app.t("nr_zoom"))}"><span class="nv-step"><button class="btn" data-act="${act}" data-step="-1" aria-label="${esc(app.t("nr_away"))}" title="${esc(app.t("nr_away"))}" ${r.zoom >= DAYS ? "disabled" : ""}>−</button><output>${esc(widthText(app.t, r.zoom))}</output><button class="btn" data-act="${act}" data-step="1" aria-label="${esc(app.t("nr_closer"))}" title="${esc(app.t("nr_closer"))}" ${r.zoom <= 30 ? "disabled" : ""}>+</button></span>${PRESETS.map((z, i) => `<button class="chip" data-act="${act}" data-v="${z}" aria-pressed="${r.zoom === z}">${esc(app.t(`nr_z${i}`))}</button>`).join("")}</div>`;
 /** The buttons say what the line shows, also when fingers or the wheel changed it. */
 export function paintZoom(app, box, r) {
