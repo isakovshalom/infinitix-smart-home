@@ -48,6 +48,7 @@ from .websocket_api import async_register_commands
 _LOGGER = logging.getLogger(__name__)
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
+VERSIONED_URL = f"{STATIC_URL}/v{FRONTEND_VERSION}"
 
 
 def _options(entry: ConfigEntry) -> dict:
@@ -63,7 +64,12 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     if not domain_data.get("static_registered"):
         # Local, packaged frontend: works with no internet and no Node.js.
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
+            [
+                StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False),
+                # The panel is loaded from an address that changes with every version. The modules import each other by
+                # relative path, so all of them follow it and a browser can never mix them with files it kept earlier.
+                StaticPathConfig(VERSIONED_URL, str(FRONTEND_DIR), cache_headers=False),
+            ]
         )
         async_register_commands(hass)
         hass.http.register_view(ReceiptScanView())
@@ -215,7 +221,7 @@ async def _async_register_panel(hass: HomeAssistant, entry: ConfigEntry) -> None
         hass,
         webcomponent_name=PANEL_WEBCOMPONENT,
         frontend_url_path=PANEL_URL_PATH,
-        module_url=f"{STATIC_URL}/{PANEL_MODULE}?v={FRONTEND_VERSION}",
+        module_url=f"{VERSIONED_URL}/{PANEL_MODULE}",
         sidebar_title=opts[CONF_SIDEBAR_TITLE] if opts[CONF_SHOW_IN_SIDEBAR] else None,
         sidebar_icon="mdi:home-automation" if opts[CONF_SHOW_IN_SIDEBAR] else None,
         require_admin=False,  # regular users use the dashboard; admin APIs are protected server side

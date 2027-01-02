@@ -1,3 +1,9 @@
+## 0.78.2
+
+**Verified:** Python 400 and JS 184 passed (2 known environment failures deselected). The fault was reproduced in Chrome 158 on a real Home Assistant (throw-away sandbox) with one browser profile kept through the updates: after 0.78.0 to 0.78.1, 108 of 109 files came from the browser's memory and the old camera view stayed. After the update to 0.78.2 none did, and the new view was there.
+
+**Not verified:** a real phone, iPhone, the INFINITIX Pro app. A dashboard that stays open during an update shows the new version only after it is closed and opened.
+
 ## 0.78.1
 
 **Verified:** Python 398 and JS 184 passed (2 known environment failures deselected). In Chrome 158 with a simulated phone on its side (844 x 390): one picture and a recording take exactly the whole screen, four and eight fill it; the timeline at the bottom, zooming, opening a camera, back. The fault after a turn without a touch was reproduced; the first touch now brings the real full screen.

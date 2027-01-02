@@ -3,6 +3,10 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.78.2
+
+- Fixed: after an update a phone or a browser could go on showing the previous version's screens, because it kept the older files. Every version now has its own address, so all files are new right after the update.
+
 ## 0.78.1
 
 - Cameras over the whole screen: the pictures now really fill it, from edge to edge, and the timeline lies on them at the bottom. A picture can lose a little at its edges for that; one button shows it whole.
