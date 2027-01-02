@@ -3,6 +3,15 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.71.0
+
+- INFINITIX CAMERA: a timeline under the live pictures, one for all cameras on the screen. Dragging it shows a light preview of that moment in every picture; letting go plays the recordings in the same places, all at the same time. "Back to live" returns to live.
+- While the wall shows a recording, its pictures have an orange line and the word "Recording", and the clock of the recording stands beside the timeline. The live lights are off, so nothing old looks live.
+- Up to four cameras play in full on a computer and one on a phone; the others go on with light previews. A tap on a camera opens it in the recordings screen at that moment.
+- A camera that recorded nothing then says so and shows no old picture. Times in which no camera recorded are striped and skipped.
+- Previous and next event of the cameras on the screen, 10 seconds back and on, pause, the day before and after, and three zoom levels. Keyboard: arrows on the timeline, Escape for live.
+- Only for people who may see events and recordings; every preview is checked on the home server for the person and the camera.
+
 ## 0.70.0
 
 - Recording settings: **recycling**. When free space on the disk of the recordings falls below a threshold (10 GB unless changed), the oldest recordings of all cameras are deleted until there is room again. Off until the technician switches it on, because deleting is final. The page shows the free space now, up to when recordings were recycled, and says so when deleting recordings cannot help.

@@ -15,7 +15,8 @@ from ..const import DOMAIN
 from .client import MEDIA_TIMEOUT, FrigateError
 
 PASS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges")
-FILE = re.compile(r"^[A-Za-z0-9_-]{1,80}\.(m3u8|m4s|mp4|ts)$")
+FILE = re.compile(r"^[A-Za-z0-9_-]{1,80}\.(m3u8|m4s|mp4|ts|webp)$")
+SMALL = re.compile(r"^(p(?=\d+\.mp4$)|f(?=\d+\.webp$))(\d{1,5})\.")
 EVENT = re.compile(r"^[\w.-]{1,80}$")
 
 
@@ -86,6 +87,13 @@ class PlayView(HomeAssistantView):
         t = await hub.redeem(ticket) if hub and FILE.match(file) else None
         if t is None or "start" not in t or (t.get("file") and file != "clip.mp4"):
             return web.Response(status=404)
+        if "previews" in t:
+            m = SMALL.match(file)
+            names = t["previews" if m and m[1] == "p" else "frames"]
+            if not m or int(m[2]) >= len(names):
+                return web.Response(status=404)
+            name = names[int(m[2])]
+            return await _relay(request, hub, name if m[1] == "p" else f"/api/preview/{name}/thumbnail.webp", "private, max-age=3600")
         when = f"{t['camera']}/start/{t['start']}/end/{t['end']}"
         return await _relay(request, hub, f"/api/{when}/clip.mp4" if file == "clip.mp4" else f"/vod/{when}/{file}", "no-store", t.get("file", ""))
 

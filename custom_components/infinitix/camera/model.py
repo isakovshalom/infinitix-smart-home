@@ -253,3 +253,27 @@ def runs(rows: Any, kept: list[tuple[float, float]], start: float, end: float) -
     if run:
         out.append(tuple(run))
     return [(round(a + 0.01, 3), round(b - 0.01, 3), mb) for a, b, mb in out if b - a > 0.05]
+
+
+_CLIP = re.compile(r"^/clips/previews/([A-Za-z0-9_-]+)/[\d.]+-[\d.]+\.mp4$")
+_FRAME = re.compile(r"^preview_([A-Za-z0-9_-]+)-(\d+(?:\.\d+)?)\.webp$")
+
+
+def previews(rows: Any, cam: str) -> list[tuple[float, float, str]]:
+    """The small videos of whole hours that Frigate keeps: (from, to, path)."""
+    found = []
+    for r in rows if isinstance(rows, list) else []:
+        m = _CLIP.match(str(r.get("src") or ""))
+        if m and m[1] == cam and float(r["end"]) > float(r["start"]):
+            found.append((float(r["start"]), float(r["end"]), m[0]))
+    return sorted(found)
+
+
+def frames(names: Any, cam: str) -> list[tuple[float, str]]:
+    """The small pictures of the hour for which there is no video yet, one every two seconds at most."""
+    out: list[tuple[float, str]] = []
+    for n in names if isinstance(names, list) else []:
+        m = _FRAME.match(str(n))
+        if m and m[1] == cam and (not out or float(m[2]) - out[-1][0] >= 2):
+            out.append((float(m[2]), m[0]))
+    return out

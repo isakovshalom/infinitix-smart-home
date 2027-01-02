@@ -1,3 +1,9 @@
+## 0.71.0
+
+**Verified:** Python 370 and JS 175 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server, eight cameras and generated video: dragging moved the previews of all cameras together; after letting go four recordings played at the same moment; pause, ten seconds on, previous event, keyboard, the day before, the newest minute, back to live with all eight live again, opening one camera at that moment; at desktop and phone width, without errors in the console. The addresses and answers for previews follow the source of Frigate 0.18.4. The tests cover who may see previews and that a preview address stops when a camera is taken away.
+
+**Not verified:** a real Frigate server with real previews and recordings, how well four real recordings play together on real hardware, H.265, iPhone and Safari, the INFINITIX Pro app, Russian on screen.
+
 ## 0.70.0
 
 **Verified:** Python 368 and JS 173 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server, whose delete and disk answers follow the source of Frigate 0.18.4: recycling was switched on in Chrome with 4.9 GB free and a threshold of 12 GB, and within five minutes the background check by itself deleted 8.2 GB of the oldest recordings and stopped at 13.1 GB free. The tests cover a kept event in the middle, recordings that overlap, the newest hours, a disk filled by something else, an old measurement that must not delete twice, and who may change it. Scenarios: demo gate and garage were not ticked by "Good morning", could be closed but not opened, and the technician's confirmation worked and was taken back. The run-time block for scenarios of earlier versions was tested in unit tests.

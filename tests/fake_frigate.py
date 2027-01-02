@@ -58,6 +58,7 @@ class FakeFrigate:
         self.seen: list[tuple[str, str, dict]] = []
         self.sets: list[dict] = []
         self.refuse = ""
+        self.bare = ""  # a camera without previews
         self.disk = {"total": 200000.0, "free": 90000.0}
         self.other = None  # when set: the disk fills with the recordings below, and this much is free without them
         self.past: dict[str, list[list[float]]] = {}  # recordings of earlier days: [start, end, megabytes]
@@ -76,7 +77,7 @@ class FakeFrigate:
             ("/api/config", lambda _r: web.json_response(self.config)), ("/api/config/raw", lambda _r: web.json_response(self.raw)),
             ("/api/events", self.list), ("/api/events/{id}", self.one), ("/api/events/{id}/{file}", self.picture), ("/api/{cam}/latest.jpg", self.picture),
             ("/api/recordings/summary", self.summary), ("/api/recordings/unavailable", self.unavailable), ("/api/review/activity/motion", self.motion), ("/api/{cam}/recordings", self.recordings),
-            ("/api/{cam}/start/{s}/end/{e}/clip.mp4", self.clip), ("/vod/{cam}/start/{s}/end/{e}/{file}", self.vod), ("/ws", self.feed), ("/api/stats", self.stats), ("/api/{cam}/recordings/summary", self.hours), ("/live/mse/api/ws", self.mse),
+            ("/api/{cam}/start/{s}/end/{e}/clip.mp4", self.clip), ("/vod/{cam}/start/{s}/end/{e}/{file}", self.vod), ("/ws", self.feed), ("/api/stats", self.stats), ("/api/preview/{cam}/start/{s}/end/{e}", self.previews), ("/api/preview/{cam}/start/{s}/end/{e}/frames", self.frames), ("/api/preview/{file}/thumbnail.webp", self.frame), ("/clips/previews/{cam}/{file}", self.preview), ("/api/{cam}/recordings/summary", self.hours), ("/live/mse/api/ws", self.mse),
         ):
             app.router.add_get(path, self.wrap(func))
         app.router.add_delete("/api/recordings/start/{s}/end/{e}", self.delete)
@@ -180,6 +181,23 @@ class FakeFrigate:
     def unavailable(self, r):
         a, b = float(r.query["after"]), float(r.query["before"])
         return web.json_response([{"start_time": int(max(x, a)), "end_time": int(min(y, b))} for x, y in self.holes if x < b and y > a])
+
+    def previews(self, r):
+        """A small video for every full hour that is over, like Frigate; none for the camera `self.bare`."""
+        s, e, cam = float(r.match_info["s"]), float(r.match_info["e"]), r.match_info["cam"]
+        hour = time.time() // 3600 * 3600
+        rows = [] if cam == self.bare else [{"camera": cam, "src": f"/clips/previews/{cam}/{a + 0.5}-{a + 3600.5}.mp4", "type": "video/mp4", "start": a + 0.5, "end": a + 3600.5} for a in (hour - 3600 * i for i in range(48, 0, -1)) if a + 3600.5 >= s and a + 0.5 <= e]
+        return web.json_response(rows) if rows else web.json_response({"success": False, "message": "No previews found."}, status=404)
+
+    def frames(self, r):
+        cam, hour = r.match_info["cam"], time.time() // 3600 * 3600
+        return web.json_response([] if cam == self.bare else [f"preview_{cam}-{hour + 1 + i * 5}.webp" for i in range(int((time.time() - hour) // 5))])
+
+    def frame(self, r):
+        return self._file(f"{int(float(r.match_info['file'].rsplit('-', 1)[1][:-5])) // 5 % 8 + 1}.jpg", "image/webp", b"small:" + r.match_info["file"].encode())
+
+    def preview(self, _r):
+        return self._file("preview.mp4", "video/mp4", b"preview-bytes")
 
     def motion(self, r):
         a, b, step = float(r.query["after"]), float(r.query["before"]), int(r.query["scale"])
@@ -286,6 +304,7 @@ async def _demo(port: int, media: Path) -> None:
     f.config["cameras"] = {f"cam{i + 1}": {"enabled": True, "friendly_name": n, "live": {"streams": {"Main": "gate"}}, "objects": {"track": ["person", "car", "dog"], "filters": {}}, "zones": {}, "record": {"enabled": True}} for i, n in enumerate(names)}
     now = time.time()
     f.events = [f.make(f"{i}.1-x", f"cam{i % 8 + 1}", ("person", "car", "dog")[i % 3], now - 300 * i - 60, *(("Shalom", 0.94) if i % 6 == 0 else ())) for i in range(120)]
+    f.bare = "cam7"
     f.holes = [(now - 9 * 3600, now - 8.4 * 3600), (now - 3000, now - 2400)]
     await f.start(port)
     while True:

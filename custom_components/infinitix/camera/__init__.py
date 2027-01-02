@@ -282,6 +282,36 @@ class CameraHub:
         )
         return {"gaps": model.gaps(holes, start, till), "motion": model.movement(moves), **log}
 
+    async def scene(self, user: Any, cams: list[str], start: float, end: float) -> dict[str, Any]:
+        """What the timeline under the live pictures needs: for each camera its times without a recording and its small previews."""
+        if not 0 < end - start <= model.DAY or not all(self.may_rewind(user, c) for c in cams):
+            raise ValueError("no such day")
+        client, now = self.need(), time.time()
+        till = min(end, now)
+        if till <= start or not cams:
+            return {"cameras": {}, "events": [], "more": False}
+
+        async def nothing_is_fine(path: str) -> Any:
+            try:
+                return await client.json("GET", path)
+            except FrigateError as err:
+                if err.code != "refused":  # "No previews found" is an error 404 there
+                    raise
+                return []
+
+        async def one(cam: str) -> dict[str, Any]:
+            holes, clips, names = await asyncio.gather(
+                client.json("GET", "/api/recordings/unavailable", params={"cameras": cam, "after": str(start), "before": str(till), "scale": "30"}),
+                nothing_is_fine(f"/api/preview/{cam}/start/{start}/end/{till}"),
+                nothing_is_fine(f"/api/preview/{cam}/start/{max(start, now - 7200)}/end/{till}/frames") if till > now - 7200 else asyncio.sleep(0, []),
+            )
+            videos, small = model.previews(clips, cam), model.frames(names, cam)
+            key = self.ticket(user, cam, start=start, previews=[v[2] for v in videos], frames=[f[1] for f in small])
+            return {"gaps": model.gaps(holes, start, till), "base": f"/api/infinitix/nvr/play/{key}", "previews": [[a, b] for a, b, _ in videos], "frames": [t for t, _ in small]}
+
+        rows, log = await asyncio.gather(asyncio.gather(*map(one, cams)), self.events(user, {"cameras": cams, "after": start, "before": till, "limit": 500}))
+        return {"cameras": dict(zip(cams, rows, strict=True)), **log}
+
     async def play(self, user: Any, cam: str, start: float, end: float) -> dict[str, Any]:
         rows = await self.need().json("GET", f"/api/{cam}/recordings", params={"after": str(start), "before": str(end)})
         got = model.pieces(rows, start, end)

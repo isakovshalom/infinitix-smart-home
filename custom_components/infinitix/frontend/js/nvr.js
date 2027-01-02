@@ -3,6 +3,7 @@
 import { esc, locale } from "./util.js";
 import { LivePlayer } from "./nvrlive.js";
 import { openRec, recHTML, recAct, recMount, recBind, recStop } from "./nvrrec.js";
+import { pastOn, pastAt, pastHTML, pastMount, pastIdle, pastStop, pastAct, pastBind } from "./nvrpast.js";
 import { LAYOUTS, KINDS, labelName, lightText, ordered, swapped, pages, pageOf, liveLimit, title } from "./nvrlogic.js";
 
 const FILTERS = ["person", "car", "dog", "cat", "package"];
@@ -25,7 +26,7 @@ export function stopNvr(app) {
   try { app._nvrUnsub?.(); } catch { /* ignore */ }
   app._nvrUnsub = null;
   for (const x of S(app).tiles.values()) x.stop();
-  recStop(app);
+  recStop(app); pastStop(app);
 }
 /** A new light repaints only the frames: the videos go on. */
 function update(app, all) {
@@ -52,15 +53,15 @@ class Tile {
     this.video.muted = true;
   }
   show(c) {
-    const { t } = this.app, k = c.light?.kind || "", text = lightText(t, c.light);
+    const { t } = this.app, k = this.past ? "" : c.light?.kind || "", text = lightText(t, c.light);
     this.cam = c;
     if (this.el.dataset.kind !== k) this.el.dataset.kind = k;
     if (k) this.tag.textContent = text;   // the old word stays while the label fades away
     this.cap.firstChild.textContent = c.name;
-    this.cap.lastChild.textContent = c.away ? "" : t(this.live ? "nv_live" : "nv_still");
+    this.cap.lastChild.textContent = this.past ? t("nt_rec") : c.away ? "" : t(this.live ? "nv_live" : "nv_still");
     this.cap.lastChild.className = this.live && !c.away ? "on" : "";
-    this.off.hidden = !c.away; this.off.textContent = c.away ? t("nv_away") : "";
-    this.el.setAttribute("aria-label", [c.name, c.away ? t("nv_away") : text].filter(Boolean).join(", "));
+    this.off.hidden = !c.away || !!this.past; this.off.textContent = c.away ? t("nv_away") : "";
+    this.el.setAttribute("aria-label", [c.name, this.past ? t("nt_rec") : c.away ? t("nv_away") : text].filter(Boolean).join(", "));
   }
   play(quality, sound) {
     if (this.player && this.quality === quality && this.sound === sound) return;
@@ -72,7 +73,7 @@ class Tile {
   }
   stop() { this.player?.stop(); this.player = null; this.live = false; this.video.hidden = true; if (this.cam) this.show(this.cam); }
   async picture(big) {
-    if (this.busy || this.live && this.img.src) return;
+    if (this.past || this.busy || this.live && this.img.src) return;
     this.busy = true;
     try {
       const r = await this.app._hass.fetchWithAuth(`/api/infinitix/nvr/now/${this.id}${big ? "?big=1" : ""}`);
@@ -90,21 +91,23 @@ export function mountNvr(app) {
   for (const [id, x] of s.tiles) if (!want.includes(id)) { x.stop(); x.el.remove(); if (!cams.some((c) => c.id === id)) s.tiles.delete(id); }
   if (app._view.name === "nvr") pictures(app);
   recMount(app);
-  if (!box) return;
+  if (!box) { pastMount(app); return; }
+  const past = pastOn(app);
   const limit = liveLimit(isPhone(app)), big = !!s.cam;
   want.forEach((id, i) => {
     const c = cams.find((x) => x.id === id); if (!c) return;
     let x = s.tiles.get(id); if (!x) s.tiles.set(id, x = new Tile(app, c));
     x.show(c); box.append(x.el);
-    if (i < limit) x.play(big || want.length === 1 ? "main" : "sub", big && s.sound); else x.stop();
+    if (past) x.stop(); else if (i < limit) x.play(big || want.length === 1 ? "main" : "sub", big && s.sound); else x.stop();
     x.picture(big);
   });
-  s.timer = setInterval(() => want.forEach((id) => s.tiles.get(id)?.picture(big)), 3000);
+  pastMount(app);
+  s.timer = setInterval(() => { want.forEach((id) => s.tiles.get(id)?.picture(big)); pastIdle(app); }, 3000);
 }
 
 // ---- moving the pictures: grab one and drop it on another; they change places ----
 export function bindNvr(app) {
-  recBind(app);
+  recBind(app); pastBind(app);
   let g = null;
   const root = app._app, at = (x, y) => app.shadowRoot.elementFromPoint(x, y)?.closest?.(".nv-wall .nv-cam");
   const lift = () => { g.on = true; g.el.classList.add("drag"); try { g.el.setPointerCapture(g.id); } catch { /* ignore */ } navigator.vibrate?.(15); };
@@ -216,14 +219,14 @@ export function nvrPageHTML(app) {
   return `<div class="page nv nv-wide">${head}
     <div class="row nv-tools"><div class="row" role="group" aria-label="${esc(t("nv_howmany"))}">${LAYOUTS.map((k) => `<button class="chip" data-act="nv-n" data-n="${k}" aria-pressed="${n === k}">${k}</button>`).join("")}</div>${legend(t)}
     ${count > 1 ? `<div class="row"><button class="chip" data-act="nv-page" data-d="-1" ${s.page ? "" : "disabled"}>${esc(t("nv_prev"))}</button><span>${esc(t("nv_page", { n: s.page + 1, of: count }))}</span><button class="chip" data-act="nv-page" data-d="1" ${s.page < count - 1 ? "" : "disabled"}>${esc(t("nv_next"))}</button></div>` : ""}</div>
-    <div class="nv-wall n${Math.min(n, shown.length <= 1 ? 1 : shown.length <= 4 ? 4 : n)}${shown.length === 8 ? " full" : ""}" data-nvwall="${esc(shown.map((c) => c.id).join(" "))}"></div><p class="muted small">${esc(t(isPhone(app) ? "nv_drag_touch" : "nv_drag"))}</p><div class="nv-sr" aria-live="polite" data-nvsay></div></div>`;
+    <div class="nv-wall n${Math.min(n, shown.length <= 1 ? 1 : shown.length <= 4 ? 4 : n)}${shown.length === 8 ? " full" : ""}" data-nvwall="${esc(shown.map((c) => c.id).join(" "))}"></div><p class="muted small">${esc(t(isPhone(app) ? "nv_drag_touch" : "nv_drag"))}</p><div class="nv-sr" aria-live="polite" data-nvsay></div>${d.rewind && d.online ? pastHTML(app) : ""}</div>`;
 }
 
 export function act(app, what, el) {
   const s = S(app), d = D(app);
   switch (what) {
     case "nv-open": s.cam = ""; s.tab = "live"; return app._go({ name: "nvr" });
-    case "nv-cam": if (s.cam || Date.now() - (s.dropped || 0) < 350) return undefined; s.cam = el.dataset.id; s.sound = false; s.lf = ""; app.render(); return d.rewind ? loadEvents(app) : undefined;
+    case "nv-cam": if (s.cam || Date.now() - (s.dropped || 0) < 350) return undefined; if (pastOn(app)) return openRec(app, { cam: el.dataset.id, at: pastAt(app), play: true }); s.cam = el.dataset.id; s.sound = false; s.lf = ""; app.render(); return d.rewind ? loadEvents(app) : undefined;
     case "nv-wall": s.cam = ""; s.sound = false; s.rows = null; return app.render();
     case "nv-tab": s.tab = el.dataset.tab; app.render(); if (s.tab === "rec") return openRec(app); return s.tab === "events" ? loadEvents(app) : undefined;
     case "nv-n": d.wall = { ...d.wall, n: Number(el.dataset.n) }; s.page = 0; save(app); return app.render();
@@ -236,5 +239,6 @@ export function act(app, what, el) {
     case "nv-more": return loadEvents(app, true);
     case "nv-play": { const e = s.rows?.find((x) => x.id === el.dataset.id) || s.rec?.events.find((x) => x.id === el.dataset.id); return e && openRec(app, { cam: e.camera, at: e.start - 5, play: true }); }
   }
+  if (what.startsWith("nv-l") && what !== "nv-lf") return pastAct(app, what, el);
   return what.startsWith("nv-r") ? recAct(app, what, el) : undefined;
 }

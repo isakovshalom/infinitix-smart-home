@@ -64,3 +64,27 @@ test("a scenario builder offers nothing that opens a gate", async () => {
   assert.deepEqual(safeOps(["activate"], true), []);
   assert.deepEqual(safeOps(["open", "close"], false), ["open", "close"]);
 });
+
+test("the timeline under the live wall: common gaps, previews and which cameras play in full", async () => {
+  const { commonGaps, previewAt, fullSet, gapAt } = await import("../../custom_components/infinitix/frontend/js/nvrlogic.js");
+  assert.deepEqual(commonGaps([[[0, 10], [20, 40]], [[5, 30]]]), [[5, 10], [20, 30]]);
+  assert.deepEqual(commonGaps([[[0, 10]], []]), []);
+  assert.deepEqual(commonGaps([]), []);
+  assert.ok(gapAt([[5, 10]], 5) && !gapAt([[5, 10]], 10));
+  const c = { previews: [[0, 3600], [3601, 7200]], frames: [7205, 7210, 7300] };
+  assert.deepEqual(previewAt(c, 100), { clip: 0, at: 100 });
+  assert.deepEqual(previewAt(c, 7250), { frame: 1 });
+  assert.deepEqual(previewAt(c, 7202), { clip: 1, at: 3599 });   // between the video and the first picture
+  assert.equal(previewAt({ previews: [[0, 3600]], frames: [] }, 9000), null);   // never an old picture as if it were from then
+  assert.deepEqual(fullSet(["a", "b", "c", "d", "e"], [], 4), ["a", "b", "c", "d"]);
+  assert.deepEqual(fullSet(["a", "c", "d", "e"], ["b", "d", "e"], 2), ["d", "e"]);   // what plays goes on
+});
+
+test("near this moment the line under the live wall ends just after it", async () => {
+  const { pastWindow } = await import("../../custom_components/infinitix/frontend/js/nvrlogic.js");
+  const day = { start: 0, end: 86400 };
+  assert.deepEqual(pastWindow(50000, 3600, day, 50000), { from: 50144 - 3600, to: 50144 });
+  assert.deepEqual(pastWindow(20000, 3600, day, 50000), { from: 18200, to: 21800 });
+  assert.deepEqual(pastWindow(600, 21600, day, 600), { from: 0, to: 21600 });   // just after midnight
+  assert.deepEqual(pastWindow(50000, 86400, day, 50000), { from: 0, to: 86400 });
+});

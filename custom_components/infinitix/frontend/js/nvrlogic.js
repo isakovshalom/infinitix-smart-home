@@ -64,6 +64,36 @@ export const kindOf = (e) => (e.label === "person" || e.label === "face" ? "pers
 /** The event whose time it is now, for the log beside the player. */
 export const eventAt = (events, cam, t) => events.find((e) => e.camera === cam && t >= e.start - 6 && t <= (e.end || e.start + 10) + 5);
 export function nextEvent(events, cam, t, dir) {
-  const starts = events.filter((e) => e.camera === cam).map((e) => e.start - 5).sort((a, b) => a - b);
+  const starts = events.filter((e) => !cam || e.camera === cam).map((e) => e.start - 5).sort((a, b) => a - b);
   return dir > 0 ? starts.find((x) => x > t + 2) : starts.filter((x) => x < t - 2).pop();
+}
+
+// ---- the timeline under the live pictures ----
+export const gapAt = (gaps, t) => gaps.some(([a, b]) => t >= a && t < b);
+/** The times in which none of the cameras recorded. */
+export function commonGaps(lists) {
+  if (!lists.length) return [];
+  const merged = (l) => { const out = []; for (const [a, b] of [...l].sort((x, y) => x[0] - y[0])) { const p = out[out.length - 1]; if (p && a <= p[1] + 1) p[1] = Math.max(p[1], b); else out.push([a, b]); } return out; };
+  return lists.map(merged).reduce((x, y) => x.flatMap(([a, b]) => y.map(([c, d]) => [Math.max(a, c), Math.min(b, d)]).filter(([e, f]) => f > e)));
+}
+/** What shows a moment without loading its recording: a second of an hour's small video, or one small picture. */
+export function previewAt({ previews = [], frames = [] }, t) {
+  const clip = previews.findIndex(([a, b]) => t >= a && t <= b);
+  if (clip >= 0) return { clip, at: t - previews[clip][0] };
+  let frame = -1; for (let i = 0, j = frames.length - 1; i <= j;) { const m = (i + j) >> 1; if (frames[m] <= t) { frame = m; i = m + 1; } else j = m - 1; }
+  if (frame >= 0) return { frame };
+  const n = previews.findLastIndex(([, b]) => b < t && t - b < 120);   // the moment between an hour's video and the first picture of the next hour
+  if (n >= 0) return { clip: n, at: previews[n][1] - previews[n][0] };
+  return frames.length && frames[0] - t < 120 ? { frame: 0 } : null;
+}
+/** Which cameras play their recording: those that already do go on, the free places go to the first ones. */
+export function fullSet(open, was, n) {
+  const keep = was.filter((id) => open.includes(id)).slice(0, n);
+  return [...keep, ...open.filter((id) => !keep.includes(id)).slice(0, n - keep.length)];
+}
+export const seekable = (v, at) => [...Array(v.seekable.length).keys()].some((i) => at >= v.seekable.start(i) && at <= v.seekable.end(i));
+/** Like windowAt, but near this moment the line ends a little after it: the hours to come have nothing to show. */
+export function pastWindow(at, zoom, day, now) {
+  const w = windowAt(at, zoom, day), to = Math.max(now + zoom * 0.04, day.start + zoom);
+  return zoom < DAYS && w.to > to ? { from: to - zoom, to } : w;
 }

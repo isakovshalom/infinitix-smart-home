@@ -447,3 +447,36 @@ async def test_recycling_settings_are_checked(hass, hass_ws_client, hass_read_on
         assert not (await admin("nvr/set", recycle=bad))["success"]
     user = Client(await hass_ws_client(hass, hass_read_only_access_token))
     assert not (await user("nvr/set", recycle={"on": True, "gb": 10}))["success"] and hub.data["recycle"]["on"] is False
+
+
+def test_previews_are_taken_only_from_their_own_camera():
+    rows = [{"src": s, "start": 1, "end": 2} for s in ("/clips/previews/gate/1.0-2.5.mp4", "/clips/previews/yard/1.0-2.5.mp4", "/clips/previews/gate/../../x.mp4", "/recordings/gate/1.0-2.0.mp4")]
+    assert model.previews(rows, "gate") == [(1.0, 2.0, "/clips/previews/gate/1.0-2.5.mp4")]
+    names = ["preview_gate-10.5.webp", "preview_gate-11.0.webp", "preview_gate-13.webp", "preview_gate-2-20.0.webp", "preview_yard-30.webp", "../x"]
+    assert model.frames(names, "gate") == [(10.5, "preview_gate-10.5.webp"), (13.0, "preview_gate-13.webp")]
+
+
+async def test_the_scene_under_the_live_pictures(hass, hass_ws_client, hass_client_no_auth, hass_read_only_access_token, hass_read_only_user, nvr):
+    _hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    web, now = await hass_client_no_auth(), time.time()
+    nvr.bare, nvr.holes = "yard", [(now - 3600, now - 1800)]
+    span = {"start": now - 7200, "end": now + 7200}
+    got = (await admin("nvr/scene", cameras=["gate", "yard"], **span))["result"]
+    gate, yard = got["cameras"]["gate"], got["cameras"]["yard"]
+    assert len(gate["previews"]) in (2, 3) and yard["previews"] == [] and yard["frames"] == [] and len(gate["gaps"]) == 1 and len(got["events"]) == 3
+    r = await web.get(f"{gate['base']}/p0.mp4")
+    assert r.status == 200 and await r.read() == b"preview-bytes" and any(p.startswith("/clips/previews/gate/") for _, p, _ in nvr.seen)
+    for bad in ("p99.mp4", "f99999.webp", "p0.webp", "clip.mp4", "master.m3u8", "x.mp4"):
+        assert (await web.get(f"{gate['base']}/{bad}")).status == 404, bad
+    if gate["frames"]:
+        assert (await (await web.get(f"{gate['base']}/f0.webp")).read()).startswith(b"small:preview_gate-")
+    for bad in ({"cameras": []}, {"cameras": ["gate", "gate"]}, {"cameras": ["nope"]}, {"start": now - 200000}):
+        assert not (await admin("nvr/scene", **{"cameras": ["gate"], **span, **bad}))["success"], bad
+    user, uid = Client(await hass_ws_client(hass, hass_read_only_access_token)), hass_read_only_user.id
+    await admin("permissions/set", user_id=uid, perms={"cameras": True, "recordings": False})
+    assert (await user("nvr/scene", cameras=["gate"], **span))["error"]["code"] == "unauthorized"
+    await admin("permissions/set", user_id=uid, perms={"cameras": True, "recordings": True})
+    url = (await user("nvr/scene", cameras=["gate"], **span))["result"]["cameras"]["gate"]["base"] + "/p0.mp4"
+    assert (await web.get(url)).status == 200
+    await admin("nvr/set", viewers={"camera": "gate", "users": []})
+    assert (await web.get(url)).status == 404 and (await user("nvr/scene", cameras=["gate", "yard"], **span))["error"]["code"] == "invalid"

@@ -4,16 +4,17 @@ import { esc, locale } from "./util.js";
 import { S, D, nameOf, errorText, pictures, row, clock } from "./nvr.js";
 import { ZOOMS, SPEEDS, dayOf, moveDay, isoDay, monthCells, windowAt, recordedFrom, clockAt, videoAt, kindOf, eventAt, nextEvent } from "./nvrlogic.js";
 
-const LAG = 40;   // Frigate writes a recording in pieces: the last moments are not there yet
+export const LAG = 40;   // Frigate writes a recording in pieces: the last moments are not there yet
 const HLS = 1800, MP4 = 300;   // seconds asked for at once; an MP4 is put together before it starts, so it stays short
+export const span = (hls) => (hls ? HLS : MP4);
 const now = () => Date.now() / 1000;
 const R = (app) => (S(app).rec ||= { cam: "", at: 0, day: { start: 0, end: 0 }, zoom: ZOOMS[0], win: null, gaps: [], motion: [], events: [], more: false, days: null, cal: null, speed: 1, on: false, src: null, msg: "", shown: 40, len: 60, drag: false });
 const here = (app) => app._view.name === "nvr" && S(app).tab === "rec" && !S(app).cam;
 const last = (r) => Math.min(r.day.end, now() - LAG);
 const q = (app, x) => app._app.querySelector(x);
-const fmt = (app, t, o) => new Intl.DateTimeFormat(locale(app.lang), o).format(new Date(t * 1000));
-const hm = (app, t) => fmt(app, t, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const time = (app, t) => fmt(app, t, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+export const fmt = (app, t, o) => new Intl.DateTimeFormat(locale(app.lang), o).format(new Date(t * 1000));
+export const hm = (app, t) => fmt(app, t, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export const time = (app, t) => fmt(app, t, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
 // ---- what the server knows about a day ----
 export function openRec(app, { cam, at, play = false } = {}) {
@@ -95,11 +96,11 @@ function follow(app) {
   const e = eventAt(r.events, r.cam, r.at)?.id || "";
   if (e !== r.cur) { r.cur = e; app._app.querySelectorAll(".nv-log .nv-ev").forEach((x) => (x.dataset.id === e ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current"))); }
 }
-function lineHTML(app, r) {
+export function lineHTML(app, r, mark = "data-nvtl", label = app.t("nr_line", { c: nameOf(app, r.cam) })) {
   const { from, to } = r.win, seg = (a, b, c, extra = "") => { const l = Math.max(0, X(r, a)), w = Math.min(100, X(r, b)) - l; return w > 0 ? `<i class="${c}" style="left:${l.toFixed(3)}%;width:${w.toFixed(3)}%${extra}"></i>` : ""; };
   const end = Math.max(r.day.start, last(r)), least = (to - from) / 200;
-  const marks = r.events.filter((e) => e.camera === r.cam).map((e) => [e.start, Math.max(e.end || 0, e.start + least), kindOf(e)]).sort((a, b) => (a[2] === "person") - (b[2] === "person"));
-  return `<div class="nv-tl" data-nvtl role="slider" tabindex="0" aria-label="${esc(app.t("nr_line", { c: nameOf(app, r.cam) }))}" aria-valuemin="0" aria-valuemax="${Math.round(r.day.end - r.day.start)}" aria-valuenow="${Math.round(r.at - r.day.start)}" aria-valuetext="${esc(time(app, r.at))}">
+  const marks = r.events.filter((e) => !r.cam || e.camera === r.cam).map((e) => [e.start, Math.max(e.end || 0, e.start + least), kindOf(e)]).sort((a, b) => (a[2] === "person") - (b[2] === "person"));
+  return `<div class="nv-tl" ${mark} role="slider" tabindex="0" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${Math.round(r.day.end - r.day.start)}" aria-valuenow="${Math.round(r.at - r.day.start)}" aria-valuetext="${esc(time(app, r.at))}">
     ${r.busy ? "" : seg(r.day.start, end, "rec")}${r.gaps.map((g) => seg(g[0], g[1], "gap")).join("")}${r.motion.map(([t, v]) => seg(t, t + 120, "motion", `;height:${Math.round(8 + v * 0.34)}%`)).join("")}${marks.map((m) => seg(m[0], m[1], m[2])).join("")}${seg(end, r.day.end, "later")}<i class="now" style="left:${Math.max(0, Math.min(100, X(r, r.at)))}%"></i></div>
     <div class="nv-hours">${[0, 1, 2, 3, 4].map((i) => `<span>${i === 4 && to === r.day.end ? "24:00" : hm(app, from + ((to - from) * i) / 4)}</span>`).join("")}</div>`;
 }
