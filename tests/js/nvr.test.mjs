@@ -148,3 +148,13 @@ test("whom somebody hears about", () => {
   assert.deepEqual(L.peopleChoice({ kinds: ["car"], people: null }, all), []);
   assert.deepEqual([0, 1, 7, 8, 20].map(L.strength), [0, 1, 1, 2, 3]);
 });
+
+test("a camera scenario in words, and what is missing in it", async () => {
+  const { camText, camWrong, freshCam, camBack } = await import("../../custom_components/infinitix/frontend/js/scncam.js");
+  const app = { t, lang: "he" }, s = { cam: { cameras: [{ id: "gate", name: "שער" }] } };
+  assert.equal(camText(app, s, freshCam({ what: "known", people: ["נועה"], cameras: ["gate"], when: "dark" })), "כשמזוהה: נועה (שער), רק כשחשוך");
+  assert.equal(camText(app, s, freshCam({ when: "hours" })), "כשיש אדם לא מוכר, בין 22:00 ל־06:00");
+  assert.equal(camWrong(t, freshCam()), "");
+  for (const bad of [{ what: "known", people: [] }, { cameras: [] }, { when: "hours", to: "22:00" }]) assert.notEqual(camWrong(t, freshCam(bad)), "");
+  assert.equal(camBack(t, freshCam()), ""); assert.match(camBack(t, freshCam({ back: 5 })), /5/);
+});

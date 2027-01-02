@@ -41,8 +41,10 @@ class Watch:
         self.open: dict[str, dict[str, Any]] = {}  # event -> what is known of it
         self.bad: dict[tuple[str, str], list[float]] = {}  # (camera, role) -> [since when, last time it was bad]
         self.told_bad: set[tuple[str, str]] = set()
+        self.last: dict[str, Any] | None = None  # the event of the newest message, also when it is over
 
     def take(self, payload: Any, now: float, faces: bool) -> list[dict[str, Any]]:
+        self.last = None
         after = payload.get("after") if isinstance(payload, dict) else None
         if not isinstance(after, dict) or not (eid := str(after.get("id") or "")):
             return []
@@ -55,7 +57,10 @@ class Watch:
             e = self.open[eid] = {"id": eid, "camera": str(after.get("camera") or ""), "label": str(after["label"]), "what": what, "start": start, "name": "", "since": now, "told": "", "moved": False, "old": seen - start > OLD}
         e["moved"] = e["moved"] or int(after.get("position_changes") or 0) > 0  # a parked car never moved
         e["real"] = not after.get("false_positive")
-        e["name"] = model.label_of(after.get("sub_label"))[0][:60] or e["name"]
+        name, match = model.label_of(after.get("sub_label"))
+        if name:
+            e["name"], e["match"] = name[:60], match
+        e["ended"], self.last = ended, e
         out = self._judge(e, now, faces, ended)
         if ended:
             self.open.pop(eid, None)

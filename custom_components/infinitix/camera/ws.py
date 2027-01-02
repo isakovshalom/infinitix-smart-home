@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from ..const import DOMAIN
 from .client import FrigateError
 from .faces import GROUPS
+from . import scenes
 from .model import LAYOUTS, NAME, WINDOW
 
 CAMERA = vol.Match(NAME)
@@ -294,4 +295,11 @@ def commands(require_perm, require_tech, note, require_faces) -> list:
     async def ws_nvr_face_test(hub, user, msg) -> Any:
         return await hub.library.test(msg["image"])
 
-    return [ws_nvr_faces, ws_nvr_faces_edit, ws_nvr_face_test, ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_storage, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/scene_test", vol.Optional("camera"): dict})
+    @require_tech
+    @answering
+    async def ws_nvr_scene_test(hub, user, msg) -> Any:
+        """What a camera scenario can wait for and, with a choice, when it would have run since yesterday.  Nothing is switched."""
+        return await hub.scenes.info(user, scenes.valid(msg.get("camera")))
+
+    return [ws_nvr_scene_test, ws_nvr_faces, ws_nvr_faces_edit, ws_nvr_face_test, ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_storage, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]

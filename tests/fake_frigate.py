@@ -420,7 +420,9 @@ async def _demo(port: int, media: Path) -> None:
     while True:
         await f.say("cam2/motion", "ON")
         await f.say("events", {"type": "update", "after": {"id": "a", "camera": "cam1", "label": "person", "sub_label": ["Shalom", 0.94]}})
-        await f.say("events", {"type": "update", "after": {"id": "b", "camera": "cam3", "label": "car"}})
+        now = time.time()
+        minute = now // 60 * 60  # a new car every minute, there for half of it
+        await f.say("events", {"type": "update" if now - minute < 30 else "end", "after": {"id": f"{minute}-car", "camera": "cam3", "label": "car", "start_time": minute, "frame_time": now, "position_changes": 2, "end_time": None if now - minute < 30 else now}})
         await asyncio.sleep(3)
 
 

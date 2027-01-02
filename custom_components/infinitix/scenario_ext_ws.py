@@ -82,7 +82,7 @@ def _view(hass, connection, st: ext.ExtStore) -> dict:
         return out
     runner = hass.data[DOMAIN].get("runner")
     out["groups"] = [_group_view(st, g, hass) for g in st.data["groups"]]
-    out["scenarios"] = [{**sc, "next_run": runner.next_run(sc) if runner and sc.get("enabled") and st.enabled else None, "editable": manage} for sc in st.data["scenarios"]]
+    out["scenarios"] = [{**(sc if manage or not sc.get("camera") else {k: v for k, v in sc.items() if k != "camera"} | {"last_run": None, "hidden": True}), "next_run": runner.next_run(sc) if runner and sc.get("enabled") and st.enabled else None, "editable": manage} for sc in st.data["scenarios"]]
     if manage:
         out["excluded"] = st.data["settings"]["excluded"]
         out["downgrade"] = st.data["downgrade"]

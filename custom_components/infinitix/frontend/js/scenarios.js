@@ -13,6 +13,7 @@ import { translateState } from "./cards.js";
 import { groupsHTML, groupsOn, loadGroups } from "./groups.js";
 import { UNASSIGNED, isIncluded, roomName } from "./logic.js";
 import { byOrder } from "./util.js";
+import { CAM_TEMPLATES, camAct, camBack, camEditor, camInfo, camOn, camSync, camText, camWrong, freshCam } from "./scncam.js";
 
 // domain -> allowed ops, first one is the default
 const OPS = {
@@ -159,14 +160,15 @@ const stateText = (app, spec) => {
 
 function summary(app, d) {
   const { t } = app;
-  let when = triggerText(app, d.trigger);
+  if (d.hidden) return t("scm_hidden");
+  let when = d.camera ? camText(app, scState(app), d.camera) : triggerText(app, d.trigger);
   if (d.condition) when += ` · ${t("sc_cond_only", { cond: stateText(app, d.condition) })}`;
   if (d.days.length) when += ` · ${d.days.map((n) => dayName(app, n)).join(" ")}`;
   if (d.shabbat !== "any") when += ` · ${t(`sc_shabbat_${d.shabbat}`)}`;
   if (d.behavior === "notify") return `${when}. ${t("sc_sum_alert", { msg: d.message || d.name })}`;
   const names = d.actions.slice(0, 4).map((a) => actName(app, a)).join(", ");
   const more = d.actions.length > 4 ? ` ${t("sc_sum_more", { n: d.actions.length - 4 })}` : "";
-  return `${when}. ${t("sc_sum_do", { n: d.actions.length, list: names + more })}`;
+  return `${when}. ${t("sc_sum_do", { n: d.actions.length, list: names + more })}${d.camera ? camBack(t, d.camera) : ""}`;
 }
 
 // ------------------------------------------------------------------ page (settings → scenarios)
@@ -185,7 +187,7 @@ export function renderScenariosBody(app) {
   if (s.draft) return html + builder(app, s.draft);
 
   html += `<div class="panel"><h2 style="margin-block-start:0">${esc(t("sc_start_h"))}</h2><p class="muted">${esc(t("sc_start_hint"))}</p>
-    <div class="tpl-grid">${Object.entries(TEMPLATES).map(([k, tp]) => `<button class="tpl" data-act="sc-tpl" data-tpl="${k}"><span class="tpl-ic" aria-hidden="true">${tp.icon}</span><b>${esc(t(`tpl_${k}`))}</b><span class="muted small">${esc(t(`tpl_${k}_d`))}</span></button>`).join("")}
+    <div class="tpl-grid">${Object.entries({ ...TEMPLATES, ...(camOn(app, s) ? CAM_TEMPLATES : {}) }).map(([k, tp]) => `<button class="tpl" data-act="sc-tpl" data-tpl="${k}"><span class="tpl-ic" aria-hidden="true">${tp.icon}</span><b>${esc(t(`tpl_${k}`))}</b><span class="muted small">${esc(t(`tpl_${k}_d`))}</span></button>`).join("")}
       <button class="tpl scratch" data-act="sc-auto"><span class="tpl-ic" aria-hidden="true">⚡</span><b>${esc(t("sc_auto"))}</b><span class="muted small">${esc(t("sc_auto_d"))}</span></button>
       <button class="tpl scratch" data-act="sc-new"><span class="tpl-ic" aria-hidden="true">＋</span><b>${esc(t("sc_scratch"))}</b><span class="muted small">${esc(t("sc_scratch_d"))}</span></button></div>
     <p class="muted small"><b>${esc(t("sc_greg", { d: gregorianDate(new Date()) }))}</b><br><b>${esc(t("sc_heb", { d: hebrewDate(new Date(), app.lang) }))}</b></p></div>`;
@@ -262,29 +264,32 @@ function deviceRow(app, e, a) {
 
 const WHEN = [["manual", "sc_ev_manual", "sc_ev_manual_d", "👆"], ["time", "sc_ev_time", null, "⏰"], ["sunrise", "sc_ev_sunrise", null, "🌅"], ["sunset", "sc_ev_sunset", null, "🌇"],
   ["candle_lighting", "sc_ev_candle_lighting", null, "🕯️"], ["havdalah", "sc_ev_havdalah", null, "✨"], ["state", "sc_ev_state", "sc_ev_state_d", "📡"]];
+const draftKind = (d) => (d.camera ? "camera" : whenKind(d.trigger));
 const whenKind = (tr) => (tr.type === "sun" || tr.type === "jewish" ? tr.event : tr.type);
 
 function stepWhen(app, d) {
-  const { t } = app, tr = d.trigger, kind = whenKind(tr);
+  const { t } = app, tr = d.trigger, kind = draftKind(d), cam = !!d.camera, tiles = cam || camOn(app, scState(app)) ? [...WHEN, ["camera", "scm_ev", "scm_ev_d", "📷"]] : WHEN;
+  if (cam) camInfo(app, scState(app));
   let detail = "";
   if (kind === "time") detail = `<div class="field"><label class="label" for="sc-at">${esc(t("sc_time"))}</label><input id="sc-at" class="input" type="time" value="${esc(tr.at)}" dir="ltr" style="max-width:160px"></div>`;
   else if (tr.type === "sun" || tr.type === "jewish") {
     const o = tr.offset_min || 0;
     detail = `<div class="field"><span class="label">${esc(t("sc_off_label"))}</span><div class="row">${[-30, -15, 0, 15, 30].map((n) => `<button class="chip" data-act="sc-offp" data-n="${n}" aria-pressed="${o === n}">${esc(n === 0 ? t("sc_exact") : n > 0 ? t("sc_after", { n }) : t("sc_before", { n: -n }))}</button>`).join("")}
       <input id="sc-off" class="input" type="number" min="-360" max="360" step="1" value="${o}" dir="ltr" style="max-width:100px" aria-label="${esc(t("sc_offset"))}"></div><p class="muted small">${esc(t("sc_offset_hint"))}</p></div>`;
-  } else if (kind === "state") {
+  } else if (cam) detail = camEditor(app, scState(app), d.camera);
+  else if (kind === "state") {
     detail = stateEditor(app, tr, "sc-s", t("sc_st_becomes"), true);
   }
   const dayChips = [6, 0, 1, 2, 3, 4, 5].map((n) => `<button class="chip" data-act="sc-day" data-n="${n}" aria-pressed="${d.days.includes(n)}">${esc(dayName(app, n))}</button>`).join("");
   const cond = `<div class="field"><span class="label">${esc(t("sc_cond"))}</span>
     <div class="row">${[["none", "sc_cond_none"], ["only", "sc_cond_set"]].map(([v, k]) => `<button class="chip" data-act="sc-cond" data-v="${v}" aria-pressed="${(v === "only") === !!d.condition}">${esc(t(k))}</button>`).join("")}</div>
     ${d.condition ? `<div style="margin-block-start:8px">${stateEditor(app, d.condition, "sc-c", t("sc_cond_if"))}</div>` : ""}</div>`;
-  const opts = tr.type === "manual" ? `<div style="margin-block-start:16px">${cond}</div>` : `<details class="sc-more" ${d.days.length || d.shabbat !== "any" || d.condition ? "open" : ""}><summary>${esc(t("sc_more_opts"))}</summary>${cond}
+  const opts = tr.type === "manual" && !cam ? `<div style="margin-block-start:16px">${cond}</div>` : `<details class="sc-more" ${d.days.length || d.shabbat !== "any" || d.condition ? "open" : ""}><summary>${esc(t("sc_more_opts"))}</summary>${cond}
     <div class="field"><span class="label">${esc(t("sc_days"))}</span><div class="row">${dayChips}</div><p class="muted small">${esc(t("sc_days_hint"))}</p></div>
     <div class="field"><span class="label">${esc(t("sc_shabbat"))}</span><div class="row">${["any", "only", "not"].map((v) => `<button class="chip" data-act="sc-shab" data-v="${v}" aria-pressed="${d.shabbat === v}">${esc(t(`sc_shabbat_${v}`))}</button>`).join("")}</div>
       <p class="muted small">${esc(t("sc_shabbat_hint"))}</p></div></details>`;
   return `<h2 style="margin-block-start:0">${esc(t("sc_s2_h"))}</h2>
-    <div class="choice-grid">${WHEN.map(([k, label, desc, ic]) => `<button class="choice" data-act="sc-when" data-kind="${k}" aria-pressed="${kind === k}"><span aria-hidden="true" style="font-size:1.4em">${ic}</span><b>${esc(t(label))}</b>${desc ? `<span class="muted small">${esc(t(desc))}</span>` : ""}</button>`).join("")}</div>
+    <div class="choice-grid">${tiles.map(([k, label, desc, ic]) => `<button class="choice" data-act="sc-when" data-kind="${k}" aria-pressed="${kind === k}"><span aria-hidden="true" style="font-size:1.4em">${ic}</span><b>${esc(t(label))}</b>${desc ? `<span class="muted small">${esc(t(desc))}</span>` : ""}</button>`).join("")}</div>
     ${detail ? `<div style="margin-block-start:16px">${detail}</div>` : ""}${opts}`;
 }
 
@@ -335,6 +340,7 @@ function sync(app) {
     };
     if (tr.type === "state") readState(tr, "sc-s");
     if (d.condition) readState(d.condition, "sc-c");
+    if (d.camera) camSync(root, d.camera);
   } else if (d.step === 3) {
     if (q("#sc-name")) d.name = q("#sc-name").value;
     if (q("#sc-dash")) d.dashboard = q("#sc-dash").checked;
@@ -342,7 +348,7 @@ function sync(app) {
 }
 
 /** A scenario as the server stores it (no UI-only fields). */
-const clean = (d) => ({ id: d.id, name: d.name, enabled: d.enabled, trigger: d.trigger, days: d.days, shabbat: d.shabbat, actions: d.behavior === "notify" ? [] : d.actions, behavior: d.behavior || "run", message: d.message || "", condition: d.condition || null, dashboard: !!d.dashboard, icon: d.icon || "" });
+const clean = (d) => ({ id: d.id, name: d.name, enabled: d.enabled, trigger: d.trigger, days: d.days, shabbat: d.shabbat, actions: d.behavior === "notify" ? [] : d.actions, behavior: d.behavior || "run", message: d.message || "", condition: d.condition || null, dashboard: !!d.dashboard, icon: d.icon || "", ...(d.camera ? { camera: d.camera } : {}) });
 
 /** Save the whole list.  Scenarios that use toggle or a group go to the extended store (ids x-...); all others stay exactly as before.
  *  An ordinary scenario that gains toggle/group MOVES (the server removes the original in the same request, after validating the copy);
@@ -385,6 +391,7 @@ function validStep(app, d) {
   if (d.step === 1 && !d.actions.length) return t("sc_need_action");
   if (d.step === 1 && d.actions.some((a) => a.op === "temperature" && a.value == null)) return t("sc_need_action");
   const bad = (x) => !x.entity_id || (x.mode !== "changes" && (x.value === "" || x.value == null));
+  if (d.step >= 2 && d.camera && camWrong(t, d.camera, d.actions)) return camWrong(t, d.camera, d.actions);
   if (d.step === 2 && ((d.trigger.type === "state" && bad(d.trigger)) || (d.condition && bad(d.condition)))) return t("sc_need_state");
   return "";
 }
@@ -412,10 +419,13 @@ export async function scenariosAct(app, act, el) {
   const find = () => s.list.find((x) => x.id === sid);
   const d = s.draft;
   if (d) sync(app);
+  if (act === "sc-cam-match") { s.tried = null; return app.render(); }
+  if (act.startsWith("sc-cam-")) return camAct(app, s, act, el);
   switch (act) {
     case "sc-new": s.draft = newDraft(app); return app.render();
     case "sc-tpl": {
-      const key = el.dataset.tpl, tp = TEMPLATES[key];
+      const key = el.dataset.tpl, tp = TEMPLATES[key] || CAM_TEMPLATES[key]; s.tried = null;
+      if (tp.cam) { s.draft = newDraft(app, { name: t(`tpl_${key}`), icon: tp.icon, camera: freshCam(tp.cam), actions: applyRules(app, tp.rules) }); camInfo(app, s); return app.render(); }
       if (tp.alert) {
         const sensor = app._inv.entities.find((e) => dom(e.entity_id) === "binary_sensor" && tp.sensor.includes(e.device_class || e.original_device_class));
         s.draft = newDraft(app, { name: t(`tpl_${key}`), icon: tp.icon, behavior: "notify", message: t(`tpl_${key}_msg`),
@@ -425,7 +435,7 @@ export async function scenariosAct(app, act, el) {
       s.draft = newDraft(app, { name: t(`tpl_${key}`), icon: tp.icon, trigger: JSON.parse(JSON.stringify(tp.trigger)), dashboard: !!tp.dashboard, actions: applyRules(app, tp.rules) });
       return app.render();
     }
-    case "sc-edit": { const x = find(); s.draft = { ...JSON.parse(JSON.stringify(x)), step: 1, isNew: false }; return app.render(); }
+    case "sc-edit": { const x = find(); s.tried = null; s.draft = { ...JSON.parse(JSON.stringify(x)), step: 1, isNew: false }; return app.render(); }
     case "sc-cancel": s.draft = null; return app.render();
     case "sc-next": {
       const err = validStep(app, d);
@@ -460,6 +470,8 @@ export async function scenariosAct(app, act, el) {
       return app.render();
     }
     case "sc-when": {
+      if (el.dataset.kind === "camera") { d.camera ||= freshCam(); d.trigger = { type: "manual" }; return app.render(); }
+      d.camera = null;
       const k = el.dataset.kind, keepOff = d.trigger.offset_min || 0;
       d.trigger = k === "manual" ? { type: "manual" } : k === "time" ? { type: "time", at: d.trigger.at || "20:00" }
         : k === "state" ? { type: "state", entity_id: "", mode: "equals", value: "on" }

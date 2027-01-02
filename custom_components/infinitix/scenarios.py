@@ -158,6 +158,16 @@ class ScenarioRunner:
         """Ordinary scenarios plus, only while the feature is switched on, the extended ones."""
         return [*self._manager.data.get("scenarios", []), *(self.ext.active_scenarios() if self.ext is not None else [])]
 
+    def all(self) -> list[dict[str, Any]]:
+        return self._all()
+
+    async def async_change(self, change: Callable[[list[dict[str, Any]]], bool]) -> None:
+        """Lets ``change`` edit the scenarios of both stores; what it touched is saved."""
+        if change(self._manager.data.get("scenarios", [])):
+            await self._manager.async_save()
+        if self.ext is not None and any(s.get("camera") for s in self.ext.data["scenarios"]):
+            await self.ext.async_mutate(lambda d: change(d["scenarios"]))
+
     # -- lifecycle
     @callback
     def async_reload(self) -> None:

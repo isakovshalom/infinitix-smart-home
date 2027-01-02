@@ -142,6 +142,22 @@ def _scenario_action(a: Any) -> dict[str, Any]:
     return action
 
 
+def _scenario_camera(item: dict[str, Any]) -> dict[str, Any]:
+    """Runs when a camera recognises something (camera/scenes.py).  The trigger itself stays "manual"."""
+    if item.get("camera") is None:
+        return {}
+    from .camera.scenes import safe, valid
+
+    if (item.get("trigger") or {}).get("type") != "manual":
+        raise ConfigError("a camera scenario has no other trigger")
+    if not safe(item.get("actions") or []):
+        raise ConfigError("a camera scenario cannot run a scene or a script")
+    try:
+        return {"camera": valid(item["camera"])}
+    except ValueError as err:
+        raise ConfigError(str(err)) from err
+
+
 def _scenario_last_run(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict) or not isinstance(raw.get("at"), str):
         return None
@@ -392,6 +408,7 @@ def validate_scenarios(raw: Any) -> list[dict[str, Any]]:
                 "owner": _text(item.get("owner"), 64) or "",  # owned by the server: the user who created it ("" = the technician)
                 "icon": _text(item.get("icon"), 40) or "",
                 "last_run": _scenario_last_run(item.get("last_run")),
+                **_scenario_camera(item),
             }
         )
     return out

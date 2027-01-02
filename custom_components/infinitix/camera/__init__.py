@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from .. import permissions
 from ..const import DOMAIN
-from . import alerts, faces, kept, model, recycle, storage
+from . import alerts, faces, kept, model, recycle, scenes, storage
 from .client import FrigateClient, FrigateError, clean_url, fingerprint
 from .vault import Vault, VaultLocked
 
@@ -73,6 +73,7 @@ class CameraHub:
         self._watcher: asyncio.Task | None = None
         self.kept, self.seen = kept.Kept(self), kept.Seen(hass)
         self.storage = storage.Storage(self)
+        self.scenes = scenes.Scenes(hass, self)
         self.library, self.need_match = faces.Faces(self, manager), 90
         self._listeners: set[Callable[[], None]] = set()
         self._soon: Callable[[], None] | None = None
@@ -160,6 +161,8 @@ class CameraHub:
             await asyncio.sleep(2)
             try:
                 await self.alerts.tick()
+                if self.online:
+                    self.scenes.tick()
                 await self.storage.tick()
             except Exception:  # noqa: BLE001 - a message that fails does not stop the next one
                 _LOGGER.exception("A camera alert failed")
@@ -196,6 +199,7 @@ class CameraHub:
                         if m.get("topic") == "events":
                             try:
                                 await self.alerts.feed(payload)
+                                self.scenes.look(self.alerts.watch.last)
                             except Exception:  # noqa: BLE001 - the cameras go on, whatever went wrong with a message
                                 _LOGGER.exception("A camera alert failed")
                 finally:

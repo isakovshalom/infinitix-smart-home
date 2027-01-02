@@ -293,7 +293,8 @@ class Faces:
         await self._in_choices(name, None)
 
     async def _in_choices(self, name: str, to: str | None) -> None:
-        """People who chose to hear about this person go on hearing about them under the new name."""
+        """People who chose to hear about this person go on hearing about them under the new name; scenarios go on as well."""
+        await self._hub.scenes.person(name, to)
         changed = False
         for conf in (self._manager.data.get("user_notify") or {}).values():
             chosen = (conf.get("nvr") or {}).get("people")

@@ -3,6 +3,16 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.77.0
+
+- Scenarios can start from a camera: a known person (chosen people and how sure it has to be), an unknown person, any person, a car, a pet. Never movement alone. Chosen cameras, always / when dark / between hours, a pause between runs. It is the same engine, so days, Shabbat and the extra condition count as well.
+- "Switch off again after": only what the scenario itself switched on goes off, and only once the person or the car has left the picture.
+- "What would have happened in the last day?" in the builder: checked against the recordings, nothing is switched.
+- Three ready-made ideas: an unknown person at night, somebody known arrives, a car arrives.
+- Safety: a camera scenario cannot run a scene or a script, and, like every scenario, opens no lock and nothing that is recognised as a gate or a door. Only the technician connects scenarios to cameras. When such a scenario ran is shown only to people who may see the recordings.
+- Without the recognition of faces a scenario for an unknown person does not run, because then everybody would be unknown.
+- Going back to an older version: a camera scenario shows there as one with a button, and does not run by itself.
+
 ## 0.76.0
 
 - Cameras: a new part "Faces", only for administrators and extended members ("trusted" level, together with cameras and recordings). The server checks it, and every change is written in the system log.

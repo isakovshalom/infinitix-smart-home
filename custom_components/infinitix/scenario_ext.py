@@ -255,6 +255,8 @@ def clean_scenario(raw: Any, data: dict[str, Any], config_ids: set[str], existin
     actions = [clean_action(a, data) for a in actions_raw]
     if not any(is_ext_action(a) for a in actions):
         raise ExtError("not_extended", "no toggle or group action: keep it an ordinary scenario")
+    if raw.get("camera") is not None and any(str(a.get("entity_id") or "").startswith(("scene.", "script.")) for a in actions):
+        raise ExtError("invalid", "a camera scenario cannot run a scene or a script")
     stub = {**raw, "id": sid, "actions": [{"entity_id": "light.stub", "op": "off"}], "behavior": "run"}
     try:
         base = validate_scenarios([stub])[0]

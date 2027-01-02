@@ -82,7 +82,7 @@ def _note_download(hass: HomeAssistant, user, detail: str, what: str) -> None:
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview", "nvr/admin", "nvr/storage",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview", "nvr/admin", "nvr/storage", "nvr/scene_test",
 })
 
 
@@ -159,6 +159,7 @@ def _scn_access(func):
 def _scn_limit(connection, sc: dict[str, Any]) -> dict[str, Any] | None:
     """What a non-technician may keep of a scenario: only devices Home Assistant lets THEM control, never a lock.  None: nothing left."""
     user = connection.user
+    sc.pop("camera", None)  # what the cameras see is for the technician to connect
     sc["actions"] = [a for a in sc["actions"] if not a["entity_id"].startswith("lock.") and user.permissions.check_entity(a["entity_id"], "control")]
     return None if sc["behavior"] == "run" and not sc["actions"] else sc
 
@@ -623,13 +624,20 @@ def _runner(hass: HomeAssistant):
     return hass.data[DOMAIN].get("runner")
 
 
+def _scn_shown(hass: HomeAssistant, connection, sc: dict[str, Any]) -> dict[str, Any]:
+    """When a camera scenario ran tells who came home: only for people who may see the recordings."""
+    if sc.get("camera") and connection is not None and not permissions.allowed(_manager(hass).data, connection.user, "recordings"):
+        return {k: v for k, v in sc.items() if k != "camera"} | {"last_run": None, "alert": None, "hidden": True}
+    return sc
+
+
 def _scenario_view(hass: HomeAssistant, connection=None) -> dict[str, Any]:
     runner = _runner(hass)
     items = []
     full = connection is None or _scn_full(hass, connection)
     for sc in _manager(hass).data.get("scenarios", []):
         mine = full or (connection is not None and sc.get("owner") == connection.user.id)
-        items.append({**sc, "next_run": runner.next_run(sc) if runner and sc.get("enabled") else None, "editable": mine})
+        items.append({**_scn_shown(hass, connection, sc), "next_run": runner.next_run(sc) if runner and sc.get("enabled") else None, "editable": mine})
     out = {"scenarios": items, "sources": runner.sources() if runner else {}, "full": full}
     if (openings := hass.data[DOMAIN].get("openings")) is not None:
         out["openings"] = openings.table()
@@ -706,6 +714,8 @@ async def ws_scenarios_add(hass, connection, msg) -> None:
         if sc["id"] in ids or sc["name"] in names:
             skipped += 1
             continue
+        if not _scn_full(hass, connection):
+            sc.pop("camera", None)  # what the cameras see is for the technician to connect
         sc["last_run"], sc["alert"], sc["owner"] = None, None, ("" if _scn_full(hass, connection) else user.id)  # owned by the server
         ids.add(sc["id"])
         names.add(sc["name"])
@@ -755,6 +765,8 @@ async def ws_scenarios_save(hass, connection, msg) -> None:
                 result.append(s)
             elif s["id"] in incoming and (mine := _scn_limit(connection, incoming[s["id"]])) is not None:
                 mine["last_run"], mine["alert"], mine["owner"] = s.get("last_run"), s.get("alert"), uid
+                if s.get("camera"):  # the technician connected it to a camera: that part is not theirs to change
+                    mine["camera"], mine["trigger"] = s["camera"], s["trigger"]
                 result.append(mine)
         for sc in clean:
             if sc["id"] not in old and (mine := _scn_limit(connection, sc)) is not None:
@@ -880,7 +892,7 @@ def ws_media_abort(hass, connection, msg) -> None:
 def ws_scenarios_quick_list(hass, connection, msg) -> None:
     """Scenarios an admin chose to show on the dashboard (name and last result only)."""
     items = [
-        {"id": s["id"], "name": s["name"], "icon": s.get("icon", ""), "last_run": s.get("last_run")}
+        {"id": s["id"], "name": s["name"], "icon": s.get("icon", ""), "last_run": _scn_shown(hass, connection, s).get("last_run")}
         for s in [*_manager(hass).data.get("scenarios", []), *((_runner(hass).ext.active_scenarios()) if _runner(hass) and _runner(hass).ext else [])]
         if s.get("dashboard")
     ]

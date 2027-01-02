@@ -1,3 +1,9 @@
+## 0.77.0
+
+**Verified:** Python 398 and JS 181 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server: building, checking against the last day, saving, editing and deleting a scenario, and one that really ran by itself when the stand-in server reported a car; desktop and phone width; no errors in the console. The tests cover once for every visit, the pause, eight seconds for a face, hours and darkness, days, switching off again while somebody is still there, a gate that stays shut, names that change, and who sees what.
+
+**Not verified:** a real camera and real people, how fast a light comes on after somebody is recognised, scenarios with groups started by a camera, Russian on screen. After a restart of the system in the middle, a light that waits to go off stays on.
+
 ## 0.76.0
 
 **Verified:** Python 390 and JS 180 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and drawn faces: adding a person from a seen face and a file, sorting, moving, renaming, correcting an event, deleting, testing a picture, choosing people for alerts; desktop and phone width; no errors in the console. The tests cover who may get in, cameras a person may not see, names and files that try to leave their folder, and signing in again in the middle of an upload. The addresses and answers follow the source of Frigate 0.18.4.
