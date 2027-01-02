@@ -3,6 +3,7 @@ import { esc } from "./util.js";
 import { labelName } from "./nvrlogic.js";
 import { errorText } from "./nvr.js";
 import { eyeBtn } from "./techlogin.js";
+import { calcText, diskHTML, planHTML } from "./nvrdisk.js";
 
 const S = (app) => (app._ns ||= { data: null, det: null, scope: "", rec: null, rscope: "", form: null, busy: false });
 const redraw = (app) => { if (app._view.name === "nvrsetup") app.render(); };
@@ -19,10 +20,15 @@ async function recording(app) {
   try { const r = await app.callWS({ type: "infinitix/nvr/recording", ...(scope ? { camera: scope } : {}) }); if (s.rscope === scope) s.rec = { ...r }; } catch (e) { s.recErr = errorText(app, e); }
   redraw(app);
 }
+async function measure(app, what = {}) {
+  const s = S(app); s.disk = null; s.diskErr = ""; redraw(app); if (!s.data?.online) return;
+  try { s.disk = await app.callWS({ type: "infinitix/nvr/storage", ...what }); } catch (e) { s.diskErr = errorText(app, e); }
+  redraw(app);
+}
 async function load(app) {
   const s = S(app);
   try { s.data = await app.callWS({ type: "infinitix/nvr/admin" }); s.err = ""; } catch (e) { s.err = errorText(app, e); }
-  redraw(app); recording(app); return detection(app);
+  redraw(app); recording(app); measure(app); return detection(app);
 }
 export function openNvrSettings(app) { app._ns = null; app._go({ name: "nvrsetup" }); load(app); }
 
@@ -37,7 +43,7 @@ function recordHTML(app, s) {
   const line = (k, max, title, hint, text) => `<label class="nv-set"><span><b>${esc(title)}</b>${hint ? `<small class="muted">${esc(hint)}</small>` : ""}</span><span class="nv-range"><input type="range" data-act="ns-r" data-k="${k}" min="0" max="${Math.max(max, r[k])}" value="${r[k]}"><output>${esc(text)}</output></span></label>`;
   return `<div class="panel">${head}<label class="field"><span class="label">${esc(t("nq_scope"))}</span><select class="input" data-act="ns-rscope"><option value="">${esc(t("ns_scope_all"))}</option>${s.data.cameras.map((c) => `<option value="${esc(c.id)}" ${s.rscope === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
     ${r.mixed ? `<p class="note">${esc(t("nq_mixed"))}</p>` : ""}${["always", "motion", "object"].map((k) => line(k, DAYS_MAX, t(`nq_${k}`), t(`nq_${k}_d`), daysText(t, r[k]))).join("")}
-    ${line("before", 60, t("nq_before"), t("nq_around"), r.before)}${line("after", 60, t("nq_after"), "", r.after)}<p class="muted small">${esc(t("nq_disk"))}</p><button class="btn primary" data-act="ns-rsave" ${s.busy ? "disabled" : ""}>${esc(t("save"))}</button></div>`;
+    ${line("before", 60, t("nq_before"), t("nq_around"), r.before)}${line("after", 60, t("nq_after"), "", r.after)}<div data-ndplan>${planHTML(app, s)}</div><p class="muted small">${esc(t("nq_disk"))}</p><button class="btn primary" data-act="ns-rsave" ${s.busy ? "disabled" : ""}>${esc(t("save"))}</button></div>`;
 }
 const GB = (mb) => Math.round(mb / 102.4) / 10;
 function recycleHTML(app, s) {
@@ -88,7 +94,7 @@ export function nvrSettingsHTML(app) {
     ${d.old ? `<p class="nv-red">${esc(t("ns_old", { v: d.oldest }))}</p>` : ""}${d.server.url.startsWith("http:") ? `<p class="nv-red">${esc(t("ns_plain"))}</p>` : ""}
     ${d.restart ? `<p class="note">${esc(t("ns_restart"))}</p><button class="btn primary" data-act="ns-restart">${esc(t("ns_restart_btn"))}</button>` : ""}
     <label class="nv-set"><span><b>${esc(t("ns_enable"))}</b><small class="muted">${esc(t("ns_enable_d"))}</small></span><input type="checkbox" class="chk" data-act="ns-on" ${d.enabled ? "checked" : ""}></label></div>` : `<div class="panel"><h1>${esc(t("nv_title"))}</h1><p class="muted">${esc(t("ns_intro"))}</p></div>`;
-  return `<div class="page nv"><div class="row" style="margin-block-end:12px">${back}</div>${state}${d.server && d.enabled ? `${recordHTML(app, s)}${recycleHTML(app, s)}${detectHTML(app, s)}${camerasHTML(app, s)}` : ""}${connectHTML(app, s)}
+  return `<div class="page nv"><div class="row" style="margin-block-end:12px">${back}</div>${state}${d.server && d.enabled ? `${recordHTML(app, s)}${diskHTML(app, s)}${recycleHTML(app, s)}${detectHTML(app, s)}${camerasHTML(app, s)}` : ""}${connectHTML(app, s)}
     ${d.backups.length ? `<div class="panel"><h2>${esc(t("ns_backups"))}</h2><p class="muted">${esc(t("ns_backups_d"))}</p><div class="row">${d.backups.map((b) => `<button class="btn" data-act="ns-restore" data-at="${esc(b)}">${esc(new Date(b).toLocaleString(app.lang))}</button>`).join("")}</div></div>` : ""}
     ${d.server ? `<div class="panel"><p class="muted">${esc(t("ns_forget_d"))}</p><button class="btn danger" data-act="ns-forget">${esc(t("ns_forget"))}</button></div>` : ""}
     <p class="muted small">${esc(t("ns_credit"))}</p></div>`;
@@ -120,11 +126,15 @@ export async function nvrSettingsAct(app, act, el) {
     case "ns-all": return set(app, { viewers: { camera: el.dataset.cam, users: el.checked ? null : [] } });
     case "ns-who": { const now = new Set(s.data.cameras.find((c) => c.id === el.dataset.cam).viewers); el.checked ? now.add(el.dataset.user) : now.delete(el.dataset.user); return set(app, { viewers: { camera: el.dataset.cam, users: [...now] } }); }
     case "ns-rscope": s.rscope = el.value; return recording(app);
-    case "ns-r": s.rec[el.dataset.k] = Number(el.value); return undefined;
+    case "ns-r": s.rec[el.dataset.k] = Number(el.value); return nvrPlan(app);
+    case "ns-disk": return measure(app);
+    case "ns-local": return measure(app, { local: true });
+    case "ns-nas": return app.openHA("/config/storage");
+    case "ns-calc": s.calc[el.dataset.k] = Number(el.value); { const o = app._app.querySelector("[data-ndcalc]"); if (o) o.textContent = calcText(app, s); } return undefined;
     case "ns-rsave": {
       const { always, motion, object, before, after } = s.rec;
       if (!always && !motion && !object && !(await app._confirm(t("nq_none_q"))).ok) return undefined;
-      return run(app, { type: "infinitix/nvr/recording", set: { always: Math.round(always), motion: Math.round(motion), object: Math.round(object), before, after }, ...(s.rscope ? { camera: s.rscope } : {}) }, async (r) => { s.rec = { ...r }; s.data = await app.callWS({ type: "infinitix/nvr/admin" }); app.toast(t("ns_saved")); });
+      return run(app, { type: "infinitix/nvr/recording", set: { always: Math.round(always), motion: Math.round(motion), object: Math.round(object), before, after }, ...(s.rscope ? { camera: s.rscope } : {}) }, async (r) => { s.rec = { ...r }; s.data = await app.callWS({ type: "infinitix/nvr/admin" }); app.toast(t("ns_saved")); measure(app); });
     }
     case "ns-cyc": s.cyc.on = el.checked; return undefined;
     case "ns-cycgb": s.cyc.gb = Number(el.value); return undefined;
@@ -145,5 +155,6 @@ export async function nvrSettingsAct(app, act, el) {
   }
   return undefined;
 }
+const nvrPlan = (app) => { const o = app._app.querySelector("[data-ndplan]"); if (o) o.innerHTML = planHTML(app, S(app)); };
 /** The number beside a slider follows the finger. */
 export const nvrInput = (el, t) => { if (el.dataset.act === "ns-r") { el.nextElementSibling.textContent = ["before", "after"].includes(el.dataset.k) ? el.value : daysText(t, Number(el.value)); return; } const o = el.parentElement.querySelector("output"); if (o) o.textContent = `${el.value}%`; };

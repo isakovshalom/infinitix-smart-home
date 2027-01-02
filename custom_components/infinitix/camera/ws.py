@@ -192,6 +192,15 @@ def commands(require_perm, require_tech, note) -> list:
             await hub.async_set_recording(msg.get("camera"), msg["set"])
         return {**await hub.async_recording(msg.get("camera")), "restart": hub.restart}
 
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/storage", vol.Optional("local"): True})
+    @require_tech
+    @answering
+    async def ws_nvr_storage(hub, user, msg) -> Any:
+        """What is on the disk and what an hour takes.  `local`: the technician knows that no network drive is used any more."""
+        if msg.get("local"):
+            await hub.storage.local_is_fine()
+        return await hub.storage.report()
+
     @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/admin"})
     @require_tech
     @answering
@@ -251,4 +260,4 @@ def commands(require_perm, require_tech, note) -> list:
             await hub.async_set_detection(cam, msg.get("face"), msg.get("objects"))
         return {**await hub.async_detection(cam), "restart": hub.restart}
 
-    return [ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]
+    return [ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_storage, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]

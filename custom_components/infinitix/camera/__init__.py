@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from .. import permissions
 from ..const import DOMAIN
-from . import alerts, kept, model, recycle
+from . import alerts, kept, model, recycle, storage
 from .client import FrigateClient, FrigateError, clean_url, fingerprint
 from .vault import Vault, VaultLocked
 
@@ -48,6 +48,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "server": {k: str(server.get(k) or "") for k in ("url", "user", "password", "pin")} if server else None,
         "viewers": {str(k): [str(u) for u in v] for k, v in viewers.items() if isinstance(v, list)},  # a camera that is missing here: everybody with the permission
         "recycle": recycle.valid(raw.get("recycle")),
+        "net": raw.get("net") is True,  # the recordings went to a network drive
         "kept": kept.valid(raw.get("kept")),
         "walls": {str(u): w for u, w in walls.items() if isinstance(w, dict)},
     }
@@ -70,6 +71,7 @@ class CameraHub:
         self.alerts, self.faces = alerts.Alerts(self, manager), False
         self._watcher: asyncio.Task | None = None
         self.kept, self.seen = kept.Kept(self), kept.Seen(hass)
+        self.storage = storage.Storage(self)
         self._listeners: set[Callable[[], None]] = set()
         self._soon: Callable[[], None] | None = None
         self._tickets: dict[str, dict[str, Any]] = {}
@@ -156,6 +158,7 @@ class CameraHub:
             await asyncio.sleep(2)
             try:
                 await self.alerts.tick()
+                await self.storage.tick()
             except Exception:  # noqa: BLE001 - a message that fails does not stop the next one
                 _LOGGER.exception("A camera alert failed")
 
@@ -185,6 +188,7 @@ class CameraHub:
                             continue
                         if self.lights.take(str(m.get("topic") or ""), payload, time.monotonic()):
                             self._tell()
+                        self.alerts.status(str(m.get("topic") or ""), payload)
                         if m.get("topic") == "events":
                             try:
                                 await self.alerts.feed(payload)
@@ -453,11 +457,11 @@ class CameraHub:
         self.data["walls"][uid] = {"n": n, "order": list(dict.fromkeys(c for c in order if c in self.cams))}
         await self.save()
 
-    async def disk(self) -> dict[str, float] | None:
+    async def disk(self) -> dict[str, Any] | None:
         """Megabytes of the disk of the recordings, as Frigate measures it."""
         got = await self.need().json("GET", "/api/stats")
         part = next((v for k, v in ((got.get("service") or {}).get("storage") or {}).items() if k.rstrip("/").endswith("/recordings")), None) if isinstance(got, dict) else None
-        return {"free": float(part["free"]), "total": float(part["total"]), "at": (got["service"]).get("last_updated")} if part and part.get("total") else None
+        return {"free": float(part["free"]), "total": float(part["total"]), "type": str(part.get("mount_type") or ""), "at": (got["service"]).get("last_updated")} if part and part.get("total") else None
 
     async def _disk_or_none(self) -> dict[str, float] | None:
         if not self.online:

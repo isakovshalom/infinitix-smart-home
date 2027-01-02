@@ -105,7 +105,7 @@ test("the camera card of the home screen: one to four cameras, and a choice that
   const t = (k) => k;
   assert.equal(alertText(t, { kind: "unknown", label: "person", camera: "x" }, "Gate"), "nm_unknown, Gate");
   assert.equal(alertText(t, { kind: "known", name: "Shalom", label: "person", camera: "x" }, "Gate"), "Shalom, Gate");
-  assert.equal(alertText(t, { kind: "off", camera: "", label: "" }, ""), "nv_down");
+  assert.equal(alertText(t, { kind: "off", camera: "", label: "server" }, ""), "nv_down"); assert.equal(alertText(t, { kind: "disk", camera: "", label: "lost" }, ""), "nm_lost"); assert.equal(alertText(t, { kind: "norec", camera: "x", label: "norec" }, "Gate"), "nm_norec, Gate");
 });
 
 test("a system page the way one person arranged it", async () => {
@@ -117,4 +117,18 @@ test("a system page the way one person arranged it", async () => {
   assert.deepEqual(moved(["a", "b", "c"], "c", "a"), ["c", "a", "b"]); assert.deepEqual(moved(["a", "b", "c"], "a", "b"), ["b", "a", "c"]); assert.deepEqual(moved(["a"], "x", "a"), ["a"]);
   assert.deepEqual(merged(["a", "x", "b"], ["b", "a", "c"]), ["b", "x", "a", "c"]);   // x is in a space that is not shown
   const q = { size: "m" }; assert.equal(ownPref(q, undefined, "a"), q);
+});
+
+test("the disk calculator", async () => {
+  const { needs, plan, daysFor } = await import("../../custom_components/infinitix/frontend/js/nvrlogic.js");
+  const cam = { id: "a", used: 1000, hour: 1000, motion: 0.25, object: 0.1, days: { always: 1, motion: 0, object: 0 } };
+  assert.deepEqual(needs(cam, { always: 2, motion: 0, object: 0 }), { mb: 48000, sure: true });
+  assert.equal(needs(cam, { always: 2, motion: 6, object: 16 }).mb, 24000 * (2 + 1 + 1));   // movement only after the second day, objects only after the sixth
+  assert.equal(needs(cam, { always: 7, motion: 3, object: 2 }).mb, 168000);   // what is kept all the time covers the rest
+  assert.equal(needs({ ...cam, motion: null }, { always: 1, motion: 3, object: 0 }).sure, false); assert.equal(needs({ ...cam, motion: null }, { always: 3, motion: 3, object: 0 }).sure, true);
+  const info = { disk: { free: 50000, total: 99999 }, keep: 3000, cameras: [cam, { ...cam, id: "b" }] };
+  const now = plan(info); assert.equal(now.room, 49000); assert.equal(now.need, 48000); assert.equal(now.fits, true); assert.ok(Math.abs(now.all - 49 / 48) < 1e-9);
+  assert.equal(plan(info, "b", { always: 2, motion: 0, object: 0 }).fits, false);
+  assert.equal(plan({ ...info, disk: null }).fits, null);
+  assert.equal(Math.floor(daysFor(4, 8, 4)), 10);
 });

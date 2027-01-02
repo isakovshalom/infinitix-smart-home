@@ -66,4 +66,4 @@ export function miniPaint(app) {
   for (const c of camsHere(app)) app._app.querySelectorAll(`.nv-mini[data-id="${c.id}"]`).forEach((el) => { el.dataset.kind = c.light?.kind || ""; if (c.light) el.querySelector(".nv-tag").textContent = lightText(app.t, c.light); el.querySelector(".nv-off").hidden = !c.away; });
 }
 /** What an alert says in the bell. */
-export const alertText = (t, a, name) => `${a.kind === "off" ? t(a.camera ? "nm_gone" : "nv_down") : a.kind === "unknown" ? t("nm_unknown") : title(t, a)}${name ? `, ${name}` : ""}`;
+export const alertText = (t, a, name) => `${["off", "norec", "disk"].includes(a.kind) ? ({ off: t("nm_gone"), server: t("nv_down"), norec: t("nm_norec"), full: t("nm_full", { n: a.name }), lost: t("nm_lost") }[a.label] || t("nm_gone")) : a.kind === "unknown" ? t("nm_unknown") : title(t, a)}${name ? `, ${name}` : ""}`;

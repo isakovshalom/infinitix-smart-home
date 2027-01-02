@@ -1,3 +1,9 @@
+## 0.75.0
+
+**Verified:** Python 383 and JS 178 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and eight cameras: the disk, the cameras, the answer that follows the sliders, the calculator, the steps for a network drive; desktop and phone width; no errors in the console. The tests cover a disk that fills up, with and without recycling, a network drive that disappears, a camera that flickers between offline and online the way the documentation of Frigate describes it, and who may see it. The steps for a network drive follow the guide of Frigate.
+
+**Not verified:** a real disk and real measurements, a real network drive, a camera that really stops recording, how close the estimate for movement and objects is to what is used in the end, iPhone and the INFINITIX Pro app, alerts on a real phone, Russian on screen.
+
 ## 0.74.0
 
 **Verified:** Python 381 and JS 177 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server: an event and a clip were locked, the same event was not locked twice, both were listed, played, kept playing through a redraw, downloaded and deleted after a question; the dots, the number, the filter and "mark all"; desktop and phone width; no errors in the console. The tests cover people without the permission, a camera that was taken away, a file that is not ready, a path that is not an export, a file deleted in Frigate, and watching per person. That exports are not deleted by Frigate's clean-up, and that the video of a retained event is, was read in the source of Frigate 0.18.4.

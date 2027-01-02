@@ -60,6 +60,8 @@ class FakeFrigate:
         self.refuse = ""
         self.bare = ""  # a camera without previews
         self.disk = {"total": 200000.0, "free": 90000.0}
+        self.mount = "ext4"
+        self.usage: dict[str, dict] = {}
         self.other = None  # when set: the disk fills with the recordings below, and this much is free without them
         self.past: dict[str, list[list[float]]] = {}  # recordings of earlier days: [start, end, megabytes]
         self.measured = 0
@@ -78,7 +80,7 @@ class FakeFrigate:
             ("/api/version", lambda _r: web.Response(text=self.version)), ("/api/profile", lambda _r: web.json_response({"username": "u", "role": self.role})),
             ("/api/config", lambda _r: web.json_response(self.config)), ("/api/config/raw", lambda _r: web.json_response(self.raw)),
             ("/api/events", self.list), ("/api/events/{id}", self.one), ("/api/events/{id}/{file}", self.picture), ("/api/{cam}/latest.jpg", self.picture),
-            ("/api/recordings/summary", self.summary), ("/api/recordings/unavailable", self.unavailable), ("/api/review/activity/motion", self.motion), ("/api/{cam}/recordings", self.recordings),
+            ("/api/recordings/summary", self.summary), ("/api/recordings/storage", lambda _r: web.json_response(self.usage)), ("/api/recordings/unavailable", self.unavailable), ("/api/review/activity/motion", self.motion), ("/api/{cam}/recordings", self.recordings),
             ("/api/{cam}/start/{s}/end/{e}/clip.mp4", self.clip), ("/vod/{cam}/start/{s}/end/{e}/{file}", self.vod), ("/ws", self.feed), ("/api/stats", self.stats), ("/api/exports", self.export_list), ("/api/jobs/export/{id}", self.job), ("/exports/{file}", self.exported), ("/clips/export/{file}", self.exported), ("/api/preview/{cam}/start/{s}/end/{e}", self.previews), ("/api/preview/{cam}/start/{s}/end/{e}/frames", self.frames), ("/api/preview/{file}/thumbnail.webp", self.frame), ("/clips/previews/{cam}/{file}", self.preview), ("/api/{cam}/recordings/summary", self.hours), ("/live/mse/api/ws", self.mse),
         ):
             app.router.add_get(path, self.wrap(func))
@@ -160,7 +162,7 @@ class FakeFrigate:
         self.measured += 1
         if self.other is not None:
             self.disk["free"] = self.other - sum(mb for rows in self.past.values() for _a, _b, mb in rows)
-        return web.json_response({"service": {"last_updated": self.measured, "storage": {"/media/frigate/recordings": {**self.disk, "used": 1, "mount_type": "ext4"}, "/dev/shm": {"total": 64, "free": 60}}}})
+        return web.json_response({"service": {"last_updated": self.measured, "storage": {"/media/frigate/recordings": {**self.disk, "used": 1, "mount_type": self.mount}, "/dev/shm": {"total": 64, "free": 60}}}})
 
     def hours(self, r):
         days: dict[str, set[int]] = {}
@@ -182,7 +184,7 @@ class FakeFrigate:
         if self.past:
             a, b = float(r.query["after"]), float(r.query["before"])
             return web.json_response([{"id": str(x), "start_time": x, "end_time": y, "duration": y - x, "segment_size": mb} for x, y, mb in self.past.get(r.match_info["cam"], []) if y >= a and x <= b])
-        return web.json_response([{"id": str(a), "start_time": a, "end_time": b, "duration": b - a, "motion": 9, "objects": 0} for a, b in self.segments(float(r.query["after"]), float(r.query["before"]))])
+        return web.json_response([{"id": str(a), "start_time": a, "end_time": b, "duration": b - a, "motion": 9 if a % 100 < 30 else 0, "objects": 1 if a % 100 < 10 else 0, "segment_size": 12.0} for a, b in self.segments(float(r.query["after"]), float(r.query["before"]))])
 
     def unavailable(self, r):
         a, b = float(r.query["after"]), float(r.query["before"])
@@ -338,6 +340,7 @@ async def _demo(port: int, media: Path) -> None:
     now = time.time()
     f.events = [f.make(f"{i}.1-x", f"cam{i % 8 + 1}", ("person", "car", "dog")[i % 3], now - 300 * i - 60, *(("Shalom", 0.94) if i % 6 == 0 else ())) for i in range(120)]
     f.bare, f.slow = "cam7", 0
+    f.disk, f.usage = {"total": 953000.0, "free": 412000.0}, {n: {"usage": 38000.0 + 2500 * i, "bandwidth": 1500.0 + 90 * i, "usage_percent": 4} for i, n in enumerate(names)}
     f.holes = [(now - 9 * 3600, now - 8.4 * 3600), (now - 3000, now - 2400)]
     await f.start(port)
     while True:

@@ -22,12 +22,16 @@ _LOGGER = logging.getLogger(__name__)
 KIND_OF = {"person": "person", "car": "car", "truck": "car", "motorcycle": "car", "bus": "car", "dog": "pet", "cat": "pet"}
 FACE_TIME = 8.0  # seconds that the recognition of a face gets before a person counts as unknown
 OLD = 120  # seconds: what has been there for longer is not news (Frigate repeats it after a break)
-AWAY, SILENT = 60.0, 180.0  # a camera without a picture; the whole server without an answer
+HOLD = 60.0  # an unreachable camera is "online" for a moment whenever Frigate tries again; only what lasts this long counts
+AWAY, SILENT = 90.0, 180.0  # a camera without a picture; the whole server without an answer
 _T = {
-    "he": {"unknown": "אדם לא מוכר", "person": "זוהה אדם", "car": "רכב", "truck": "משאית", "motorcycle": "אופנוע", "bus": "אוטובוס", "dog": "כלב", "cat": "חתול", "off": "המצלמה התנתקה", "server": "שרת המצלמות לא עונה", "channel": "מצלמות"},
-    "en": {"unknown": "Unknown person", "person": "Person", "car": "Car", "truck": "Truck", "motorcycle": "Motorcycle", "bus": "Bus", "dog": "Dog", "cat": "Cat", "off": "Camera disconnected", "server": "The camera server does not answer", "channel": "Cameras"},
-    "ru": {"unknown": "Незнакомый человек", "person": "Человек", "car": "Машина", "truck": "Грузовик", "motorcycle": "Мотоцикл", "bus": "Автобус", "dog": "Собака", "cat": "Кошка", "off": "Камера отключилась", "server": "Сервер камер не отвечает", "channel": "Камеры"},
+    "he": {"unknown": "אדם לא מוכר", "person": "זוהה אדם", "car": "רכב", "truck": "משאית", "motorcycle": "אופנוע", "bus": "אוטובוס", "dog": "כלב", "cat": "חתול", "off": "המצלמה התנתקה", "server": "שרת המצלמות לא עונה", "norec": "המצלמה הפסיקה להקליט", "full": "הדיסק של ההקלטות כמעט מלא", "left": "נשארו {n} ג׳יגה־בייט", "lost": "ההקלטות כבר לא נשמרות בכונן הרשת", "local": "הן נשמרות בדיסק המקומי", "channel": "מצלמות"},
+    "en": {"unknown": "Unknown person", "person": "Person", "car": "Car", "truck": "Truck", "motorcycle": "Motorcycle", "bus": "Bus", "dog": "Dog", "cat": "Cat", "off": "Camera disconnected", "server": "The camera server does not answer", "norec": "Camera stopped recording", "full": "The disk of the recordings is almost full", "left": "{n} GB left", "lost": "Recordings no longer go to the network drive", "local": "They go to the local disk", "channel": "Cameras"},
+    "ru": {"unknown": "Незнакомый человек", "person": "Человек", "car": "Машина", "truck": "Грузовик", "motorcycle": "Мотоцикл", "bus": "Автобус", "dog": "Собака", "cat": "Кошка", "off": "Камера отключилась", "server": "Сервер камер не отвечает", "norec": "Камера перестала записывать", "full": "Диск записей почти заполнен", "left": "Осталось {n} ГБ", "lost": "Записи больше не идут на сетевой диск", "local": "Они идут на локальный диск", "channel": "Камеры"},
 }
+
+
+TROUBLE = ("off", "norec", "disk")
 
 
 class Watch:
@@ -35,7 +39,8 @@ class Watch:
 
     def __init__(self) -> None:
         self.open: dict[str, dict[str, Any]] = {}  # event -> what is known of it
-        self.told_away: set[str] = set()
+        self.bad: dict[tuple[str, str], list[float]] = {}  # (camera, role) -> [since when, last time it was bad]
+        self.told_bad: set[tuple[str, str]] = set()
 
     def take(self, payload: Any, now: float, faces: bool) -> list[dict[str, Any]]:
         after = payload.get("after") if isinstance(payload, dict) else None
@@ -79,12 +84,21 @@ class Watch:
         again, e["told"] = bool(e["told"]), kind
         return [{"id": e["id"], "camera": e["camera"], "label": e["label"], "name": e["name"], "start": e["start"], "kind": kind, "again": again}]
 
-    def gone(self, away: dict[str, float], now: float) -> list[str]:
-        """Cameras that lost their picture a while ago and of which nobody was told yet."""
-        self.told_away &= set(away)
-        new = [c for c, since in away.items() if now - since > AWAY and c not in self.told_away]
-        self.told_away.update(new)
-        return new
+    def health(self, cam: str, role: str, state: str, now: float) -> None:
+        key = (cam, role)
+        if state == "offline":
+            self.bad.setdefault(key, [now, now])[1] = now
+        elif state == "disabled":  # switched off on purpose
+            self.bad.pop(key, None)
+
+    def gone(self, now: float) -> list[tuple[str, str]]:
+        """Cameras whose picture or recording has been missing for a while and of which nobody was told yet."""
+        for key in [k for k, (_since, last) in self.bad.items() if now - last > HOLD]:
+            self.bad.pop(key)
+        self.told_bad &= set(self.bad)
+        new = [k for k, (since, last) in self.bad.items() if last - since > AWAY and k not in self.told_bad]
+        self.told_bad.update(new)
+        return [k for k in new if k[1] == "detect" or (k[0], "detect") not in self.bad]  # without a picture it does not record either: one message
 
 
 class Alerts:
@@ -99,6 +113,7 @@ class Alerts:
     def fresh(self) -> None:
         """After a break nothing from before is believed."""
         self.watch.open.clear()
+        self.watch.bad.clear()
         self._down, self._told_down = None, False
 
     async def feed(self, payload: Any) -> None:
@@ -112,20 +127,31 @@ class Alerts:
             self._down = None
             for news in self.watch.wait(now, hub.faces):
                 await self.tell(news)
-            for cam in self.watch.gone(hub.lights.away, now):
-                if cam in hub.cams:
-                    await self.tell({"id": f"off-{cam}-{int(time.time())}", "camera": cam, "label": "", "name": "", "start": time.time(), "kind": "off", "again": False})
+            for cam, role in self.watch.gone(now):
+                if cam in hub.cams and (role == "detect" or hub.cams[cam]["record"]):
+                    await self.trouble("off" if role == "detect" else "norec", cam=cam)
             return
         self._down = self._down or now
         if hub.cams and not self._told_down and now - self._down > SILENT:
             self._told_down = True
-            await self.tell({"id": f"off--{int(time.time())}", "camera": "", "label": "", "name": "", "start": time.time(), "kind": "off", "again": False})
+            await self.trouble("server")
+
+    def status(self, topic: str, payload: Any) -> None:
+        cam, _, what = topic.partition("/")
+        if what in ("status/detect", "status/record"):
+            self.watch.health(cam, what.partition("/")[2], str(payload), time.monotonic())
+
+    async def trouble(self, what: str, number: float | None = None, cam: str = "") -> None:
+        """Not about what a camera saw: off | norec (one camera), server, full, lost."""
+        kind = {"server": "off", "full": "disk", "lost": "disk"}.get(what, what)
+        await self.tell({"id": f"{what}-{cam}-{int(time.time())}", "camera": cam, "label": what, "name": "" if number is None else f"{number:g}", "start": time.time(), "kind": kind, "again": False})
 
     def words(self, news: dict[str, Any], lang: str) -> tuple[str, str]:
         t = _T.get(lang, _T["en"])
         at = dt_util.as_local(dt_util.utc_from_timestamp(news["start"])).strftime("%H:%M")
-        if news["kind"] == "off":
-            return (t["off"] if news["camera"] else t["server"]), f"{self._hub.cams[news['camera']]['name']}, {at}" if news["camera"] else at
+        if news["kind"] in TROUBLE:
+            where = self._hub.cams[news["camera"]]["name"] if news["camera"] else t["left"].format(n=news["name"]) if news["label"] == "full" else t["local"] if news["label"] == "lost" else ""
+            return t[news["label"]], ", ".join(x for x in (where, at) if x)
         who = news["name"] if news["kind"] == "known" else t["unknown" if self._hub.faces else "person"] if news["kind"] == "unknown" else t.get(news["label"], news["label"])
         return who, f"{self._hub.cams[news['camera']]['name']}, {at}"
 
@@ -148,11 +174,11 @@ class Alerts:
                 continue
             wanted.add(uid)
             # the correction of a message goes out at once: it takes the place of the first one
-            phones = recipients(hub.hass, data, "nvr", only={uid}, urgent=corrected, scope=cam)
+            phones = recipients(hub.hass, data, "nvr", only={uid}, urgent=corrected, scope=f"{cam}:{news['label']}" if kind in TROUBLE else cam)
             if not phones:
                 continue
             extra: dict[str, Any] = {"tag": f"infinitix_nvr_{news['id']}", "group": "infinitix_cameras", "channel": _T.get(data.get("home", {}).get("language", "he"), _T["en"])["channel"], "importance": "high", "ttl": 0, "priority": "high"}
-            if kind != "off":
+            if kind not in TROUBLE:
                 extra |= {"clickAction": f"/infinitix?nvr={news['id']}", "url": f"/infinitix?nvr={news['id']}"}
                 if choice["picture"]:
                     url = f"/api/infinitix/nvr/alert/{hub.ticket(user, cam, event=news['id'])}/alert.jpg"

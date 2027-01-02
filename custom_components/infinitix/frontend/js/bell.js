@@ -49,7 +49,7 @@ export function takeAlerts(app, alerts, nameOf) {
     const key = `nvr:${a.id}`, was = d.log.find((x) => x.key === key), label = alertText(app.t, a, a.camera ? nameOf(app, a.camera) : "");
     if (was) { if (was.label !== label) { was.label = label; any = true; } continue; }   // a name that came later
     if (a.at <= d.cams) continue;   // when it was told, not when it began: an unknown person is told later
-    d.log.unshift({ key, kind: "nvr", label, ts: a.start * 1000, read: false, event: a.kind === "off" ? "" : a.id }); newest = Math.max(newest, a.at); any = true;
+    d.log.unshift({ key, kind: "nvr", label, ts: a.start * 1000, read: false, event: ["off", "norec", "disk"].includes(a.kind) ? "" : a.id }); newest = Math.max(newest, a.at); any = true;
   }
   if (!any) return;
   d.log = d.log.sort((x, y) => y.ts - x.ts).slice(0, MAX); d.cams = newest; save(d); if (app._app) refreshBell(app);

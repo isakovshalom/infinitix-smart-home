@@ -44,8 +44,20 @@ def test_what_is_no_news():
 
 def test_a_camera_without_a_picture_is_told_once():
     w = Watch()
-    assert w.gone({"gate": 0.0}, 30) == [] and w.gone({"gate": 0.0}, 61) == ["gate"] and w.gone({"gate": 0.0}, 90) == []
-    assert w.gone({}, 100) == [] and w.gone({"gate": 100.0}, 170) == ["gate"]
+    for t in range(0, 100, 10):  # Frigate tries again and again: "online" for a moment does not mean that it works
+        w.health("gate", "detect", "offline", t)
+        w.health("gate", "record", "offline", t + 1)
+        w.health("gate", "detect", "online", t + 5)
+        assert w.gone(t + 6) == []
+    w.health("gate", "detect", "offline", 100)
+    assert w.gone(101) == [("gate", "detect")] and w.gone(110) == []  # once, and not also that it does not record
+    assert w.gone(200) == [] and not w.bad  # it held for a minute: back again
+    for t in (300, 395):
+        w.health("gate", "record", "offline", t)
+    assert w.gone(396) == [("gate", "record")]
+    w.health("yard", "detect", "offline", 400)
+    w.health("yard", "detect", "disabled", 401)
+    assert ("yard", "detect") not in w.bad
 
 
 def test_the_choice_is_checked():
@@ -69,7 +81,7 @@ async def test_a_message_with_a_picture_that_opens_the_recording(hass, hass_ws_c
     await nvr.say("events", _ev("5.5-x", "car", start_time=now, frame_time=now + 1))
     await nvr.say("gate/motion", "ON")
     me = (await admin("user_notify/get"))["result"]["me"]
-    assert me["nvr"] == {"kinds": ["unknown", "off"], "cameras": None, "picture": True} and [c["id"] for c in me["nvr_cameras"]] == ["gate", "yard"] and me["rules"]["nvr"]["cooldown"] == 5
+    assert me["nvr"] == {"kinds": ["unknown", "off", "norec", "disk"], "cameras": None, "picture": True} and [c["id"] for c in me["nvr_cameras"]] == ["gate", "yard"] and me["rules"]["nvr"]["cooldown"] == 5
     assert not calls  # off until this person switches it on
     await admin("user_notify/set", categories={"nvr": True}, nvr={"kinds": ["known", "car"]}, rules={"nvr": {"cooldown": 0}})
     await nvr.say("events", _ev("3.1-gate", sub_label=["Shalom", 0.94], start_time=now, frame_time=now + 1))
@@ -116,3 +128,47 @@ async def test_the_home_card_is_kept_per_person(hass, hass_ws_client, nvr):  # n
     r = await admin("prefs/set", prefs={"cams": {"on": True, "ids": ["gate", "../x", "yard", "a", "b", "c"], "shape": "z", "size": "l", "pos": 9}})
     assert r["result"]["prefs"]["cams"] == {"on": True, "ids": ["gate", "yard", "a", "b"], "shape": "grid", "size": "l", "pos": 2}
     assert (await admin("prefs/set", prefs={}))["result"]["prefs"]["cams"]["on"] is False
+
+
+async def test_the_disk_is_watched(hass, hass_ws_client, hass_admin_user, nvr):  # noqa: F811
+    hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    calls = await _phone(hass, hass_admin_user.id, "dana")
+    await admin("user_notify/set", categories={"nvr": True}, rules={"nvr": {"cooldown": 0}})
+
+    async def look():
+        hub.storage._next = 0  # noqa: SLF001
+        await hub.storage.tick()
+        await hass.async_block_till_done()
+
+    await look()
+    assert not calls and hub.data["net"] is False
+    nvr.disk["free"], nvr.mount = 9216.0, "nfs4"
+    await look()
+    await look()
+    assert len(calls) == 1 and "כמעט מלא" in calls[0].data["title"] and calls[0].data["message"].startswith("נשארו 9 ") and "clickAction" not in calls[0].data["data"] and hub.data["net"] is True
+    nvr.disk["free"], nvr.mount = 90000.0, "ext4"  # the network drive is gone: Frigate goes on, on the local disk
+    await look()
+    await look()
+    assert len(calls) == 2 and "כונן הרשת" in calls[1].data["title"]
+    assert (await admin("nvr/storage"))["result"]["was_network"] is True
+    assert (await admin("nvr/storage", local=True))["result"]["was_network"] is False
+    await admin("nvr/set", recycle={"on": True, "gb": 10})
+    nvr.disk["free"] = 5000.0
+    await look()
+    assert len(calls) == 2  # recycling takes care of it
+    hub.recycler.state = "stuck"
+    await look()
+    assert len(calls) == 3
+
+
+async def test_what_is_on_the_disk(hass, hass_ws_client, hass_read_only_access_token, nvr):  # noqa: F811
+    hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    nvr.usage = {"שער": {"usage": 5000.0, "bandwidth": 1200.0}, "yard": {"usage": None, "bandwidth": 0}}
+    nvr.config["cameras"]["gate"]["record"] = {"enabled": True, "continuous": {"days": 3}, "motion": {"days": 5}}
+    r = (await admin("nvr/storage"))["result"]
+    gate, yard = r["cameras"]
+    assert r["disk"]["total"] == 200000 and r["network"] is False and r["keep"] == 1200 and r["here"] is False
+    assert gate["used"] == 5000 and gate["hour"] == 1200 and abs(gate["recorded"] - 1) < 0.01 and abs(gate["motion"] - 0.3) < 0.01 and abs(gate["object"] - 0.1) < 0.01 and gate["days"] == {"always": 3, "motion": 5, "object": 0}
+    assert yard["motion"] is None and yard["used"] == 0
+    user = Client(await hass_ws_client(hass, hass_read_only_access_token))
+    assert not (await user("nvr/storage"))["success"]

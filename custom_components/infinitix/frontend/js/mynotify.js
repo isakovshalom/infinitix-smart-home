@@ -34,13 +34,13 @@ async function load(app) {
   if (app._view.name === "mynotify") app.render();
 }
 
-const KINDS = ["unknown", "known", "car", "pet", "off"];
+const KINDS = ["unknown", "known", "car", "pet", "off", "norec", "disk"];
 /** Under "Cameras": what to tell about, from which cameras, with or without a picture. */
 function camerasBlock(app, row) {
   const { t } = app, uid = esc(row.user_id), n = row.nvr, all = n.cameras === null, a = (f, v = "") => `data-act="mn-nvr" data-uid="${uid}" data-field="${f}" data-v="${esc(v)}"`;
   if (!row.nvr_cameras.length) return `<p class="note" style="margin-inline-start:34px">${esc(t("nm_nocams"))}</p>`;
   return `<div class="mn-rule" style="margin-inline-start:34px;margin-block-end:10px;display:grid;gap:6px"><b>${esc(t("nm_kinds"))}</b>
-    ${KINDS.map((k) => `<label class="row" style="min-height:44px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" class="chk" ${a("kind", k)} ${n.kinds.includes(k) ? "checked" : ""}><span>${esc(t(`nm_k_${k}`))}<br><span class="muted small">${esc(t(k === "unknown" && !row.nvr_faces ? "nm_k_noface" : `nm_k_${k}_d`))}</span></span></label>`).join("")}
+    ${KINDS.filter((k) => k !== "disk" || row.admin).map((k) => `<label class="row" style="min-height:44px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" class="chk" ${a("kind", k)} ${n.kinds.includes(k) ? "checked" : ""}><span>${esc(t(`nm_k_${k}`))}<br><span class="muted small">${esc(t(k === "unknown" && !row.nvr_faces ? "nm_k_noface" : `nm_k_${k}_d`))}</span></span></label>`).join("")}
     <p class="muted small">${esc(t("nm_nomotion"))}</p><b>${esc(t("nm_from"))}</b>
     <div class="row" style="flex-wrap:wrap;gap:6px"><label class="chip"><input type="checkbox" ${a("all")} ${all ? "checked" : ""}> ${esc(t("nv_allcams"))}</label>${all ? "" : row.nvr_cameras.map((c) => `<label class="chip"><input type="checkbox" ${a("cam", c.id)} ${n.cameras.includes(c.id) ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}</div>
     <label class="row" style="min-height:44px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" class="chk" ${a("picture")} ${n.picture ? "checked" : ""}><span>${esc(t("nm_pic"))}<br><span class="muted small">${esc(t("nm_pic_d"))}</span></span></label></div>`;

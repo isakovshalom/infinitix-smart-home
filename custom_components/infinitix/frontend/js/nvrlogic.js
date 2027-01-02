@@ -99,3 +99,22 @@ export function fullSet(open, was, n) {
   return [...keep, ...open.filter((id) => !keep.includes(id)).slice(0, n - keep.length)];
 }
 export const seekable = (v, at) => [...Array(v.seekable.length).keys()].some((i) => at >= v.seekable.start(i) && at <= v.seekable.end(i));
+
+// ---- the disk: everything in megabytes ----
+/** What one camera will take with these days: all the time, then only movement, then only objects.  `sure`: nothing had to be guessed. */
+export function needs(cam, days) {
+  const { always, motion, object } = days, day = cam.hour * 24, more = (d, from) => Math.max(0, d - from);
+  const guess = { motion: cam.motion ?? 0.3, object: cam.object ?? 0.1 };   // unknown: a third and a tenth of the day, and said to be a guess
+  return {
+    mb: day * (always + guess.motion * more(motion, always) + guess.object * more(object, Math.max(always, motion))),
+    sure: cam.hour > 0 && !(more(motion, always) && cam.motion === null) && !(more(object, Math.max(always, motion)) && cam.object === null),
+  };
+}
+/** All cameras together, one of them (or all, with "") with other days than now. */
+export function plan(info, scope = "", days = null) {
+  const rows = info.cameras.map((c) => needs(c, days && (!scope || scope === c.id) ? days : c.days));
+  const room = info.disk ? Math.max(0, info.disk.free + info.cameras.reduce((n, c) => n + c.used, 0) - info.keep) : null, hour = info.cameras.reduce((n, c) => n + c.hour, 0);
+  return { need: rows.reduce((n, r) => n + r.mb, 0), sure: rows.every((r) => r.sure), room, fits: room === null ? null : rows.reduce((n, r) => n + r.mb, 0) <= room, all: room !== null && hour ? room / (hour * 24) : null };
+}
+/** Before there is a server: days of continuous recording for a disk.  Makers count a terabyte as 1000 gigabytes; a tenth stays free. */
+export const daysFor = (tb, cams, mbit) => (tb * 1e12 * 0.9) / ((cams * mbit * 1e6 * 86400) / 8);

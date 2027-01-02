@@ -82,7 +82,7 @@ def _note_download(hass: HomeAssistant, user, detail: str, what: str) -> None:
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview", "nvr/admin",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview", "nvr/admin", "nvr/storage",
 })
 
 
@@ -1237,7 +1237,7 @@ def _notify_cameras(hass, manager, user) -> dict[str, Any]:
     if hub is None or not hub.data["enabled"]:
         return {}
     conf = (manager.data.get("user_notify") or {}).get(user.id)
-    return {"nvr": user_notify.camera_choice(conf), "nvr_cameras": [{"id": c, "name": v["name"]} for c, v in hub.cams.items() if hub.may_rewind(user, c)], "nvr_faces": hub.faces}
+    return {"nvr": user_notify.camera_choice(conf), "nvr_cameras": [{"id": c, "name": v["name"]} for c, v in hub.cams.items() if hub.may_rewind(user, c)], "nvr_faces": hub.faces, "admin": user.is_admin}
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/user_notify/get"})

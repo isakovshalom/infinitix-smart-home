@@ -3,6 +3,16 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.75.0
+
+- Camera settings: a page part for the disk of the recordings. What recordings, other things and free space take, what each camera uses and what a day of its continuous recording takes (as Frigate measures it), and for how many days the disk lasts.
+- While the recording settings are moved, it says how much space they need and whether there is room. Movement and objects are counted from the recordings of the last day; where that was never measured, it says that it is a rough guess.
+- A calculator for choosing a disk before buying: size, number of cameras and their rate.
+- Two new kinds of camera alerts: a camera stopped recording (although it has a picture), and, for administrators, the disk of the recordings is almost full. With recycling on, a low disk is told only when nothing is left to recycle.
+- Network drive (NAS): the steps and a button to the storage page of the system, where the drive and its password are kept. INFINITIX shows whether recordings really go to a network drive, and tells when they stop going there, because Frigate then quietly goes on with the local disk.
+- Fixed: "camera disconnected" might never have been sent. Frigate calls an unreachable camera "online" for a moment whenever it tries again, and that began the count anew.
+- People who already chose kinds of alerts switch the two new ones on by themselves, in "My notifications".
+
 ## 0.74.0
 
 - Cameras: a recording can be **locked**, either the event that is shown or a clip of up to 30 minutes from the shown moment. Frigate then makes a file of it, a copy without loss, that neither the set days nor recycling delete. The screen says when it is really locked, and when it failed.
