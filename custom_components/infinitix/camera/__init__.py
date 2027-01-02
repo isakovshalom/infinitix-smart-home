@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from .. import permissions
 from ..const import DOMAIN
-from . import model, recycle
+from . import alerts, model, recycle
 from .client import FrigateClient, FrigateError, clean_url, fingerprint
 from .vault import Vault, VaultLocked
 
@@ -34,7 +34,7 @@ _LOGGER = logging.getLogger(__name__)
 STORE_KEY = "infinitix.camera"
 BACKUP_KEY = "infinitix.camera_backup"  # Frigate's own configuration holds camera passwords: it stays on the server
 BACKUPS = 5
-TICKET_LIVE, TICKET_PLAY = 60, 6 * 3600
+TICKET_LIVE, TICKET_PLAY, TICKET_ALERT = 60, 6 * 3600, 900
 MAX_TICKETS = 2000
 
 
@@ -66,6 +66,8 @@ class CameraHub:
         self._task: asyncio.Task | None = None
         self._cleaner: asyncio.Task | None = None
         self.recycler = recycle.Recycler(self)
+        self.alerts, self.faces = alerts.Alerts(self, manager), False
+        self._watcher: asyncio.Task | None = None
         self._listeners: set[Callable[[], None]] = set()
         self._soon: Callable[[], None] | None = None
         self._tickets: dict[str, dict[str, Any]] = {}
@@ -131,10 +133,11 @@ class CameraHub:
             self.client = FrigateClient(async_create_clientsession(self.hass), s["url"], s["user"], s["password"], s["pin"])
             self._task = self.hass.async_create_background_task(self._run(), "infinitix_camera")
             self._cleaner = self.hass.async_create_background_task(self.recycler.run(), "infinitix_camera_recycle")
+            self._watcher = self.hass.async_create_background_task(self._watch(), "infinitix_camera_alerts")
 
     async def async_stop(self) -> None:
-        tasks = [x for x in (self._task, self._cleaner) if x]
-        self._task, self._cleaner, self.client = None, None, None
+        tasks = [x for x in (self._task, self._cleaner, self._watcher) if x]
+        self._task, self._cleaner, self._watcher, self.client = None, None, None, None
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -143,6 +146,14 @@ class CameraHub:
             self._soon = None
         self._tickets.clear()
         self.online, self.lights = False, model.Lights()
+
+    async def _watch(self) -> None:
+        while True:
+            await asyncio.sleep(2)
+            try:
+                await self.alerts.tick()
+            except Exception:  # noqa: BLE001 - a message that fails does not stop the next one
+                _LOGGER.exception("A camera alert failed")
 
     async def _run(self) -> None:
         """Stays connected to Frigate's feed; comes back by itself."""
@@ -153,10 +164,12 @@ class CameraHub:
                 self.version = await client.version()
                 if not model.version_tuple(self.version):
                     raise FrigateError("answer", "this is not a Frigate server")
-                self.cams = model.cameras(await client.json("GET", "/api/config"))
+                config = await client.json("GET", "/api/config")
+                self.cams, self.faces = model.cameras(config), bool((config.get("face_recognition") or {}).get("enabled"))
                 ws = await client.socket("/ws")
                 try:
                     self.lights, self.online, self.error, wait = model.Lights(), True, "", 2  # nothing from before the break is believed
+                    self.alerts.fresh()
                     self._tell()
                     async for msg in ws:
                         try:
@@ -168,6 +181,11 @@ class CameraHub:
                             continue
                         if self.lights.take(str(m.get("topic") or ""), payload, time.monotonic()):
                             self._tell()
+                        if m.get("topic") == "events":
+                            try:
+                                await self.alerts.feed(payload)
+                            except Exception:  # noqa: BLE001 - the cameras go on, whatever went wrong with a message
+                                _LOGGER.exception("A camera alert failed")
                 finally:
                     await ws.close()
                 self.error = "network"
@@ -201,6 +219,7 @@ class CameraHub:
             "enabled": self.data["enabled"], "online": self.online, "error": self.error if user.is_admin else ("network" if self.error else ""),
             "rewind": permissions.allowed(self._manager.data, user, "recordings"), "download": permissions.allowed(self._manager.data, user, "camera_download"),
             "cameras": [{"id": c, "name": self.cams[c]["name"], "live": bool(self.cams[c]["main"]), "zones": self.cams[c]["zones"], "away": now - self.lights.away.get(c, now) > 60, "light": self.lights.of(c)} for c in mine],
+            "alerts": self.alerts.mine(user),
             "wall": self.data["walls"].get(user.id) or {"n": 4, "order": []},
         }
 
@@ -208,6 +227,10 @@ class CameraHub:
     def listen(self, func: Callable[[], None]) -> Callable[[], None]:
         self._listeners.add(func)
         return lambda: self._listeners.discard(func)
+
+    @callback
+    def changed(self) -> None:
+        self._tell()
 
     @callback
     def _tell(self) -> None:
@@ -226,7 +249,7 @@ class CameraHub:
         if len(self._tickets) > MAX_TICKETS:
             self._tickets = {k: v for k, v in self._tickets.items() if v["until"] > now}
         key = secrets.token_urlsafe(32)
-        self._tickets[key] = {"user": user.id, "camera": cam, "until": now + (TICKET_PLAY if "start" in what else TICKET_LIVE), **what}
+        self._tickets[key] = {"user": user.id, "camera": cam, "until": now + (TICKET_PLAY if "start" in what else TICKET_ALERT if "event" in what else TICKET_LIVE), **what}
         return key
 
     async def redeem(self, key: str, once: bool = False) -> dict[str, Any] | None:
@@ -237,7 +260,7 @@ class CameraHub:
         user = await self.hass.auth.async_get_user(t["user"])
         if user is None or not user.is_active:
             return None
-        return t if (self.may_download if t.get("file") else self.may_rewind if "start" in t else self.may)(user, t["camera"]) else None
+        return t if (self.may_download if t.get("file") else self.may_rewind if "start" in t or "event" in t else self.may)(user, t["camera"]) else None
 
     def live(self, user: Any, cam: str, quality: str) -> str | None:
         stream = self.cams[cam]["main" if quality == "main" else "sub"]
@@ -324,6 +347,22 @@ class CameraHub:
         self._owner[eid] = cam
         while len(self._owner) > 5000:
             self._owner.pop(next(iter(self._owner)))
+
+    async def event(self, user: Any, eid: str) -> dict[str, Any]:
+        """One event, for a person who tapped on a message about it."""
+        try:
+            e = model.event(await self.need().json("GET", f"/api/events/{eid}"))
+        except FrigateError as err:
+            if err.code != "refused":
+                raise
+            e = None
+        if not e:  # it may still be going on: then Frigate has not written it yet, but the alert knows it
+            a = next((r for r in self.alerts.recent if r["id"] == eid and r["camera"]), None)
+            e = {"id": eid, "camera": a["camera"], "label": a["label"], "name": a["name"], "start": a["start"], "match": None, "score": None, "end": None, "zones": [], "clip": False, "kept": False} if a else None
+        if not e or not self.may_rewind(user, e["camera"]):
+            raise ValueError("no such event")
+        self._remember(eid, e["camera"])
+        return e
 
     async def event_camera(self, eid: str) -> str | None:
         if eid not in self._owner and self.client:

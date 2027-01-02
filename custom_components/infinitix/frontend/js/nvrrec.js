@@ -17,18 +17,18 @@ export const hm = (app, t) => fmt(app, t, { hour: "2-digit", minute: "2-digit", 
 export const time = (app, t) => fmt(app, t, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
 // ---- what the server knows about a day ----
-export function openRec(app, { cam, at, play = false } = {}) {
+export function openRec(app, { cam, at, play = false, event = null } = {}) {
   const s = S(app), r = R(app), cams = D(app).cameras.map((c) => c.id);
   s.tab = "rec"; s.cam = "";
   const was = r.cam; r.cam = cams.includes(cam) ? cam : cams.includes(r.cam) ? r.cam : cams[0] || "";
   const t = at || r.at || now() - 600, day = dayOf(t), other = was !== r.cam || day.start !== r.day.start || !r.days;
-  r.on = play; r.day = day; r.at = t;
+  r.on = play; r.day = day; r.at = t; clearTimeout(r.soon); r.wait = event && now() - LAG < at + 8 ? event : null;
   if (other) { r.events = []; r.gaps = []; r.motion = []; r.shown = 40; drop(app); }
   if (!r.cal || at) { const d = new Date(t * 1000); r.cal = [d.getFullYear(), d.getMonth()]; }
   r.win = windowAt(t, r.zoom, day); app.render();
   if (!r.cam) return undefined;
   if (was !== r.cam || !r.days) loadDays(app);
-  return loadDay(app).then((ok) => ok && seek(app, r.at));
+  return loadDay(app).then((ok) => ok && (r.wait ? poster(app, r.wait) : seek(app, r.at)));
 }
 async function loadDays(app) {
   const r = R(app), cam = r.cam; r.days = new Set();
@@ -61,9 +61,16 @@ function run(app) {
   const r = R(app), v = r.video; if (!r.on || !v) return;
   v.play()?.catch((e) => { if (e?.name !== "NotAllowedError" || v.muted) return; v.muted = true; v.play().catch(() => { r.on = false; follow(app); }); });   // some phones start a video with sound only on a touch
 }
+/** A moment that is not written yet: its picture first, and the recording by itself as soon as it is there. */
+async function poster(app, e) {
+  const r = R(app); stage(app); r.on = false; say(app, app.t("nm_soon")); follow(app);
+  const again = () => { r.soon = setTimeout(() => { if (r.wait !== e || !here(app)) return; if (now() - LAG > e.start + 3) { r.wait = null; r.stage.style.backgroundImage = ""; openRec(app, { cam: e.camera, at: e.start - 5, play: true }); } else again(); }, 2000); }; again();
+  try { const p = await app._hass.fetchWithAuth(`/api/infinitix/nvr/event/${e.id}?big=1`); if (p.ok && r.wait === e) { const u = URL.createObjectURL(await p.blob()); r.stage.style.backgroundImage = `url("${u}")`; setTimeout(() => URL.revokeObjectURL(u), 120000); } } catch { /* the words stay */ }
+}
 /** Goes to a moment; where nothing was recorded, to the first recording after it. */
 function seek(app, t) {
-  const r = R(app), end = last(r), to = recordedFrom(r.gaps, Math.max(r.day.start, Math.min(t, r.day.end)), end);
+  const r = R(app); if (r.wait) { r.wait = null; r.stage.style.backgroundImage = ""; }
+  const end = last(r), to = recordedFrom(r.gaps, Math.max(r.day.start, Math.min(t, r.day.end)), end);
   if (to === null) { r.on = false; r.at = Math.min(t, r.day.end); drop(app); say(app, app.t(t >= now() - LAG - 5 ? "nr_now" : "nr_nothing")); return follow(app); }
   if (to - t > 2 && r.on) app.toast(app.t("nr_skipped", { t: hm(app, to) }));
   r.at = to; r.win = inside(r, to) ? r.win : windowAt(to, r.zoom, r.day); follow(app);

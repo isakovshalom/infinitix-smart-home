@@ -15,6 +15,7 @@ import { shopWidgetHTML } from "./shopsmart.js";
 import { displayName, addRoomTile, editBanner, roomTools } from "./prefs.js";
 import { bgHTML, editBtn } from "./images.js";
 import { carTileHTML } from "./car.js";
+import { homeCamsHTML } from "./nvrmini.js";
 import { defaultKind } from "./scenes.js";
 import { UNASSIGNED, entitiesOfRoom, favorites, groupEntities, roomName, scenes, visibleEntities, visibleRooms } from "./logic.js";
 
@@ -58,6 +59,7 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
     </div>` : ""}
     ${app._carOn && hero ? carTileHTML(app) : ""}
     ${alertsHTML(app)}
+    ${hero ? homeCamsHTML(app, 0) : ""}
     ${hero ? statusHTML(app, cfg) : ""}
     ${hero || roomsGrid ? `<div class="home-scenes">${quickHTML(app)}</div>` : ""}
     <div class="home-cols">
@@ -68,11 +70,13 @@ export function homeHTML(app, cfg, { hero = true, roomsGrid = true } = {}) {
         ${hero || roomsGrid ? myMusicHTML(app, lazyGrid) : ""}
       </div>
       <div class="home-main">
+        ${hero ? homeCamsHTML(app, 1) : ""}
         ${roomsGrid ? `<h2 class="first">${esc(t("nav_spaces"))}</h2>${spaceSelectHTML(app, allRooms)}
         ${rooms.length ? `<div class="grid room-grid">${rooms.map((r) => roomTile(app, cfg, r)).join("")}${addRoomTile(app)}</div>` : `<div class="empty">${esc(t("no_rooms"))}</div>`}` : ""}
         <h2>${esc(t("favorites"))}</h2>
         ${favs.length ? lazyGrid(app, favs) : `<div class="empty">${esc(t("no_favorites"))}</div>`}
         ${sc.length ? `<h2>${esc(t("scenes"))}</h2>${lazyGrid(app, sc, "scene-rail")}` : ""}
+        ${hero ? homeCamsHTML(app, 2) : ""}
       </div>
     </div>
   </div>`;

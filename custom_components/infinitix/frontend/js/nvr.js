@@ -4,6 +4,8 @@ import { esc, locale } from "./util.js";
 import { LivePlayer } from "./nvrlive.js";
 import { openRec, recHTML, recAct, recMount, recBind, recStop } from "./nvrrec.js";
 import { pastOn, pastAt, pastHTML, pastMount, pastIdle, pastStop, pastAct, pastBind } from "./nvrpast.js";
+import { miniMount, miniPaint, miniStop } from "./nvrmini.js";
+import { takeAlerts } from "./bell.js";
 import { LAYOUTS, KINDS, labelName, lightText, ordered, swapped, pages, pageOf, liveLimit, title } from "./nvrlogic.js";
 
 const FILTERS = ["person", "car", "dog", "cat", "package"];
@@ -19,18 +21,18 @@ export function loadNvr(app) {
   if (!app._nvrOn) { stopNvr(app); app._nvr = null; return; }
   if (app._nvrUnsub) return;
   app._nvrUnsub = () => {};
-  app._hass.connection.subscribeMessage((r) => { const first = !app._nvr, was = app._nvr; app._nvr = r; update(app, first || was.cameras.length !== r.cameras.length || was.online !== r.online || was.enabled !== r.enabled); }, { type: "infinitix/nvr/subscribe" })
+  app._hass.connection.subscribeMessage((r) => { const first = !app._nvr, was = app._nvr; app._nvr = r; takeAlerts(app, r.alerts || [], nameOf); if (first) openLink(app); update(app, first || was.cameras.length !== r.cameras.length || was.online !== r.online || was.enabled !== r.enabled); miniPaint(app); }, { type: "infinitix/nvr/subscribe" })
     .then((u) => { app._nvrUnsub = u; }).catch(() => { app._nvrUnsub = null; });
 }
 export function stopNvr(app) {
   try { app._nvrUnsub?.(); } catch { /* ignore */ }
   app._nvrUnsub = null;
   for (const x of S(app).tiles.values()) x.stop();
-  recStop(app); pastStop(app);
+  recStop(app); pastStop(app); miniStop(app);
 }
 /** A new light repaints only the frames: the videos go on. */
 function update(app, all) {
-  if (app._view.name !== "nvr") return;
+  if (app._view.name !== "nvr") { if (all && !app._loading && !app._modal && !app._drawer && ["home", "system", "systems", "security"].includes(app._view.name)) app.render(); return; }
   if (all && !app._modal && !app._drawer) return app.render();
   for (const c of D(app).cameras) S(app).tiles.get(c.id)?.show(c);
   say(app);
@@ -90,7 +92,7 @@ export function mountNvr(app) {
   const want = box ? box.dataset.nvwall.split(" ").filter(Boolean) : [];
   for (const [id, x] of s.tiles) if (!want.includes(id)) { x.stop(); x.el.remove(); if (!cams.some((c) => c.id === id)) s.tiles.delete(id); }
   if (app._view.name === "nvr") pictures(app);
-  recMount(app);
+  recMount(app); miniMount(app);
   if (!box) { pastMount(app); return; }
   const past = pastOn(app);
   const limit = liveLimit(isPhone(app)), big = !!s.cam;
@@ -227,6 +229,8 @@ export function act(app, what, el) {
   switch (what) {
     case "nv-open": s.cam = ""; s.tab = "live"; return app._go({ name: "nvr" });
     case "nv-cam": if (s.cam || Date.now() - (s.dropped || 0) < 350) return undefined; if (pastOn(app)) return openRec(app, { cam: el.dataset.id, at: pastAt(app), play: true }); s.cam = el.dataset.id; s.sound = false; s.lf = ""; app.render(); return d.rewind ? loadEvents(app) : undefined;
+    case "nv-see": s.tab = "live"; s.cam = el.dataset.id; s.sound = false; s.lf = ""; app._go({ name: "nvr" }); return d.rewind ? loadEvents(app) : undefined;
+    case "nv-go": s.cam = ""; s.tab = el.dataset.tab; app._go({ name: "nvr" }); return s.tab === "rec" ? openRec(app) : s.tab === "events" ? loadEvents(app) : undefined;
     case "nv-wall": s.cam = ""; s.sound = false; s.rows = null; return app.render();
     case "nv-tab": s.tab = el.dataset.tab; app.render(); if (s.tab === "rec") return openRec(app); return s.tab === "events" ? loadEvents(app) : undefined;
     case "nv-n": d.wall = { ...d.wall, n: Number(el.dataset.n) }; s.page = 0; save(app); return app.render();
@@ -237,8 +241,20 @@ export function act(app, what, el) {
     case "nv-cf": s.cf = el.value; app.render(); return loadEvents(app);
     case "nv-lf": s.lf = el.dataset.l; app.render(); return loadEvents(app);
     case "nv-more": return loadEvents(app, true);
-    case "nv-play": { const e = s.rows?.find((x) => x.id === el.dataset.id) || s.rec?.events.find((x) => x.id === el.dataset.id); return e && openRec(app, { cam: e.camera, at: e.start - 5, play: true }); }
+    case "nv-play": { const e = s.rows?.find((x) => x.id === el.dataset.id) || s.rec?.events.find((x) => x.id === el.dataset.id) || s.recent?.find((x) => x.id === el.dataset.id); if (e && app._view.name !== "nvr") app._go({ name: "nvr" }); return e && openRec(app, { cam: e.camera, at: e.start - 5, play: true }); }
   }
   if (what.startsWith("nv-l") && what !== "nv-lf") return pastAct(app, what, el);
   return what.startsWith("nv-r") ? recAct(app, what, el) : undefined;
+}
+
+// ---- a tap on a message of the phone: /infinitix?nvr=<event> ----
+/** Takes the event out of the address, so going back or loading again does not open it once more. */
+export function openLink(app) {
+  const u = new URL(location.href), id = u.searchParams.get("nvr"); if (!id || !app._nvrOn) return;
+  u.searchParams.delete("nvr"); history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+  if (/^[\w.-]{1,80}$/.test(id)) openEvent(app, id);
+}
+export async function openEvent(app, id) {
+  try { const e = await app.callWS({ type: "infinitix/nvr/event", event: id }); S(app).cam = ""; S(app).tab = "rec"; app._go({ name: "nvr" }); return openRec(app, { cam: e.camera, at: e.start - 5, play: true, event: e }); }
+  catch (e) { return app.toast(e?.code === "invalid" || e?.code === "unauthorized" ? app.t("nm_noevent") : errorText(app, e), true); }
 }

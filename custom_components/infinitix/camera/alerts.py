@@ -1,0 +1,176 @@
+"""Messages to phones about what the cameras recognised: a person, a car or a pet, never movement alone, and a camera that went silent.
+
+Every person chooses the kinds, the cameras and the times in "My notifications"; nothing is sent to a person who may not see the
+recordings of that camera.  A tap opens the recording.  The phone fetches the picture from the home itself, with an address that holds a
+random ticket; only the words and that address travel through the notification service of Google or Apple.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+import logging
+import time
+from typing import Any
+
+from homeassistant.util import dt as dt_util
+
+from ..user_notify import async_send, camera_choice, recipients
+from . import model
+
+_LOGGER = logging.getLogger(__name__)
+
+KIND_OF = {"person": "person", "car": "car", "truck": "car", "motorcycle": "car", "bus": "car", "dog": "pet", "cat": "pet"}
+FACE_TIME = 8.0  # seconds that the recognition of a face gets before a person counts as unknown
+OLD = 120  # seconds: what has been there for longer is not news (Frigate repeats it after a break)
+AWAY, SILENT = 60.0, 180.0  # a camera without a picture; the whole server without an answer
+_T = {
+    "he": {"unknown": "אדם לא מוכר", "person": "זוהה אדם", "car": "רכב", "truck": "משאית", "motorcycle": "אופנוע", "bus": "אוטובוס", "dog": "כלב", "cat": "חתול", "off": "המצלמה התנתקה", "server": "שרת המצלמות לא עונה", "channel": "מצלמות"},
+    "en": {"unknown": "Unknown person", "person": "Person", "car": "Car", "truck": "Truck", "motorcycle": "Motorcycle", "bus": "Bus", "dog": "Dog", "cat": "Cat", "off": "Camera disconnected", "server": "The camera server does not answer", "channel": "Cameras"},
+    "ru": {"unknown": "Незнакомый человек", "person": "Человек", "car": "Машина", "truck": "Грузовик", "motorcycle": "Мотоцикл", "bus": "Автобус", "dog": "Собака", "cat": "Кошка", "off": "Камера отключилась", "server": "Сервер камер не отвечает", "channel": "Камеры"},
+}
+
+
+class Watch:
+    """Decides, from Frigate's feed, when something is news.  Pure: gets the time, returns what to tell."""
+
+    def __init__(self) -> None:
+        self.open: dict[str, dict[str, Any]] = {}  # event -> what is known of it
+        self.told_away: set[str] = set()
+
+    def take(self, payload: Any, now: float, faces: bool) -> list[dict[str, Any]]:
+        after = payload.get("after") if isinstance(payload, dict) else None
+        if not isinstance(after, dict) or not (eid := str(after.get("id") or "")):
+            return []
+        what, ended = KIND_OF.get(str(after.get("label"))), payload.get("type") == "end" or bool(after.get("end_time"))
+        e = self.open.get(eid)
+        if e is None:
+            if what is None or ended and payload.get("type") != "end":
+                return []
+            start, seen = float(after.get("start_time") or 0), float(after.get("frame_time") or after.get("start_time") or 0)
+            e = self.open[eid] = {"id": eid, "camera": str(after.get("camera") or ""), "label": str(after["label"]), "what": what, "start": start, "name": "", "since": now, "told": "", "moved": False, "old": seen - start > OLD}
+        e["moved"] = e["moved"] or int(after.get("position_changes") or 0) > 0  # a parked car never moved
+        e["real"] = not after.get("false_positive")
+        e["name"] = model.label_of(after.get("sub_label"))[0][:60] or e["name"]
+        out = self._judge(e, now, faces, ended)
+        if ended:
+            self.open.pop(eid, None)
+        return out
+
+    def wait(self, now: float, faces: bool) -> list[dict[str, Any]]:
+        """Called every few seconds: people whose face was not recognised in time."""
+        for eid in [k for k, e in self.open.items() if now - e["since"] > 3600]:
+            self.open.pop(eid)
+        return [x for e in list(self.open.values()) for x in self._judge(e, now, faces, False)]
+
+    @staticmethod
+    def _judge(e: dict[str, Any], now: float, faces: bool, ended: bool) -> list[dict[str, Any]]:
+        if e["old"] or not e["moved"] or not e["real"]:
+            return []
+        if e["what"] != "person":
+            kind = e["what"]
+        elif e["name"]:
+            kind = "known"
+        elif not faces or ended or now - e["since"] >= FACE_TIME:
+            kind = "unknown"
+        else:
+            return []
+        if e["told"] and not (e["told"] == "unknown" and kind == "known"):  # a name that came late corrects the first message
+            return []
+        again, e["told"] = bool(e["told"]), kind
+        return [{"id": e["id"], "camera": e["camera"], "label": e["label"], "name": e["name"], "start": e["start"], "kind": kind, "again": again}]
+
+    def gone(self, away: dict[str, float], now: float) -> list[str]:
+        """Cameras that lost their picture a while ago and of which nobody was told yet."""
+        self.told_away &= set(away)
+        new = [c for c, since in away.items() if now - since > AWAY and c not in self.told_away]
+        self.told_away.update(new)
+        return new
+
+
+class Alerts:
+    def __init__(self, hub: Any, manager: Any) -> None:
+        self._hub, self._manager = hub, manager
+        self.watch = Watch()
+        self.recent: deque[dict[str, Any]] = deque(maxlen=60)  # for the bell in the app
+        self._got: dict[str, set[str]] = {}  # event -> who was told that it is somebody unknown
+        self._down: float | None = None
+        self._told_down = False
+
+    def fresh(self) -> None:
+        """After a break nothing from before is believed."""
+        self.watch.open.clear()
+        self._down, self._told_down = None, False
+
+    async def feed(self, payload: Any) -> None:
+        for news in self.watch.take(payload, time.monotonic(), self._hub.faces):
+            await self.tell(news)
+
+    async def tick(self) -> None:
+        """Every few seconds, connected or not."""
+        hub, now = self._hub, time.monotonic()
+        if hub.online:
+            self._down = None
+            for news in self.watch.wait(now, hub.faces):
+                await self.tell(news)
+            for cam in self.watch.gone(hub.lights.away, now):
+                if cam in hub.cams:
+                    await self.tell({"id": f"off-{cam}-{int(time.time())}", "camera": cam, "label": "", "name": "", "start": time.time(), "kind": "off", "again": False})
+            return
+        self._down = self._down or now
+        if hub.cams and not self._told_down and now - self._down > SILENT:
+            self._told_down = True
+            await self.tell({"id": f"off--{int(time.time())}", "camera": "", "label": "", "name": "", "start": time.time(), "kind": "off", "again": False})
+
+    def words(self, news: dict[str, Any], lang: str) -> tuple[str, str]:
+        t = _T.get(lang, _T["en"])
+        at = dt_util.as_local(dt_util.utc_from_timestamp(news["start"])).strftime("%H:%M")
+        if news["kind"] == "off":
+            return (t["off"] if news["camera"] else t["server"]), f"{self._hub.cams[news['camera']]['name']}, {at}" if news["camera"] else at
+        who = news["name"] if news["kind"] == "known" else t["unknown" if self._hub.faces else "person"] if news["kind"] == "unknown" else t.get(news["label"], news["label"])
+        return who, f"{self._hub.cams[news['camera']]['name']}, {at}"
+
+    async def tell(self, news: dict[str, Any]) -> None:
+        hub, data = self._hub, self._manager.data
+        cam, kind = news["camera"], news["kind"]
+        if cam and cam not in hub.cams:
+            return
+        wanted: set[str] = set()
+        title, text = self.words(news, data.get("home", {}).get("language", "he"))
+        for uid, conf in list((data.get("user_notify") or {}).items()):
+            if not conf.get("categories", {}).get("nvr"):
+                continue
+            choice = camera_choice(conf)
+            corrected = news["again"] and uid in self._got.get(news["id"], ())
+            if not corrected and (kind not in choice["kinds"] or (cam and choice["cameras"] is not None and cam not in choice["cameras"])):
+                continue
+            user = await hub.hass.auth.async_get_user(uid)
+            if user is None or not user.is_active or not (hub.may_rewind(user, cam) if cam else user.is_admin):
+                continue
+            wanted.add(uid)
+            # the correction of a message goes out at once: it takes the place of the first one
+            phones = recipients(hub.hass, data, "nvr", only={uid}, urgent=corrected, scope=cam)
+            if not phones:
+                continue
+            extra: dict[str, Any] = {"tag": f"infinitix_nvr_{news['id']}", "group": "infinitix_cameras", "channel": _T.get(data.get("home", {}).get("language", "he"), _T["en"])["channel"], "importance": "high", "ttl": 0, "priority": "high"}
+            if kind != "off":
+                extra |= {"clickAction": f"/infinitix?nvr={news['id']}", "url": f"/infinitix?nvr={news['id']}"}
+                if choice["picture"]:
+                    url = f"/api/infinitix/nvr/alert/{hub.ticket(user, cam, event=news['id'])}/alert.jpg"
+                    extra |= {"image": url, "attachment": {"url": url, "content-type": "jpeg"}}
+            hub.hass.async_create_task(async_send(hub.hass, phones, {"title": title, "message": text, "data": extra}, "nvr"))
+        if kind == "unknown" and wanted:
+            self._got[news["id"]] = wanted
+            while len(self._got) > 200:
+                self._got.pop(next(iter(self._got)))
+        if wanted:
+            was = next((r for r in self.recent if r["id"] == news["id"]), None)
+            if was:
+                self.recent.remove(was)
+                wanted |= was["users"]
+            self.recent.append({"id": news["id"], "camera": cam, "kind": kind, "label": news["label"], "name": news["name"], "start": news["start"], "at": time.time(), "users": wanted})
+            hub.changed()
+
+    def mine(self, user: Any) -> list[dict[str, Any]]:
+        """What the bell of this person shows."""
+        rows = [r for r in self.recent if user.id in r["users"] and (not r["camera"] or self._hub.may_rewind(user, r["camera"]))]
+        return [{k: v for k, v in r.items() if k != "users"} for r in rows[-20:]]

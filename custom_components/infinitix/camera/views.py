@@ -75,6 +75,22 @@ class EventPictureView(HomeAssistantView):
         return await _relay(request, hub, f"/api/events/{event}/{'snapshot' if request.query.get('big') else 'thumbnail'}.jpg", "private, max-age=300")
 
 
+class AlertPictureView(HomeAssistantView):
+    """The picture of a message on a phone: the best one so far, for a quarter of an hour."""
+
+    url = "/api/infinitix/nvr/alert/{ticket}/alert.jpg"
+    name = "api:infinitix:nvr:alert"
+    requires_auth = False
+
+    async def get(self, request: web.Request, ticket: str) -> web.StreamResponse:
+        hub = _hub(request)
+        t = await hub.redeem(ticket) if hub else None
+        if t is None or not EVENT.match(str(t.get("event") or "")):
+            return web.Response(status=404)
+        out = await _relay(request, hub, f"/api/events/{t['event']}/snapshot.jpg", "no-store", params={"height": "720", "bbox": "0"})
+        return out if out.status == 200 else await _relay(request, hub, f"/api/events/{t['event']}/thumbnail.jpg", "no-store")
+
+
 class PlayView(HomeAssistantView):
     """A recording.  The address holds a random ticket, because a player cannot sign in."""
 
@@ -150,4 +166,4 @@ class LiveView(HomeAssistantView):
         return down
 
 
-VIEWS = (CameraPictureView, EventPictureView, PlayView, LiveView)
+VIEWS = (CameraPictureView, EventPictureView, AlertPictureView, PlayView, LiveView)

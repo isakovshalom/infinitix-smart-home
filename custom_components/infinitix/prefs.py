@@ -39,6 +39,13 @@ def _int(v: Any, lo: int, hi: int, default: int | None) -> int | None:
     return max(lo, min(hi, int(v)))
 
 
+def _cams(raw: Any) -> dict[str, Any]:
+    """The camera card on the home screen: which cameras (at most four), one large or several, its width and its place."""
+    raw = raw if isinstance(raw, dict) else {}
+    ids = [c for c in _ids(raw.get("ids")) if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", c)]
+    return {"on": raw.get("on") is True, "ids": ids[:4], "shape": "one" if raw.get("shape") == "one" else "grid", "size": raw.get("size") if raw.get("size") in SIZES else "m", "pos": _int(raw.get("pos"), 0, 2, 0)}
+
+
 def valid(raw: Any) -> dict[str, Any]:
     """Clean copy of what a client sent; anything unknown or malformed is dropped (never trusted)."""
     raw = raw if isinstance(raw, dict) else {}
@@ -76,6 +83,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "big": raw.get("big") is True,
         "name": _text(raw.get("name"), 30),
         "layout": {"order": _ids(layout.get("order")), "hidden": _ids(layout.get("hidden")), "size": dict(list(sizes.items())[:MAX_LIST]), "names": dict(list(names.items())[:MAX_LIST])},
+        "cams": _cams(raw.get("cams")),
         "rooms": rooms[:MAX_ROOMS],
         "scenes": scenes[:MAX_SCENES],
     }

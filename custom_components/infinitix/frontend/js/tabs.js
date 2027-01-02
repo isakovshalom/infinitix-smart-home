@@ -1,6 +1,7 @@
 // The phone's fixed bottom bar and the four screens behind it: Home, Systems, Spaces, Scenarios, Secretary, More.
 // Five buttons that never change with the number of rooms.  Tablet / desktop / kiosk keep their own navigation.
 
+import { camsHere, securityCamsHTML } from "./nvrmini.js";
 import { esc } from "./util.js";
 import { icon } from "./cards.js";
 import { addRoomTile } from "./prefs.js";
@@ -59,7 +60,7 @@ export function securityPageHTML(app, cfg) {
   const groups = groupEntities(items);
   const cams = items.some((e) => e.pref.card === "camera");
   return `<div class="page">${head(t, t("nav_security"))}${spaceSelectHTML(app, rooms)}${cams ? `<p><button class="btn" data-act="cc-open">${esc(t("cc_title"))}</button></p>` : ""}
-    ${groups.length ? groups.map((g) => `<h2>${esc(t(`g_${g.group}`))}</h2>${lazyGrid(app, g.items)}`).join("") : `<div class="empty">${esc(t("nav_security_empty"))}</div>`}</div>`;
+    ${securityCamsHTML(app)}${groups.length ? groups.map((g) => `<h2>${esc(t(`g_${g.group}`))}</h2>${lazyGrid(app, g.items)}`).join("") : camsHere(app).length ? "" : `<div class="empty">${esc(t("nav_security_empty"))}</div>`}</div>`;
 }
 
 export function morePageHTML(app) {

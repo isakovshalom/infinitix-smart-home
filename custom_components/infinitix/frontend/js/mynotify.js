@@ -34,6 +34,18 @@ async function load(app) {
   if (app._view.name === "mynotify") app.render();
 }
 
+const KINDS = ["unknown", "known", "car", "pet", "off"];
+/** Under "Cameras": what to tell about, from which cameras, with or without a picture. */
+function camerasBlock(app, row) {
+  const { t } = app, uid = esc(row.user_id), n = row.nvr, all = n.cameras === null, a = (f, v = "") => `data-act="mn-nvr" data-uid="${uid}" data-field="${f}" data-v="${esc(v)}"`;
+  if (!row.nvr_cameras.length) return `<p class="note" style="margin-inline-start:34px">${esc(t("nm_nocams"))}</p>`;
+  return `<div class="mn-rule" style="margin-inline-start:34px;margin-block-end:10px;display:grid;gap:6px"><b>${esc(t("nm_kinds"))}</b>
+    ${KINDS.map((k) => `<label class="row" style="min-height:44px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" class="chk" ${a("kind", k)} ${n.kinds.includes(k) ? "checked" : ""}><span>${esc(t(`nm_k_${k}`))}<br><span class="muted small">${esc(t(k === "unknown" && !row.nvr_faces ? "nm_k_noface" : `nm_k_${k}_d`))}</span></span></label>`).join("")}
+    <p class="muted small">${esc(t("nm_nomotion"))}</p><b>${esc(t("nm_from"))}</b>
+    <div class="row" style="flex-wrap:wrap;gap:6px"><label class="chip"><input type="checkbox" ${a("all")} ${all ? "checked" : ""}> ${esc(t("nv_allcams"))}</label>${all ? "" : row.nvr_cameras.map((c) => `<label class="chip"><input type="checkbox" ${a("cam", c.id)} ${n.cameras.includes(c.id) ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}</div>
+    <label class="row" style="min-height:44px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" class="chk" ${a("picture")} ${n.picture ? "checked" : ""}><span>${esc(t("nm_pic"))}<br><span class="muted small">${esc(t("nm_pic_d"))}</span></span></label></div>`;
+}
+
 const COOL = [0, 1, 5, 15, 30, 60, 180];
 const MODES = ["always", "schedule", "armed", "away"];
 
@@ -45,7 +57,7 @@ function rulesBlock(app, row, c) {
       <div class="row" style="flex-wrap:wrap;gap:4px" role="group" aria-label="${esc(t("mn_days"))}">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<label class="chip"><input type="checkbox" ${attrs("day")} data-day="${d}" ${r.days.includes(d) ? "checked" : ""}> ${esc(t(`mn_day${d}`))}</label>`).join("")}</div>` : "";
   return `<div class="mn-rule" style="margin-inline-start:34px;margin-block-end:10px;display:grid;gap:6px">
     <label>${esc(t("mn_when"))} <select ${attrs("mode")}>${MODES.map((m) => `<option value="${m}" ${r.mode === m ? "selected" : ""}>${esc(t(`mn_mode_${m}`))}</option>`).join("")}</select></label>${schedule}
-    <label>${esc(t("mn_cool"))} <select ${attrs("cooldown")}>${COOL.map((m) => `<option value="${m}" ${r.cooldown === m ? "selected" : ""}>${esc(m === 0 ? t("mn_cool_0") : t("mn_cool_n", { n: m }))}</option>`).join("")}</select></label></div>`;
+    <label>${esc(t(c === "nvr" ? "nm_cool" : "mn_cool"))} <select ${attrs("cooldown")}>${COOL.map((m) => `<option value="${m}" ${r.cooldown === m ? "selected" : ""}>${esc(m === 0 ? t("mn_cool_0") : t("mn_cool_n", { n: m }))}</option>`).join("")}</select></label></div>`;
 }
 
 function person(app, row, mine) {
@@ -55,8 +67,8 @@ function person(app, row, mine) {
     <h3>${esc(t("mn_phones"))}</h3>
     ${row.phones.length ? `<ul class="plain">${row.phones.map((p) => `<li>📱 ${esc(p.name)} <span class="muted small" dir="ltr">${esc(p.service)}</span></li>`).join("")}</ul>` : `<p class="note">${esc(mine ? t("mn_no_phone") : t("mn_no_phone_other"))}</p>`}
     <h3>${esc(t("mn_cats"))}</h3>
-    ${CATS.map((c) => `<label class="row" style="min-height:44px;align-items:flex-start"><input type="checkbox" class="chk" data-act="mn-cat" data-uid="${esc(uid)}" data-cat="${c}" ${row.categories[c] ? "checked" : ""} ${s.busy === uid ? "disabled" : ""}>
-      <span><b>${esc(t(`pu_cat_${c === "shopping" ? "shopping" : c}`))}</b><br><span class="muted small">${esc(t(`pu_cat_${c}_d`))}</span></span></label>${row.categories[c] && c !== "smoke" && c !== "leak" ? rulesBlock(app, row, c) : ""}`).join("")}
+    ${CATS.flatMap((c) => (c === "camera" && row.nvr ? ["nvr", c] : [c])).map((c) => `<label class="row" style="min-height:44px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" class="chk" data-act="mn-cat" data-uid="${esc(uid)}" data-cat="${c}" ${row.categories[c] ? "checked" : ""} ${s.busy === uid ? "disabled" : ""}>
+      <span><b>${esc(t(`pu_cat_${c === "shopping" ? "shopping" : c}`))}</b><br><span class="muted small">${esc(t(`pu_cat_${c}_d`))}</span></span></label>${row.categories[c] && c !== "smoke" && c !== "leak" ? `${c === "nvr" ? camerasBlock(app, row) : ""}${rulesBlock(app, row, c)}` : ""}`).join("")}
     <p class="muted small">${esc(t("mn_urgent"))}</p>
     <div class="row"><button class="btn" data-act="mn-test" data-uid="${esc(uid)}" ${row.phones.length && s.busy !== uid ? "" : "disabled"}>${esc(t("mn_test"))}</button></div>${msg}</div>`;
 }
@@ -100,6 +112,13 @@ export async function myNotifyAct(app, act, el) {
       row.categories = r.categories; s.error = null;
     } catch (err) { row.categories[el.dataset.cat] = prev; s.error = err?.message || String(err); }
     s.busy = null; return app.render();
+  }
+  if (act === "mn-nvr") {
+    const f = el.dataset.field, v = el.dataset.v, n = { ...row.nvr }, flip = (list) => (el.checked ? [...new Set([...list, v])] : list.filter((x) => x !== v));
+    if (f === "kind") n.kinds = flip(n.kinds); else if (f === "picture") n.picture = el.checked; else if (f === "all") n.cameras = el.checked ? null : row.nvr_cameras.map((c) => c.id); else n.cameras = flip(n.cameras);
+    const prev = row.nvr; row.nvr = n; app.render();
+    try { row.nvr = (await app.callWS({ type: "infinitix/user_notify/set", ...(uid === d.me.user_id ? {} : { user_id: uid }), nvr: n })).nvr; s.error = null; } catch (err) { row.nvr = prev; s.error = err?.message || String(err); }
+    return app.render();
   }
   if (act === "mn-rule") {
     const cat = el.dataset.cat, cur = { ...(row.rules?.[cat] || { mode: "always", from: "22:00", to: "07:00", days: [0, 1, 2, 3, 4, 5, 6], cooldown: 0 }) }, f = el.dataset.field;

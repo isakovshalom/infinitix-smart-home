@@ -3,6 +3,17 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.72.0
+
+- Cameras in Systems > Security: small pictures with their coloured lights, buttons to live, recordings and events, and what was seen recently. What was on that page stays.
+- Cameras on the home screen: in "edit home screen" every person can add a camera card, one large camera or up to four, in three widths and three places. It shows pictures that are renewed every few seconds, not video; a tap opens live. Each person has a card of their own.
+- Camera alerts in "My notifications", off until switched on: unknown person, known person with the name, vehicle, pet, and a camera that is disconnected. Motion alone sends nothing, and neither does a parked car. Each person chooses kinds, cameras, hours and the pause between alerts of one camera.
+- An alert comes with a picture, and a tap opens the recording of that moment. When the recording is not written yet, the picture is shown and the recording starts by itself.
+- A person gets about eight seconds to be recognised before "unknown person" is sent; a name that comes later replaces that alert.
+- Camera alerts are in the bell of the app too, with a button to the recording.
+- Alerts reach only people who may see the recordings of that camera. The phone gets the picture straight from the home, with an address that holds for 15 minutes.
+- The older alert type "Cameras" is now called "Motion sensors", because that is what it is.
+
 ## 0.71.0
 
 - INFINITIX CAMERA: a timeline under the live pictures, one for all cameras on the screen. Dragging it shows a light preview of that moment in every picture; letting go plays the recordings in the same places, all at the same time. "Back to live" returns to live.

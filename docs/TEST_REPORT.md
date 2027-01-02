@@ -1,3 +1,9 @@
+## 0.72.0
+
+**Verified:** Python 377 and JS 176 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and its real Mobile App integration: a registered stand-in phone received an unknown person, a known person and a car, each with text, picture address and link; opening that link, with the app closed and open, played the recording; a fresh event showed its picture and the recording started by itself; the bell listed the three and opened one; the camera card was added, widened and moved; the security page; desktop and phone width; no errors in the console. The tests cover parked cars, events from before a break, late names, the pause per camera, people without permission and a picture address after permission was taken away. In the source of the Android app, a relative picture address is loaded from the home with the sign-in of the phone.
+
+**Not verified:** a real phone (how the alert looks, the picture, the tap), iPhone, a real Frigate server, a camera that is really disconnected, how often faces are recognised within eight seconds, Russian on screen. The owner reported that 0.71.0 works on his system.
+
 ## 0.71.0
 
 **Verified:** Python 370 and JS 175 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server, eight cameras and generated video: dragging moved the previews of all cameras together; after letting go four recordings played at the same moment; pause, ten seconds on, previous event, keyboard, the day before, the newest minute, back to live with all eight live again, opening one camera at that moment; at desktop and phone width, without errors in the console. The addresses and answers for previews follow the source of Frigate 0.18.4. The tests cover who may see previews and that a preview address stops when a camera is taken away.

@@ -49,7 +49,7 @@ import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityP
 import { carPageHTML, carAct, loadCar, stopCar } from "./car.js";
 import { carSettingsHTML, carSettingsAct } from "./carsettings.js";
 import { CAR_CSS } from "./carstyles.js";
-import { nvrPageHTML, act as nvrAct, loadNvr, stopNvr, mountNvr, bindNvr } from "./nvr.js";
+import { nvrPageHTML, act as nvrAct, loadNvr, stopNvr, mountNvr, bindNvr, openLink } from "./nvr.js";
 import { nvrSettingsHTML, nvrSettingsAct, nvrInput } from "./nvrset.js";
 import { NVR_CSS } from "./nvrstyles.js";
 import { sheetHTML, fillSheet, sheetAct, onKey, loadLog, lastEventText } from "./sheets.js";
@@ -124,8 +124,10 @@ export class InfinitixPanel extends HTMLElement {
     this._langAttrs(); // attributes must not be set in the constructor (custom element rules)
     this._onResize = () => { this._fitDock(); clearTimeout(this._rz); this._rz = setTimeout(() => { if (!this._loading && this._curMode && this._mode() !== this._curMode) this.render(); }, 150); };
     window.addEventListener("resize", this._onResize);
-    this._onVis = () => { if (!this._loading && this._view.name === "nvr") mountNvr(this); if (!document.hidden && this._cfg && !this._loading) loadLists(this, true); }; // back from Home Assistant's own pages: refresh the lists
+    this._onVis = () => { if (!this._loading) mountNvr(this); if (!document.hidden && this._cfg && !this._loading) loadLists(this, true); }; // back from Home Assistant's own pages: refresh the lists
     document.addEventListener("visibilitychange", this._onVis);
+    this._onLink = () => { if (!this._loading && this._nvr) openLink(this); };   // a tap on a message while the app is open
+    window.addEventListener("location-changed", this._onLink); window.addEventListener("popstate", this._onLink); this._onLink();
     this._onDocKey = (e) => { if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); } }; // focus may have left the window after a re-render
     document.addEventListener("keydown", this._onDocKey);
     this._watchLongTasks();
@@ -151,7 +153,7 @@ export class InfinitixPanel extends HTMLElement {
   disconnectedCallback() {
     this._unpaintBehind();
     clearInterval(this._clock); clearInterval(this._camTimer);
-    window.removeEventListener("resize", this._onResize); document.removeEventListener("keydown", this._onDocKey); document.removeEventListener("visibilitychange", this._onVis); clearTimeout(this._rz);
+    window.removeEventListener("resize", this._onResize); document.removeEventListener("keydown", this._onDocKey); document.removeEventListener("visibilitychange", this._onVis); window.removeEventListener("location-changed", this._onLink); window.removeEventListener("popstate", this._onLink); clearTimeout(this._rz);
     try { this._unsubRegistry?.(); } catch { /* ignore */ }
     try { this._unsubShop?.(); } catch { /* ignore */ }
     this._unsubShop = null;

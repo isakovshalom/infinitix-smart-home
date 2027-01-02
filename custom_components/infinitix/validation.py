@@ -201,7 +201,7 @@ def validate_user_notify(raw: Any) -> dict[str, dict[str, Any]]:
     """{HA user id: {"categories": {cat: bool}, "rules": {cat: {mode, from, to, days, cooldown}}}}."""
     import re
 
-    from .user_notify import CATEGORIES, COOLDOWNS, DEFAULT_RULE, RULE_MODES
+    from .user_notify import CAMERA_KINDS, CATEGORIES, COOLDOWNS, DEFAULT_CAMERAS, RULE_MODES, default_rule
 
     if raw is None:
         return {}
@@ -218,7 +218,7 @@ def validate_user_notify(raw: Any) -> dict[str, dict[str, Any]]:
         for cat, rule in rules.items():
             if not isinstance(rule, dict):
                 raise ConfigError("a notification rule must be an object")
-            merged = {**DEFAULT_RULE, **rule}
+            merged = {**default_rule(cat), **rule}
             days = merged["days"]
             if (
                 merged["mode"] not in RULE_MODES
@@ -230,6 +230,16 @@ def validate_user_notify(raw: Any) -> dict[str, dict[str, Any]]:
                 raise ConfigError("invalid notification rule")
             clean_rules[cat] = {"mode": merged["mode"], "from": merged["from"], "to": merged["to"], "days": sorted(set(days)), "cooldown": merged["cooldown"]}
         out[user_id] = {"categories": {c: bool(cats.get(c, False)) for c in CATEGORIES}, "rules": clean_rules}
+        if (nvr := conf.get("nvr")) is not None:
+            merged = {**DEFAULT_CAMERAS, **nvr} if isinstance(nvr, dict) else {}
+            kinds, cams = merged.get("kinds"), merged.get("cameras")
+            if (
+                set(merged) != set(DEFAULT_CAMERAS) or not isinstance(merged["picture"], bool)
+                or not isinstance(kinds, list) or any(k not in CAMERA_KINDS for k in kinds)
+                or not (cams is None or isinstance(cams, list) and len(cams) <= 64 and all(isinstance(c, str) and re.match(r"^[A-Za-z0-9_-]{1,64}$", c) for c in cams))
+            ):
+                raise ConfigError("invalid choice of camera alerts")
+            out[user_id]["nvr"] = {"kinds": [k for k in CAMERA_KINDS if k in kinds], "cameras": cams if cams is None else sorted(set(cams)), "picture": merged["picture"]}
     return out
 
 

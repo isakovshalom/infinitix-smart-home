@@ -6,8 +6,9 @@ import { esc } from "./util.js";
 import { icon } from "./cards.js";
 import { iconPicker, ICONS } from "./icongrid.js";
 import { UNASSIGNED, roomName, visibleEntities } from "./logic.js";
+import { camsHere, changeCams } from "./nvrmini.js";
 
-export const EMPTY = () => ({ template: null, anim: "full", compact: false, csize: "m", dens: "auto", radius: null, shadow: null, fs: 100, hc: false, big: false, name: "", layout: { order: [], hidden: [], size: {}, names: {} }, rooms: [], scenes: [] });
+export const EMPTY = () => ({ template: null, anim: "full", compact: false, csize: "m", dens: "auto", radius: null, shadow: null, fs: 100, hc: false, big: false, name: "", layout: { order: [], hidden: [], size: {}, names: {} }, cams: { on: false, ids: [], shape: "grid", size: "m", pos: 0 }, rooms: [], scenes: [] });
 const SIZES = ["m", "l", "s"];
 
 export async function loadPrefs(app) {
@@ -136,6 +137,10 @@ export async function editAct(app, act, el) {
   if (act === "ed-reset-all") {
     const ok = await app._confirm(app.t("dz_reset_q"));
     return ok.ok ? savePrefs(app, (n) => { const rooms = n.rooms; Object.assign(n, EMPTY()); n.rooms = rooms; }) : undefined;
+  }
+  if (act === "ed-cams") {
+    const next = changeCams(camsHere(app), p.cams || EMPTY().cams, el.dataset.k, el.dataset.v, el.checked);
+    return next ? savePrefs(app, (n) => { n.cams = next; }) : app.toast(app.t("nm_max"));
   }
   if (act === "ed-room") return openRoomModal(app, id || null);
   if (act === "ed-reset") {

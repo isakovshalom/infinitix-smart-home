@@ -88,3 +88,19 @@ test("near this moment the line under the live wall ends just after it", async (
   assert.deepEqual(pastWindow(600, 21600, day, 600), { from: 0, to: 21600 });   // just after midnight
   assert.deepEqual(pastWindow(50000, 86400, day, 50000), { from: 0, to: 86400 });
 });
+
+test("the camera card of the home screen: one to four cameras, and a choice that always shows something", async () => {
+  const { changeCams, alertText } = await import("../../custom_components/infinitix/frontend/js/nvrmini.js");
+  const cams = ["a", "b", "c", "d", "e"].map((id) => ({ id })), p = { on: true, ids: [], shape: "grid", size: "m", pos: 0 };
+  assert.deepEqual(changeCams(cams, p, "id", "b").ids, ["a", "c", "d"]);   // nothing was chosen yet: the first four were shown
+  assert.equal(changeCams(cams, { ...p, ids: ["a", "b", "c", "d"] }, "id", "e"), null);
+  assert.equal(changeCams(cams, { ...p, ids: ["a"] }, "id", "a"), null);
+  assert.deepEqual(changeCams(cams, { ...p, ids: ["gone", "a"] }, "id", "e").ids, ["a", "e"]);
+  assert.equal(changeCams(cams, { ...p, shape: "one", ids: ["a", "b"] }, "id", "e").ids[0], "e");
+  assert.equal(changeCams(cams, p, "on", "", false).on, false);
+  assert.equal(changeCams(cams, p, "pos", "2").pos, 2);
+  const t = (k) => k;
+  assert.equal(alertText(t, { kind: "unknown", label: "person", camera: "x" }, "Gate"), "nm_unknown, Gate");
+  assert.equal(alertText(t, { kind: "known", name: "Shalom", label: "person", camera: "x" }, "Gate"), "Shalom, Gate");
+  assert.equal(alertText(t, { kind: "off", camera: "", label: "" }, ""), "nv_down");
+});

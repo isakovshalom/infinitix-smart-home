@@ -94,6 +94,12 @@ def commands(require_perm, require_tech, note) -> list:
     async def ws_nvr_events(hub, user, msg) -> Any:
         return await hub.events(user, msg)
 
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/event", vol.Required("event"): vol.Match(r"^[\w.-]{1,80}$")})
+    @require_perm("recordings")
+    @answering
+    async def ws_nvr_event(hub, user, msg) -> Any:
+        return await hub.event(user, msg["event"])
+
     @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/play", vol.Required("camera"): CAMERA, vol.Required("start"): WHEN, vol.Required("end"): WHEN})
     @require_perm("recordings")
     @answering
@@ -203,4 +209,4 @@ def commands(require_perm, require_tech, note) -> list:
             await hub.async_set_detection(cam, msg.get("face"), msg.get("objects"))
         return {**await hub.async_detection(cam), "restart": hub.restart}
 
-    return [ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]
+    return [ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]

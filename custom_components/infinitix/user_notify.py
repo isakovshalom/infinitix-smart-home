@@ -23,8 +23,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-CATEGORIES = ("alarm", "camera", "smoke", "leak", "door", "shopping", "energy", "car")
-DEFAULT_CATEGORIES = {"alarm": False, "camera": False, "smoke": False, "leak": False, "door": False, "shopping": False, "energy": False, "car": False}
+CATEGORIES = ("alarm", "camera", "smoke", "leak", "door", "shopping", "energy", "car", "nvr")
+DEFAULT_CATEGORIES = {"alarm": False, "camera": False, "smoke": False, "leak": False, "door": False, "shopping": False, "energy": False, "car": False, "nvr": False}
 
 
 def phones_of(hass: HomeAssistant, user_id: str) -> list[dict[str, str]]:
@@ -47,6 +47,19 @@ COOLDOWNS = (0, 1, 5, 15, 30, 60, 180)  # minutes between two alerts of one type
 DEFAULT_RULE = {"mode": "always", "from": "22:00", "to": "07:00", "days": [0, 1, 2, 3, 4, 5, 6], "cooldown": 0}
 
 
+# cameras (camera/alerts.py): what to tell about, from which cameras (None: all that the person may see), and whether with a picture
+CAMERA_KINDS = ("unknown", "known", "car", "pet", "off")
+DEFAULT_CAMERAS: dict[str, Any] = {"kinds": ["unknown", "off"], "cameras": None, "picture": True}
+
+
+def default_rule(category: str) -> dict[str, Any]:
+    return {**DEFAULT_RULE, "cooldown": 5} if category == "nvr" else dict(DEFAULT_RULE)
+
+
+def camera_choice(conf: dict[str, Any] | None) -> dict[str, Any]:
+    return {**DEFAULT_CAMERAS, **((conf or {}).get("nvr") or {})}
+
+
 def prefs_of(data: dict[str, Any], user_id: str) -> dict[str, bool]:
     saved = (data.get("user_notify") or {}).get(user_id, {}).get("categories", {})
     return {c: bool(saved.get(c, DEFAULT_CATEGORIES[c])) for c in CATEGORIES}
@@ -54,7 +67,7 @@ def prefs_of(data: dict[str, Any], user_id: str) -> dict[str, bool]:
 
 def rules_of(data: dict[str, Any], user_id: str) -> dict[str, dict[str, Any]]:
     saved = (data.get("user_notify") or {}).get(user_id, {}).get("rules", {})
-    return {c: {**DEFAULT_RULE, **(saved.get(c) or {})} for c in CATEGORIES}
+    return {c: {**default_rule(c), **(saved.get(c) or {})} for c in CATEGORIES}
 
 
 def _minutes(hhmm: str) -> int:
@@ -91,10 +104,11 @@ def recipients(
     exclude_user: str | None = None,
     urgent: bool = False,
     only: set[str] | None = None,
+    scope: str = "",
 ) -> list[str]:
     """notify.<service> names of every phone whose owner switched ``category`` on and whose own rule allows it now.
 
-    ``only``: nobody but these people.  ``urgent`` alerts (alarm going off, smoke, leak) ignore schedules, conditions and pauses.
+    ``only``: nobody but these people.  ``scope``: the pause between alerts counts for each of these by itself (a camera).  ``urgent`` alerts (alarm going off, smoke, leak) ignore schedules, conditions and pauses.
     """
     out: list[str] = []
     now = dt_util.now()
@@ -103,10 +117,10 @@ def recipients(
         if user_id == exclude_user or (only is not None and user_id not in only) or not conf.get("categories", {}).get(category):
             continue
         if not urgent:
-            rule = {**DEFAULT_RULE, **((conf.get("rules") or {}).get(category) or {})}
+            rule = {**default_rule(category), **((conf.get("rules") or {}).get(category) or {})}
             if not rule_allows(hass, rule, now):
                 continue
-            key, gap = (user_id, category), int(rule.get("cooldown", 0)) * 60
+            key, gap = (user_id, f"{category}:{scope}" if scope else category), int(rule.get("cooldown", 0)) * 60
             if gap and time.monotonic() - last.get(key, -1e9) < gap:
                 continue
             last[key] = time.monotonic()
