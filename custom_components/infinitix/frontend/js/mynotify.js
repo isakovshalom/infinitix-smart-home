@@ -5,6 +5,7 @@
 
 import { L, defaultEid } from "./lists.js";
 import { esc } from "./util.js";
+import { camChoice, camMode } from "./nvrlogic.js";
 
 const CATS = ["alarm", "camera", "smoke", "leak", "door", "shopping", "energy", "car"];
 const fresh = () => ({ data: null, loading: false, error: null, result: {}, busy: null });
@@ -37,13 +38,24 @@ async function load(app) {
 const KINDS = ["unknown", "known", "car", "pet", "off", "norec", "disk"];
 /** Under "Cameras": what to tell about, from which cameras, with or without a picture. */
 function camerasBlock(app, row) {
-  const { t } = app, uid = esc(row.user_id), n = row.nvr, all = n.cameras === null, a = (f, v = "") => `data-act="mn-nvr" data-uid="${uid}" data-field="${f}" data-v="${esc(v)}"`;
+  const { t } = app, uid = esc(row.user_id), n = row.nvr, a = (f, v = "") => `data-act="mn-nvr" data-uid="${uid}" data-field="${f}" data-v="${esc(v)}"`;
   if (!row.nvr_cameras.length) return `<p class="note" style="margin-inline-start:34px">${esc(t("nm_nocams"))}</p>`;
   return `<div class="mn-rule" style="margin-inline-start:34px;margin-block-end:10px;display:grid;gap:6px"><b>${esc(t("nm_kinds"))}</b>
     ${KINDS.filter((k) => k !== "disk" || row.admin).map((k) => `<label class="row" style="min-height:44px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" class="chk" ${a("kind", k)} ${n.kinds.includes(k) ? "checked" : ""}><span>${esc(t(`nm_k_${k}`))}<br><span class="muted small">${esc(t(k === "unknown" && !row.nvr_faces ? "nm_k_noface" : `nm_k_${k}_d`))}</span></span></label>${k === "known" && n.kinds.includes(k) && row.nvr_people?.length ? `<div class="row" role="group" aria-label="${esc(t("nm_people"))}" style="flex-wrap:wrap;gap:6px;margin-inline-start:34px"><label class="chip"><input type="checkbox" ${a("everybody")} ${n.people ? "" : "checked"}> ${esc(t("nm_people_all"))}</label>${n.people ? row.nvr_people.map((p) => `<label class="chip"><input type="checkbox" ${a("person", p)} ${n.people.includes(p) ? "checked" : ""}> ${esc(p)}</label>`).join("") : ""}</div>` : ""}`).join("")}
-    <p class="muted small">${esc(t("nm_nomotion"))}</p><b>${esc(t("nm_from"))}</b>
-    <div class="row" style="flex-wrap:wrap;gap:6px"><label class="chip"><input type="checkbox" ${a("all")} ${all ? "checked" : ""}> ${esc(t("nv_allcams"))}</label>${all ? "" : row.nvr_cameras.map((c) => `<label class="chip"><input type="checkbox" ${a("cam", c.id)} ${n.cameras.includes(c.id) ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}</div>
+    <p class="muted small">${esc(t("nm_nomotion"))}</p><b>${esc(t("nm_each"))}</b><p class="muted small">${esc(t("nm_each_d"))}</p>
+    <div class="nm-cams">${row.nvr_cameras.map((c) => oneCamera(app, row, c, a)).join("")}</div>
     <label class="row" style="min-height:44px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" class="chk" ${a("picture")} ${n.picture ? "checked" : ""}><span>${esc(t("nm_pic"))}<br><span class="muted small">${esc(t("nm_pic_d"))}</span></span></label></div>`;
+}
+
+const ONE = KINDS.filter((k) => k !== "disk");
+/** One camera: like the general choice, a choice of its own, or nothing; and from which part of the picture. */
+function oneCamera(app, row, c, a) {
+  const { t } = app, n = row.nvr, mode = camMode(n, c.id), own = n.each?.[c.id], open = st(app).cam === `${row.user_id}:${c.id}`, zones = Object.entries(c.zones || {}), mine = (own?.zones || []).filter((z) => c.zones?.[z]);
+  const b = (f, v, on, label) => `<button type="button" class="chip" ${a(f, v)} data-cam="${esc(c.id)}" aria-pressed="${!!on}">${esc(label)}</button>`, kinds = (mode === "own" ? own.kinds : n.kinds.filter((k) => k !== "disk")).map((k) => t(`nm_k_${k}`)).join(", ") || t("nm_nothing");
+  const sum = mode === "no" ? t("nm_m_no") : `${mode === "all" ? `${t("nm_m_all")}: ` : ""}${kinds}${mine.length ? `. ${t("nm_only", { n: mine.map((z) => c.zones[z]).join(", ") })}` : ""}`;
+  return `<div class="nm-cam"><button type="button" class="nm-head" ${a("open")} data-cam="${esc(c.id)}" aria-expanded="${open}"><span><b>${esc(c.name)}</b><small>${esc(sum)}</small></span><span>${esc(t(open ? "close" : "nm_change"))}</span></button>${open ? `<div class="nm-body"><div class="row" role="group" aria-label="${esc(c.name)}">${["all", "own", "no"].map((m) => b("mode", m, mode === m, t(`nm_m_${m}`))).join("")}</div>
+    ${mode === "own" ? `<b>${esc(t("nm_kinds"))}</b><div class="row">${ONE.map((k) => b("ckind", k, own.kinds.includes(k), t(`nm_k_${k}`))).join("")}</div>` : ""}
+    ${mode !== "no" ? `<b>${esc(t("nm_where"))}</b><div class="row">${b("zone", "", !mine.length, t("nm_whole"))}${zones.map(([z, name]) => b("zone", z, mine.includes(z), name)).join("")}</div><p class="muted small">${esc(t(zones.length ? "nm_zone_d" : "nm_nozones"))}</p>` : ""}</div>` : ""}</div>`;
 }
 
 const COOL = [0, 1, 5, 15, 30, 60, 180];
@@ -114,8 +126,13 @@ export async function myNotifyAct(app, act, el) {
     s.busy = null; return app.render();
   }
   if (act === "mn-nvr") {
-    const f = el.dataset.field, v = el.dataset.v, n = { ...row.nvr }, flip = (list) => (el.checked ? [...new Set([...list, v])] : list.filter((x) => x !== v));
-    if (f === "kind") n.kinds = flip(n.kinds); else if (f === "picture") n.picture = el.checked; else if (f === "everybody") n.people = el.checked ? null : [...row.nvr_people]; else if (f === "person") n.people = flip(n.people); else if (f === "all") n.cameras = el.checked ? null : row.nvr_cameras.map((c) => c.id); else n.cameras = flip(n.cameras);
+    const f = el.dataset.field, v = el.dataset.v, cam = el.dataset.cam; let n = { ...row.nvr };
+    if (f === "open") { const key = `${uid}:${cam}`; s.cam = s.cam === key ? "" : key; return app.render(); }
+    const flip = (list) => (el.checked ? [...new Set([...list, v])] : list.filter((x) => x !== v));
+    if (f === "kind") n.kinds = flip(n.kinds); else if (f === "picture") n.picture = el.checked; else if (f === "everybody") n.people = el.checked ? null : [...row.nvr_people]; else if (f === "person") n.people = flip(n.people); else {
+      const own = n.each?.[cam] || {}, turn = (list) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]), basic = n.kinds.filter((k) => k !== "disk");
+      n = camChoice(n, row.nvr_cameras.map((c) => c.id), cam, f === "zone" ? { zones: v ? turn((own.zones || []).filter((z) => row.nvr_cameras.find((c) => c.id === cam)?.zones[z])) : [] } : f === "ckind" ? { kinds: turn(own.kinds || []) } : { kinds: v === "all" ? null : v === "no" ? [] : own.kinds?.length ? own.kinds : basic.length ? basic : ["unknown"] });
+    }
     const prev = row.nvr; row.nvr = n; app.render();
     try { row.nvr = (await app.callWS({ type: "infinitix/user_notify/set", ...(uid === d.me.user_id ? {} : { user_id: uid }), nvr: n })).nvr; s.error = null; } catch (err) { row.nvr = prev; s.error = err?.message || String(err); }
     return app.render();

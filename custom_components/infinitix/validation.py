@@ -153,9 +153,20 @@ def _scenario_camera(item: dict[str, Any]) -> dict[str, Any]:
     if not safe(item.get("actions") or []):
         raise ConfigError("a camera scenario cannot run a scene or a script")
     try:
-        return {"camera": valid(item["camera"])}
+        return {"camera": valid({k: v for k, v in item["camera"].items() if k != "zones"} if isinstance(item["camera"], dict) else item["camera"]), **_scenario_zones(item)}
     except ValueError as err:
         raise ConfigError(str(err)) from err
+
+
+def _scenario_zones(item: dict[str, Any]) -> dict[str, Any]:
+    """{camera: [areas of its picture]}.  Beside the rest of the choice: an older version refuses what it does not know in there."""
+    raw = item["camera"]["zones"] if "zones" in item["camera"] else item.get("camera_zones")
+    if not raw:
+        return {}
+    if not isinstance(raw, dict) or len(raw) > 64 or any(not isinstance(z, list) or len(z) > 30 or any(not isinstance(x, str) or not 0 < len(x) <= 100 for x in z) for z in raw.values()):
+        raise ConfigError("camera: a list of areas is wrong")
+    clean = {str(c)[:64]: sorted(set(z)) for c, z in raw.items() if z}
+    return {"camera_zones": clean} if clean else {}
 
 
 def _scenario_last_run(raw: Any) -> dict[str, Any] | None:
@@ -213,6 +224,27 @@ def validate_music_accounts(raw: Any) -> dict[str, str]:
     return out
 
 
+def _each_camera(raw: Any) -> dict[str, dict[str, Any]]:
+    """Alerts that differ for one camera: {camera: {kinds: None (as chosen for all) | [...], zones: [...]}}."""
+    from .user_notify import CAMERA_KINDS
+
+    if not isinstance(raw, dict) or len(raw) > 64:
+        raise ConfigError("invalid choice for one camera")
+    kinds_of_one, out = [k for k in CAMERA_KINDS if k != "disk"], {}
+    for cam, own in raw.items():
+        own = own if isinstance(own, dict) else {"bad": 1}
+        kinds, zones = own.get("kinds"), own.get("zones", [])
+        if (
+            not isinstance(cam, str) or not re.match(r"^[A-Za-z0-9_-]{1,64}$", cam) or set(own) - {"kinds", "zones"}
+            or not (kinds is None or isinstance(kinds, list) and all(k in kinds_of_one for k in kinds))
+            or not isinstance(zones, list) or len(zones) > 30 or any(not isinstance(z, str) or not 0 < len(z) <= 100 for z in zones)
+        ):
+            raise ConfigError("invalid choice for one camera")
+        if kinds is not None or zones:
+            out[cam] = {"kinds": None if kinds is None else [k for k in kinds_of_one if k in kinds], "zones": list(dict.fromkeys(zones))}
+    return out
+
+
 def validate_user_notify(raw: Any) -> dict[str, dict[str, Any]]:
     """{HA user id: {"categories": {cat: bool}, "rules": {cat: {mode, from, to, days, cooldown}}}}."""
     import re
@@ -257,6 +289,8 @@ def validate_user_notify(raw: Any) -> dict[str, dict[str, Any]]:
             ):
                 raise ConfigError("invalid choice of camera alerts")
             out[user_id]["nvr"] = {"kinds": [k for k in CAMERA_KINDS if k in kinds], "cameras": cams if cams is None else sorted(set(cams)), "picture": merged["picture"], **({} if people is None else {"people": sorted(set(people))})}
+        if each := conf.get("nvr_each"):
+            out[user_id]["nvr_each"] = _each_camera(each)
     return out
 
 

@@ -3,6 +3,7 @@ import { esc } from "./util.js";
 import { labelName } from "./nvrlogic.js";
 import { errorText } from "./nvr.js";
 import { eyeBtn } from "./techlogin.js";
+import { zonesAct, zonesHTML } from "./nvrzones.js";
 import { calcText, diskHTML, planHTML } from "./nvrdisk.js";
 
 const S = (app) => (app._ns ||= { data: null, det: null, scope: "", rec: null, rscope: "", form: null, busy: false });
@@ -90,11 +91,12 @@ function detectHTML(app, s) {
 export function nvrSettingsHTML(app) {
   const { t } = app, s = S(app), d = s.data, back = `<button class="btn" data-act="cs-back">${esc(t("cs_back"))}</button>`;
   if (!d) return `<div class="page nv"><div class="row">${back}</div><div class="panel"><p class="muted">${esc(s.err || "…")}</p></div></div>`;
+  if (s.zones) return zonesHTML(app);
   const state = d.server ? `<div class="panel"><div class="row spread"><div><h1>${esc(t("nv_title"))}</h1><p>${esc(t(!d.enabled ? "ns_off" : d.online ? "ns_ok" : d.error ? `nv_e_${d.error}` : "ns_checking"))}${d.version ? ` <bdi class="muted">Frigate ${esc(d.version)}</bdi>` : ""}</p></div><div class="row">${d.enabled ? `<button class="btn" data-act="nv-open">${esc(t("ns_view"))}</button>` : ""}<button class="btn" data-act="ns-recheck">${esc(t("ns_recheck"))}</button></div></div>
     ${d.old ? `<p class="nv-red">${esc(t("ns_old", { v: d.oldest }))}</p>` : ""}${d.server.url.startsWith("http:") ? `<p class="nv-red">${esc(t("ns_plain"))}</p>` : ""}
     ${d.restart ? `<p class="note">${esc(t("ns_restart"))}</p><button class="btn primary" data-act="ns-restart">${esc(t("ns_restart_btn"))}</button>` : ""}
     <label class="nv-set"><span><b>${esc(t("ns_enable"))}</b><small class="muted">${esc(t("ns_enable_d"))}</small></span><input type="checkbox" class="chk" data-act="ns-on" ${d.enabled ? "checked" : ""}></label></div>` : `<div class="panel"><h1>${esc(t("nv_title"))}</h1><p class="muted">${esc(t("ns_intro"))}</p></div>`;
-  return `<div class="page nv"><div class="row" style="margin-block-end:12px">${back}</div>${state}${d.server && d.enabled ? `${recordHTML(app, s)}${diskHTML(app, s)}${recycleHTML(app, s)}${detectHTML(app, s)}${camerasHTML(app, s)}` : ""}${connectHTML(app, s)}
+  return `<div class="page nv"><div class="row" style="margin-block-end:12px">${back}</div>${state}${d.server && d.enabled ? `${recordHTML(app, s)}${diskHTML(app, s)}${recycleHTML(app, s)}${detectHTML(app, s)}${d.online && d.cameras.length ? `<div class="panel"><h2>${esc(t("nz_title"))}</h2><p class="muted">${esc(t("nz_d"))}</p><button class="btn primary" data-act="ns-zopen">${esc(t("nz_open"))}</button></div>` : ""}${camerasHTML(app, s)}` : ""}${connectHTML(app, s)}
     ${d.backups.length ? `<div class="panel"><h2>${esc(t("ns_backups"))}</h2><p class="muted">${esc(t("ns_backups_d"))}</p><div class="row">${d.backups.map((b) => `<button class="btn" data-act="ns-restore" data-at="${esc(b)}">${esc(new Date(b).toLocaleString(app.lang))}</button>`).join("")}</div></div>` : ""}
     ${d.server ? `<div class="panel"><p class="muted">${esc(t("ns_forget_d"))}</p><button class="btn danger" data-act="ns-forget">${esc(t("ns_forget"))}</button></div>` : ""}
     <p class="muted small">${esc(t("ns_credit"))}</p></div>`;
@@ -108,6 +110,7 @@ async function run(app, msg, after) {
 const set = (app, what, done) => run(app, { type: "infinitix/nvr/set", ...what }, (r) => { S(app).data = r; return done?.(); });
 export async function nvrSettingsAct(app, act, el) {
   const s = S(app), { t } = app;
+  if (act.startsWith("ns-z")) return zonesAct(app, act, el);
   switch (act) {
     case "ns-open": return openNvrSettings(app);
     case "ns-recheck": return load(app);

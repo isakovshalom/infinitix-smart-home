@@ -20,11 +20,12 @@ export async function camInfo(app, s) {
   s.camBusy = false; if (s.draft?.camera) app.render();
 }
 const nameOfCam = (app, s, id) => s.cam?.cameras.find((c) => c.id === id)?.name || app._nvr?.cameras?.find((c) => c.id === id)?.name || id;
+const zoneName = (app, s, cam, id) => s.cam?.cameras.find((c) => c.id === cam)?.zones?.[id] || app._nvr?.cameras?.find((c) => c.id === cam)?.zones?.[id] || app.t("scm_zone_gone");
 /** One sentence: what starts it. */
 export function camText(app, s, c) {
   const { t } = app, who = c.what === "known" ? (c.people === null ? t("scm_known_any") : c.people.length ? t("scm_known", { n: c.people.join(", ") }) : t("scm_known_none")) : t(`scm_t_${c.what}`);
-  const where = c.cameras === null ? "" : ` ${t("scm_at", { n: c.cameras.length ? c.cameras.map((x) => nameOfCam(app, s, x)).join(", ") : "—" })}`;
-  return `${who}${where}${c.when === "dark" ? `, ${t("scm_when_dark")}` : c.when === "hours" ? `, ${t("scm_hours_t", { a: c.from, b: c.to })}` : ""}`;
+  const where = c.cameras === null ? "" : ` ${t("scm_at", { n: c.cameras.length ? c.cameras.map((x) => nameOfCam(app, s, x)).join(", ") : "—" })}`, areas = Object.entries(c.zones || {}).filter(([k]) => c.cameras === null || c.cameras.includes(k)).flatMap(([k, ids]) => ids.map((id) => zoneName(app, s, k, id)));
+  return `${who}${where}${areas.length ? `, ${t("nm_only", { n: areas.join(", ") })}` : ""}${c.when === "dark" ? `, ${t("scm_when_dark")}` : c.when === "hours" ? `, ${t("scm_hours_t", { a: c.from, b: c.to })}` : ""}`;
 }
 export const camBack = (t, c) => (c.back ? `. ${t("scm_back_t", { n: t(c.back === 1 ? "scm_min1" : "scm_min", { n: c.back }) })}` : "");
 /** What is missing before this can be saved. */
@@ -42,6 +43,7 @@ export function camEditor(app, s, c) {
     ${faces && !x.faces ? `<p class="note" role="alert">${esc(t("scm_nofaces"))}</p>` : ""}
     ${c.what === "known" ? field(t("scm_who"), chip("sc-cam-who", "", c.people === null, t("nm_people_all")) + people.map((p) => chip("sc-cam-who", p, c.people?.includes(p), p)).join(""), people.length ? "" : t("scm_nobody")) + field(t("scm_match", { n: sure }), `<input type="range" id="sc-cam-match" data-act="sc-cam-match" min="${low}" max="99" step="1" value="${sure}" aria-label="${esc(t("scm_match", { n: sure }))}" style="flex:1;max-width:420px">`, t("scm_match_d")) : ""}
     ${field(t("scm_where"), chip("sc-cam-cam", "", c.cameras === null, t("nv_allcams")) + x.cameras.map((k) => chip("sc-cam-cam", k.id, c.cameras?.includes(k.id), k.name)).join(""))}
+    ${x.cameras.filter((k) => (c.cameras === null || c.cameras.includes(k.id)) && (Object.keys(k.zones || {}).length || c.zones?.[k.id]?.length)).map((k) => { const on = c.zones?.[k.id] || [], z = (id, label) => `<button type="button" class="chip" data-act="sc-cam-zone" data-cam="${esc(k.id)}" data-v="${esc(id)}" aria-pressed="${id ? on.includes(id) : !on.length}">${esc(label)}</button>`; return field(t("scm_zone", { n: k.name }), z("", t("nm_whole")) + [...new Set([...Object.keys(k.zones || {}), ...on])].map((id) => z(id, k.zones?.[id] || t("scm_zone_gone"))).join(""), on.some((id) => !k.zones?.[id]) ? t("scm_zone_gone_d") : ""); }).join("")}
     ${field(t("scm_when"), ["any", "dark", "hours"].map((w) => chip("sc-cam-when", w, c.when === w, t(`scm_when_${w}`))).join("") + (c.when === "hours" ? `<input id="sc-cam-from" class="input" type="time" dir="ltr" style="max-width:130px" value="${esc(c.from)}" aria-label="${esc(t("mn_from"))}"><span>${esc(t("scm_to"))}</span><input id="sc-cam-to" class="input" type="time" dir="ltr" style="max-width:130px" value="${esc(c.to)}" aria-label="${esc(t("mn_to"))}">` : ""))}
     <div class="row" style="align-items:flex-start;gap:16px"><label class="field"><span class="label">${esc(t("scm_back"))}</span><select id="sc-cam-back" class="input">${BACK.map((n) => `<option value="${n}" ${c.back === n ? "selected" : ""}>${esc(n ? min(n) : t("scm_back_0"))}</option>`).join("")}</select></label>
     <label class="field"><span class="label">${esc(t("scm_pause"))}</span><select id="sc-cam-pause" class="input">${PAUSES.map((n) => `<option value="${n}" ${c.pause === n ? "selected" : ""}>${esc(n ? min(n) : t("mn_cool_0"))}</option>`).join("")}</select></label></div>
@@ -67,6 +69,7 @@ export async function camAct(app, s, act, el) {
   if (act === "sc-cam-what") c.what = v;
   else if (act === "sc-cam-who") c.people = v ? flip(c.people) : c.people === null ? [] : null;
   else if (act === "sc-cam-cam") c.cameras = v ? flip(c.cameras) : c.cameras === null ? [] : null;
+  else if (act === "sc-cam-zone") { const k = el.dataset.cam, all = { ...(c.zones || {}) }; all[k] = v ? flip(all[k]) : []; if (!all[k].length) delete all[k]; c.zones = Object.keys(all).length ? all : null; }
   else if (act === "sc-cam-when") c.when = v;
   else if (act === "sc-cam-try") {
     s.trying = true; app.render();

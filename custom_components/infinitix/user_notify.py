@@ -57,7 +57,18 @@ def default_rule(category: str) -> dict[str, Any]:
 
 
 def camera_choice(conf: dict[str, Any] | None) -> dict[str, Any]:
-    return {**DEFAULT_CAMERAS, **((conf or {}).get("nvr") or {})}
+    """`each`: what differs for one camera.  It lies beside the rest, so that an older version still reads the file."""
+    return {**DEFAULT_CAMERAS, **((conf or {}).get("nvr") or {}), "each": (conf or {}).get("nvr_each") or {}}
+
+
+def for_camera(choice: dict[str, Any], cam: str) -> tuple[list[str], list[str]]:
+    """What this person wants to hear about one camera, and from which areas of its picture ([]: all of it)."""
+    if not cam:
+        return choice["kinds"], []
+    if choice["cameras"] is not None and cam not in choice["cameras"]:
+        return [], []
+    own = choice["each"].get(cam) or {}
+    return choice["kinds"] if own.get("kinds") is None else own["kinds"], own.get("zones") or []
 
 
 def prefs_of(data: dict[str, Any], user_id: str) -> dict[str, bool]:

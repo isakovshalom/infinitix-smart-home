@@ -63,9 +63,12 @@ def safe(actions: list[dict[str, Any]]) -> bool:
     return not any(str(a.get("entity_id") or "").partition(".")[0] in HIDES for a in actions)
 
 
-def fits(spec: dict[str, Any], camera: str, what: str, name: str, match: float | None, strange: bool) -> bool:
-    """Is this what the scenario waits for?  `strange`: a person who had time to be recognised and was not."""
+def fits(spec: dict[str, Any], camera: str, what: str, name: str, match: float | None, strange: bool, areas: list[str] | None = None, entered: Any = ()) -> bool:
+    """Is this what the scenario waits for?  `strange`: a person who had time to be recognised and was not.
+    `areas`: of the picture of this camera; an area that is gone is never entered, so nothing runs by mistake."""
     if spec["cameras"] is not None and camera not in spec["cameras"]:
+        return False
+    if areas and not any(z in entered for z in areas):
         return False
     want = spec["what"]
     if want in ("car", "pet"):
@@ -109,7 +112,7 @@ class Scenes:
         strange = self._hub.faces and (e.get("ended", False) or now - e["since"] >= FACE_TIME)
         for s in self._all():
             spec, key = s["camera"], (s["id"], e["id"])
-            if key in self._done or not fits(spec, e["camera"], e["what"], e["name"], e.get("match"), strange):
+            if key in self._done or not fits(spec, e["camera"], e["what"], e["name"], e.get("match"), strange, (s.get("camera_zones") or {}).get(e["camera"]), e["zones"]):
                 continue
             local = dt_util.now()
             if not hour_fits(spec, local.strftime("%H:%M"), spec["when"] == "dark" and not is_up(self.hass)):
@@ -167,10 +170,10 @@ class Scenes:
             self.look(e)
 
     # -- for the builder
-    async def info(self, user: Any, spec: dict[str, Any] | None) -> dict[str, Any]:
+    async def info(self, user: Any, spec: dict[str, Any] | None, areas: dict[str, list[str]] | None = None) -> dict[str, Any]:
         """What can be chosen; with a choice also when it would have run in the last day.  Nothing is switched."""
         hub = self._hub
-        out: dict[str, Any] = {"cameras": [{"id": c, "name": v["name"]} for c, v in hub.cams.items()], "people": hub.library.names, "faces": hub.faces, "need": hub.need_match}
+        out: dict[str, Any] = {"cameras": [{"id": c, "name": v["name"], "zones": v["zones"]} for c, v in hub.cams.items()], "people": hub.library.names, "faces": hub.faces, "need": hub.need_match}
         if spec is None:
             return out
         if hub.client is None:
@@ -180,7 +183,7 @@ class Scenes:
         hits, last = [], 0.0
         for e in reversed(got["events"]):  # the oldest first
             what = KIND_OF.get(e["label"])
-            if what is None or not fits(spec, e["camera"], what, e["name"], e["match"] / 100 if e["match"] else None, hub.faces):
+            if what is None or not fits(spec, e["camera"], what, e["name"], e["match"] / 100 if e["match"] else None, hub.faces, (areas or {}).get(e["camera"]), e["zones"]):
                 continue
             at = dt_util.utc_from_timestamp(e["start"])
             if not hour_fits(spec, dt_util.as_local(at).strftime("%H:%M"), spec["when"] == "dark" and not is_up(self.hass, at)) or e["start"] - last < spec["pause"] * 60:

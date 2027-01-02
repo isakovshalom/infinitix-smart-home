@@ -3,6 +3,13 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.79.0
+
+- Areas in the picture: the technician marks a part of a camera's picture, such as the path to the door, by dragging corners over the real picture, and tries it with a test person. Frigate keeps the areas and decides who came in, by the feet. They hold at once, without a restart, and the settings of the server are backed up before every change.
+- Alerts for each camera by itself, for every user: like the general choice, a choice of its own, or none; and from the whole picture or only from chosen areas. The message names the area.
+- Camera scenarios can wait for an area as well. An area that a scenario or Frigate itself uses cannot be deleted by mistake.
+- Recording, the timeline and the log do not change. When an area is deleted, whoever chose it is told about the whole picture again.
+
 ## 0.78.2
 
 - Fixed: after an update a phone or a browser could go on showing the previous version's screens, because it kept the older files. Every version now has its own address, so all files are new right after the update.

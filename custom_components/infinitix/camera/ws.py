@@ -300,6 +300,33 @@ def commands(require_perm, require_tech, note, require_faces) -> list:
     @answering
     async def ws_nvr_scene_test(hub, user, msg) -> Any:
         """What a camera scenario can wait for and, with a choice, when it would have run since yesterday.  Nothing is switched."""
-        return await hub.scenes.info(user, scenes.valid(msg.get("camera")))
+        spec = msg.get("camera")
+        areas = (spec or {}).pop("zones", None) or {}
+        if not isinstance(areas, dict) or any(not isinstance(z, list) for z in areas.values()):
+            raise ValueError("camera: a list of areas is wrong")
+        return await hub.scenes.info(user, scenes.valid(spec), areas)
 
-    return [ws_nvr_scene_test, ws_nvr_faces, ws_nvr_faces_edit, ws_nvr_face_test, ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_storage, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]
+    @websocket_api.websocket_command(
+        {
+            vol.Required("type"): "infinitix/nvr/zones",
+            vol.Required("camera"): CAMERA,
+            vol.Exclusive("save", "what"): {vol.Optional("zone"): vol.All(str, vol.Length(max=100)), vol.Required("name"): vol.All(str, vol.Length(min=1, max=40)), vol.Required("points"): list},
+            vol.Exclusive("drop", "what"): vol.All(str, vol.Length(max=100)),
+        }
+    )
+    @require_tech
+    @answering
+    async def ws_nvr_zones(hub, user, msg) -> Any:
+        """The areas of one camera; with `save` or `drop` after that change."""
+        if "save" in msg:
+            s = msg["save"]
+            out = await hub.zones.save(msg["camera"], s.get("zone"), s["name"], s["points"])
+            note(hub.hass, user, f"{msg['camera']}: {s['name']}", "nvr/zones_save")
+            return out
+        if "drop" in msg:
+            out = await hub.zones.drop(msg["camera"], msg["drop"])
+            note(hub.hass, user, f"{msg['camera']}: {msg['drop']}", "nvr/zones_drop")
+            return out
+        return await hub.zones.view(msg["camera"])
+
+    return [ws_nvr_zones, ws_nvr_scene_test, ws_nvr_faces, ws_nvr_faces_edit, ws_nvr_face_test, ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_storage, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]

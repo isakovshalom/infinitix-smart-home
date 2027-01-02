@@ -1,3 +1,9 @@
+## 0.79.0
+
+**Verified:** Python 407 and JS 185 passed (2 known environment failures deselected). In Chrome 158 at phone (touch) and computer size, on a real Home Assistant with the stand-in camera server: drawing, moving, adding and deleting corners, crossing lines, saving, keyboard, leaving without saving, choosing areas for one camera in the alerts and in a scenario, deleting. What INFINITIX sends was written, read and deleted by Frigate 0.18.4's own functions, taken from its source. Alerts: somebody who passes outside the area is not reported, and is reported once when entering it.
+
+**Not verified:** a real Frigate server that is running, a real camera and real people, a real phone, iPhone, the INFINITIX Pro app.
+
 ## 0.78.2
 
 **Verified:** Python 400 and JS 184 passed (2 known environment failures deselected). The fault was reproduced in Chrome 158 on a real Home Assistant (throw-away sandbox) with one browser profile kept through the updates: after 0.78.0 to 0.78.1, 108 of 109 files came from the browser's memory and the old camera view stayed. After the update to 0.78.2 none did, and the new view was there.

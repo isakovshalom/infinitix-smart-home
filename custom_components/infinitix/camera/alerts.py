@@ -14,8 +14,9 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from ..user_notify import async_send, camera_choice, recipients
+from ..user_notify import async_send, camera_choice, for_camera, recipients
 from . import model
+from .zones import inside
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,9 +55,11 @@ class Watch:
             if what is None or ended and payload.get("type") != "end":
                 return []
             start, seen = float(after.get("start_time") or 0), float(after.get("frame_time") or after.get("start_time") or 0)
-            e = self.open[eid] = {"id": eid, "camera": str(after.get("camera") or ""), "label": str(after["label"]), "what": what, "start": start, "name": "", "since": now, "told": "", "moved": False, "old": seen - start > OLD}
+            e = self.open[eid] = {"id": eid, "camera": str(after.get("camera") or ""), "label": str(after["label"]), "what": what, "start": start, "name": "", "since": now, "told": "", "moved": False, "old": seen - start > OLD, "zones": [], "fresh": False}
         e["moved"] = e["moved"] or int(after.get("position_changes") or 0) > 0  # a parked car never moved
         e["real"] = not after.get("false_positive")
+        entered = [str(z) for z in after.get("entered_zones") or [] if str(z) not in e["zones"]][:30]
+        e["zones"], e["fresh"] = [*e["zones"], *entered], e["fresh"] or bool(entered)
         name, match = model.label_of(after.get("sub_label"))
         if name:
             e["name"], e["match"] = name[:60], match
@@ -84,10 +87,11 @@ class Watch:
             kind = "unknown"
         else:
             return []
-        if e["told"] and not (e["told"] == "unknown" and kind == "known"):  # a name that came late corrects the first message
+        again = e["told"] == "unknown" and kind == "known"  # a name that came late corrects the first message
+        if e["told"] and not again and not e["fresh"]:  # once more when it enters another area: somebody may wait for just that one
             return []
-        again, e["told"] = bool(e["told"]), kind
-        return [{"id": e["id"], "camera": e["camera"], "label": e["label"], "name": e["name"], "start": e["start"], "kind": kind, "again": again}]
+        e["told"], e["fresh"] = kind, False
+        return [{"id": e["id"], "camera": e["camera"], "label": e["label"], "name": e["name"], "start": e["start"], "kind": kind, "again": again, "zones": list(e["zones"])}]
 
     def health(self, cam: str, role: str, state: str, now: float) -> None:
         key = (cam, role)
@@ -111,7 +115,7 @@ class Alerts:
         self._hub, self._manager = hub, manager
         self.watch = Watch()
         self.recent: deque[dict[str, Any]] = deque(maxlen=60)  # for the bell in the app
-        self._got: dict[str, set[str]] = {}  # event -> who was told that it is somebody unknown
+        self._got: dict[str, dict[str, str]] = {}  # event -> who was told already, and what
         self._down: float | None = None
         self._told_down = False
 
@@ -151,14 +155,14 @@ class Alerts:
         kind = {"server": "off", "full": "disk", "lost": "disk"}.get(what, what)
         await self.tell({"id": f"{what}-{cam}-{int(time.time())}", "camera": cam, "label": what, "name": "" if number is None else f"{number:g}", "start": time.time(), "kind": kind, "again": False})
 
-    def words(self, news: dict[str, Any], lang: str) -> tuple[str, str]:
+    def words(self, news: dict[str, Any], lang: str, area: str = "") -> tuple[str, str]:
         t = _T.get(lang, _T["en"])
         at = dt_util.as_local(dt_util.utc_from_timestamp(news["start"])).strftime("%H:%M")
         if news["kind"] in TROUBLE:
             where = self._hub.cams[news["camera"]]["name"] if news["camera"] else t["left"].format(n=news["name"]) if news["label"] == "full" else t["local"] if news["label"] == "lost" else ""
             return t[news["label"]], ", ".join(x for x in (where, at) if x)
         who = news["name"] if news["kind"] == "known" else t["unknown" if self._hub.faces else "person"] if news["kind"] == "unknown" else t.get(news["label"], news["label"])
-        return who, f"{self._hub.cams[news['camera']]['name']}, {at}"
+        return who, ", ".join(x for x in (self._hub.cams[news["camera"]]["name"], area, at) if x)
 
     async def tell(self, news: dict[str, Any]) -> None:
         hub, data = self._hub, self._manager.data
@@ -166,13 +170,16 @@ class Alerts:
         if cam and cam not in hub.cams:
             return
         wanted: set[str] = set()
-        title, text = self.words(news, data.get("home", {}).get("language", "he"))
+        known, entered, had = (hub.cams[cam]["zones"] if cam else {}), news.get("zones", []), {} if kind in TROUBLE else self._got.get(news["id"], {})
         for uid, conf in list((data.get("user_notify") or {}).items()):
             if not conf.get("categories", {}).get("nvr"):
                 continue
             choice = camera_choice(conf)
-            corrected = news["again"] and uid in self._got.get(news["id"], ())
-            if not corrected and (kind not in choice["kinds"] or (cam and choice["cameras"] is not None and cam not in choice["cameras"])):
+            corrected = news["again"] and had.get(uid) == "unknown"
+            if uid in had and not corrected:
+                continue
+            kinds, areas = for_camera(choice, cam)
+            if not corrected and (kind not in kinds or kind not in TROUBLE and not inside(areas, known, entered)):
                 continue
             user = await hub.hass.auth.async_get_user(uid)
             if user is None or not user.is_active or not (hub.may_rewind(user, cam) if cam else user.is_admin):
@@ -180,6 +187,7 @@ class Alerts:
             if not corrected and kind == "known" and choice["people"] is not None and news["name"] not in choice["people"]:
                 continue
             wanted.add(uid)
+            title, text = self.words(news, data.get("home", {}).get("language", "he"), next((known[z] for z in areas if z in known and z in entered), ""))
             # the correction of a message goes out at once: it takes the place of the first one
             phones = recipients(hub.hass, data, "nvr", only={uid}, urgent=corrected, scope=f"{cam}:{news['label']}" if kind in TROUBLE else cam)
             if not phones:
@@ -191,13 +199,12 @@ class Alerts:
                     url = f"/api/infinitix/nvr/alert/{hub.ticket(user, cam, event=news['id'])}/alert.jpg"
                     extra |= {"image": url, "attachment": {"url": url, "content-type": "jpeg"}}
             hub.hass.async_create_task(async_send(hub.hass, phones, {"title": title, "message": text, "data": extra}, "nvr"))
-        if kind == "unknown" and wanted:
-            self._got[news["id"]] = wanted
+        if wanted:
+            self._got[news["id"]] = had | dict.fromkeys(wanted, kind)
             while len(self._got) > 200:
                 self._got.pop(next(iter(self._got)))
         if wanted:
-            was = next((r for r in self.recent if r["id"] == news["id"]), None)
-            if was:
+            for was in [r for r in self.recent if r["id"] == news["id"]] if news["again"] else []:
                 self.recent.remove(was)
                 wanted |= was["users"]
             self.recent.append({"id": news["id"], "camera": cam, "kind": kind, "label": news["label"], "name": news["name"], "start": news["start"], "at": time.time(), "users": wanted})

@@ -348,7 +348,7 @@ function sync(app) {
 }
 
 /** A scenario as the server stores it (no UI-only fields). */
-const clean = (d) => ({ id: d.id, name: d.name, enabled: d.enabled, trigger: d.trigger, days: d.days, shabbat: d.shabbat, actions: d.behavior === "notify" ? [] : d.actions, behavior: d.behavior || "run", message: d.message || "", condition: d.condition || null, dashboard: !!d.dashboard, icon: d.icon || "", ...(d.camera ? { camera: d.camera } : {}) });
+const clean = (d) => ({ id: d.id, name: d.name, enabled: d.enabled, trigger: d.trigger, days: d.days, shabbat: d.shabbat, actions: d.behavior === "notify" ? [] : d.actions, behavior: d.behavior || "run", message: d.message || "", condition: d.condition || null, dashboard: !!d.dashboard, icon: d.icon || "", ...(d.camera ? { camera: { ...d.camera, zones: d.camera.zones ?? d.camera_zones ?? null } } : {}) });
 
 /** Save the whole list.  Scenarios that use toggle or a group go to the extended store (ids x-...); all others stay exactly as before.
  *  An ordinary scenario that gains toggle/group MOVES (the server removes the original in the same request, after validating the copy);
@@ -435,7 +435,7 @@ export async function scenariosAct(app, act, el) {
       s.draft = newDraft(app, { name: t(`tpl_${key}`), icon: tp.icon, trigger: JSON.parse(JSON.stringify(tp.trigger)), dashboard: !!tp.dashboard, actions: applyRules(app, tp.rules) });
       return app.render();
     }
-    case "sc-edit": { const x = find(); s.tried = null; s.draft = { ...JSON.parse(JSON.stringify(x)), step: 1, isNew: false }; return app.render(); }
+    case "sc-edit": { const x = find(); s.tried = null; s.draft = { ...JSON.parse(JSON.stringify(x)), step: 1, isNew: false }; if (s.draft.camera) { s.draft.camera.zones = s.draft.camera_zones || null; delete s.draft.camera_zones; } return app.render(); }
     case "sc-cancel": s.draft = null; return app.render();
     case "sc-next": {
       const err = validStep(app, d);

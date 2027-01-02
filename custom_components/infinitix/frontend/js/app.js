@@ -51,6 +51,7 @@ import { carSettingsHTML, carSettingsAct } from "./carsettings.js";
 import { CAR_CSS } from "./carstyles.js";
 import { ownPref } from "./systems_logic.js";
 import { nvrPageHTML, act as nvrAct, loadNvr, stopNvr, mountNvr, bindNvr, openLink } from "./nvr.js";
+import { bindZones } from "./nvrzones.js";
 import { nvrSettingsHTML, nvrSettingsAct, nvrInput } from "./nvrset.js";
 import { facesAct } from "./nvrfaces.js";
 import { NVR_CSS } from "./nvrstyles.js";
@@ -98,7 +99,7 @@ export class InfinitixPanel extends HTMLElement {
     this._app.addEventListener("change", (e) => this._onChange(e));
     this._app.addEventListener("input", (e) => this._onInput(e));
     this._overlay.addEventListener("click", (e) => this._onOverlay(e));
-    bindEditor(this); bindPrefs(this); bindPropMap(this); bindDrag(this); bindClimate(this); bindNvr(this); this._prefs = null; this._pedit = false;
+    bindEditor(this); bindPrefs(this); bindPropMap(this); bindDrag(this); bindClimate(this); bindNvr(this); bindZones(this, this._app); this._prefs = null; this._pedit = false;
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this._sheet) { this._sheet = null; this.render(); }
       else if (e.key === "Escape" && this._drawer) { this._drawer = false; this.render(); }

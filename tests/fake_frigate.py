@@ -364,6 +364,8 @@ class FakeFrigate:
             for k, v in b.items():
                 if isinstance(v, dict):
                     merge(a.setdefault(k, {}), v)
+                elif v is None:
+                    a.pop(k, None)
                 else:
                     a[k] = v
 

@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from .. import permissions
 from ..const import DOMAIN
-from . import alerts, faces, kept, model, recycle, scenes, storage
+from . import alerts, faces, kept, model, recycle, scenes, storage, zones
 from .client import FrigateClient, FrigateError, clean_url, fingerprint
 from .vault import Vault, VaultLocked
 
@@ -72,7 +72,7 @@ class CameraHub:
         self.alerts, self.faces = alerts.Alerts(self, manager), False
         self._watcher: asyncio.Task | None = None
         self.kept, self.seen = kept.Kept(self), kept.Seen(hass)
-        self.storage = storage.Storage(self)
+        self.storage, self.zones = storage.Storage(self), zones.Zones(self)
         self.scenes = scenes.Scenes(hass, self)
         self.library, self.need_match = faces.Faces(self, manager), 90
         self._listeners: set[Callable[[], None]] = set()
@@ -524,18 +524,18 @@ class CameraHub:
         if not cams:
             raise ValueError("there are no cameras")
         switched = any(bool((config["cameras"][c].get("record") or {}).get("enabled")) != new["enabled"] for c in cams)  # starts or stops a part of Frigate's video process
-        await self._keep()
-        await self._apply({"config_data": {"cameras": {c: {"record": new} for c in cams}}, **({"requires_restart": 1} if switched else {"requires_restart": 0, "update_topic": f"config/cameras/{cam or '*'}/record"})})
+        await self.keep()
+        await self.apply({"config_data": {"cameras": {c: {"record": new} for c in cams}}, **({"requires_restart": 1} if switched else {"requires_restart": 0, "update_topic": f"config/cameras/{cam or '*'}/record"})})
         for c in cams:
             self.cams[c]["record"] = new["enabled"]
 
-    async def _apply(self, job: dict[str, Any]) -> None:
+    async def apply(self, job: dict[str, Any]) -> None:
         r = await self.need().json("PUT", "/api/config/set", json=job)  # Frigate checks the result, and puts the old file back when it is wrong
         if not isinstance(r, dict) or not r.get("success"):
             raise FrigateError("refused", str((r or {}).get("message") or "")[:300])
         self.restart = self.restart or bool(job["requires_restart"])
 
-    async def _keep(self) -> None:
+    async def keep(self) -> None:
         """Frigate's configuration as it is now, before it is changed."""
         text = await self.need().json("GET", "/api/config/raw")
         if not isinstance(text, str) or not text.strip():
@@ -562,9 +562,9 @@ class CameraHub:
             jobs.append({"config_data": {"cameras": {cam: part}} if cam else part, "requires_restart": 1})
         if not jobs:
             return
-        await self._keep()
+        await self.keep()
         for job in jobs:
-            await self._apply(job)
+            await self.apply(job)
         if face is not None:
             self.need_match = round(new["recognition_threshold"] * 100)
 
@@ -572,7 +572,7 @@ class CameraHub:
         text = next((b["text"] for b in await self._backups() if b["at"] == at), None)
         if text is None:
             raise ValueError("this copy is gone")
-        await self._keep()
+        await self.keep()
         await self.need().json("POST", "/api/config/save", params={"save_option": "saveonly"}, data=text.encode(), headers={"Content-Type": "text/plain"})
         self.restart = True
 

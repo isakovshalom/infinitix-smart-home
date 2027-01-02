@@ -154,3 +154,29 @@ export function quality(px, w, h) {
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, v = g[i - 1] + g[i + 1] + g[i - w] + g[i + w] - 4 * g[i]; sum += v; sq += v * v; n++; }
   return sq / n - (sum / n) ** 2 < 40 ? "blur" : "ok";
 }
+
+/** Is this point inside the area?  Frigate asks the same of the point between the feet. */
+export function inArea(points, [x, y]) {
+  let on = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) { const [a, b] = points[i], [c, d] = points[j]; if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) on = !on; }
+  return on;
+}
+/** Do two sides of the area cross each other? */
+export function crossed(points) {
+  const n = points.length, side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const a = points[i], b = points[i + 1], c = points[j], d = points[(j + 1) % n];
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+  }
+  return false;
+}
+/** What one person chose for one camera: "all" like the general choice, "own", or "no". */
+export const camMode = (n, id) => (n.cameras && !n.cameras.includes(id) ? "no" : !n.each?.[id]?.kinds ? "all" : n.each[id].kinds.length ? "own" : "no");
+/** The choice after one change.  The older list of cameras becomes a choice for each camera. */
+export function camChoice(n, ids, id, change) {
+  const each = { ...(n.each || {}) };
+  if (n.cameras) for (const c of ids) if (!n.cameras.includes(c)) each[c] = { kinds: [], zones: [] };
+  each[id] = { kinds: null, zones: [], ...(each[id] || {}), ...change };
+  return { ...n, cameras: null, each };
+}

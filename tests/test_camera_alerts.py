@@ -81,7 +81,7 @@ async def test_a_message_with_a_picture_that_opens_the_recording(hass, hass_ws_c
     await nvr.say("events", _ev("5.5-x", "car", start_time=now, frame_time=now + 1))
     await nvr.say("gate/motion", "ON")
     me = (await admin("user_notify/get"))["result"]["me"]
-    assert me["nvr"] == {"kinds": ["unknown", "off", "norec", "disk"], "cameras": None, "picture": True, "people": None} and [c["id"] for c in me["nvr_cameras"]] == ["gate", "yard"] and me["rules"]["nvr"]["cooldown"] == 5
+    assert me["nvr"] == {"kinds": ["unknown", "off", "norec", "disk"], "cameras": None, "picture": True, "people": None, "each": {}} and [c["id"] for c in me["nvr_cameras"]] == ["gate", "yard"] and me["rules"]["nvr"]["cooldown"] == 5
     assert not calls  # off until this person switches it on
     await admin("user_notify/set", categories={"nvr": True}, nvr={"kinds": ["known", "car"]}, rules={"nvr": {"cooldown": 0}})
     await nvr.say("events", _ev("3.1-gate", sub_label=["Shalom", 0.94], start_time=now, frame_time=now + 1))

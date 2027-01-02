@@ -82,7 +82,7 @@ def _note_download(hass: HomeAssistant, user, detail: str, what: str) -> None:
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview", "nvr/admin", "nvr/storage", "nvr/scene_test",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview", "nvr/admin", "nvr/storage", "nvr/scene_test", "nvr/zones",
 })
 
 
@@ -627,7 +627,7 @@ def _runner(hass: HomeAssistant):
 def _scn_shown(hass: HomeAssistant, connection, sc: dict[str, Any]) -> dict[str, Any]:
     """When a camera scenario ran tells who came home: only for people who may see the recordings."""
     if sc.get("camera") and connection is not None and not permissions.allowed(_manager(hass).data, connection.user, "recordings"):
-        return {k: v for k, v in sc.items() if k != "camera"} | {"last_run": None, "alert": None, "hidden": True}
+        return {k: v for k, v in sc.items() if k not in ("camera", "camera_zones")} | {"last_run": None, "alert": None, "hidden": True}
     return sc
 
 
@@ -1262,7 +1262,7 @@ def _notify_cameras(hass, manager, user) -> dict[str, Any]:
     if hub is None or not hub.data["enabled"]:
         return {}
     conf = (manager.data.get("user_notify") or {}).get(user.id)
-    return {"nvr": user_notify.camera_choice(conf), "nvr_cameras": [{"id": c, "name": v["name"]} for c, v in hub.cams.items() if hub.may_rewind(user, c)], "nvr_faces": hub.faces, "nvr_people": hub.library.names if permissions.allowed(manager.data, user, "recordings") else [], "admin": user.is_admin}
+    return {"nvr": user_notify.camera_choice(conf), "nvr_cameras": [{"id": c, "name": v["name"], "zones": v["zones"]} for c, v in hub.cams.items() if hub.may_rewind(user, c)], "nvr_faces": hub.faces, "nvr_people": hub.library.names if permissions.allowed(manager.data, user, "recordings") else [], "admin": user.is_admin}
 
 
 @websocket_api.websocket_command({vol.Required("type"): "infinitix/user_notify/get"})
@@ -1303,8 +1303,9 @@ async def ws_user_notify_set(hass, connection, msg) -> None:
     cats = {**user_notify.prefs_of(manager.data, uid), **msg["categories"]}
     rules = {**(saved.get(uid, {}).get("rules") or {}), **msg.get("rules", {})}
     nvr = {**(saved.get(uid, {}).get("nvr") or {}), **msg.get("nvr", {})}
+    each = nvr.pop("each", saved.get(uid, {}).get("nvr_each"))
     try:
-        clean = validate_user_notify({uid: {"categories": cats, "rules": rules, **({"nvr": nvr} if nvr else {})}})[uid]
+        clean = validate_user_notify({uid: {"categories": cats, "rules": rules, **({"nvr": nvr} if nvr else {}), **({"nvr_each": each} if each else {})}})[uid]
     except ConfigError as err:
         connection.send_error(msg["id"], "invalid_format", str(err))
         return

@@ -173,3 +173,15 @@ test("the large view fills the screen, and cuts only a little off", () => {
   assert.deepEqual([f(4, 844, 390).cols, f(8, 844, 390).cols, f(4, 1600, 900).cols, f(4, 390, 844).cols], [2, 4, 2, 1]);
   for (const [n, w, h] of [[1, 844, 390], [3, 844, 390], [4, 844, 390], [8, 844, 390], [16, 1900, 900], [4, 390, 844]]) { const { cols, width, height } = f(n, w, h), rows = Math.ceil(n / cols), a = width / height; assert.ok(cols * width + 3 * (cols - 1) <= w && rows * height + 3 * (rows - 1) <= h && a > 1.45 && a < 2.3, `${n} ${a}`); }
 });
+
+test("areas in the picture, and the choice for one camera", () => {
+  const box = [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]];
+  assert.equal(L.inArea(box, [0.5, 0.5]), true); assert.equal(L.inArea(box, [0.5, 0.9]), false); assert.equal(L.inArea([[0, 0], [1, 0], [0, 1]], [0.9, 0.9]), false);
+  assert.equal(L.crossed(box), false); assert.equal(L.crossed([box[0], box[2], box[1], box[3]]), true); assert.equal(L.crossed(box.slice(0, 3)), false);
+  const n = { kinds: ["unknown"], cameras: ["a", "b"], each: {} };
+  assert.deepEqual(["a", "c"].map((c) => L.camMode(n, c)), ["all", "no"]);
+  const m = L.camChoice(n, ["a", "b", "c"], "a", { kinds: ["car"], zones: ["p"] });
+  assert.equal(m.cameras, null); assert.deepEqual(m.each, { c: { kinds: [], zones: [] }, a: { kinds: ["car"], zones: ["p"] } });
+  assert.deepEqual(["a", "b", "c"].map((c) => L.camMode(m, c)), ["own", "all", "no"]);
+  assert.equal(L.camMode(L.camChoice(m, ["a"], "a", { kinds: null }), "a"), "all");
+});
