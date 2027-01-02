@@ -75,6 +75,20 @@ class EventPictureView(HomeAssistantView):
         return await _relay(request, hub, f"/api/events/{event}/{'snapshot' if request.query.get('big') else 'thumbnail'}.jpg", "private, max-age=300")
 
 
+class KeptPictureView(HomeAssistantView):
+    url = "/api/infinitix/nvr/kept/{key}"
+    name = "api:infinitix:nvr:kept"
+    requires_auth = True
+
+    async def get(self, request: web.Request, key: str) -> web.StreamResponse:
+        hub = _hub(request)
+        try:
+            path = await hub.kept.thumb(request["hass_user"], key) if hub and hub.client else ""
+        except FrigateError:
+            return web.Response(status=502)
+        return await _relay(request, hub, path, "private, max-age=3600") if path else web.Response(status=404)
+
+
 class AlertPictureView(HomeAssistantView):
     """The picture of a message on a phone: the best one so far, for a quarter of an hour."""
 
@@ -103,6 +117,8 @@ class PlayView(HomeAssistantView):
         t = await hub.redeem(ticket) if hub and FILE.match(file) else None
         if t is None or "start" not in t or (t.get("file") and file != "clip.mp4"):
             return web.Response(status=404)
+        if "path" in t:  # a locked recording: a file of its own
+            return await _relay(request, hub, t["path"], "no-store", t.get("file", "")) if file == "clip.mp4" else web.Response(status=404)
         if "previews" in t:
             m = SMALL.match(file)
             names = t["previews" if m and m[1] == "p" else "frames"]
@@ -166,4 +182,4 @@ class LiveView(HomeAssistantView):
         return down
 
 
-VIEWS = (CameraPictureView, EventPictureView, AlertPictureView, PlayView, LiveView)
+VIEWS = (CameraPictureView, EventPictureView, KeptPictureView, AlertPictureView, PlayView, LiveView)

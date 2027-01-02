@@ -86,6 +86,7 @@ def commands(require_perm, require_tech, note) -> list:
             vol.Optional("name"): vol.All(str, vol.Length(min=1, max=60)),
             vol.Optional("before"): WHEN,
             vol.Optional("after"): WHEN,
+            vol.Optional("unseen", default=False): bool,
             vol.Optional("limit", default=50): vol.All(int, vol.Range(min=1, max=100)),
         }
     )
@@ -108,6 +109,47 @@ def commands(require_perm, require_tech, note) -> list:
         if not hub.may_rewind(user, msg["camera"]) or not 0 < end - start <= WINDOW:
             raise ValueError("no such recording")
         return await hub.play(user, msg["camera"], start, end)
+
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/seen", vol.Exclusive("event", "what"): vol.Match(r"^[\w.-]{1,80}$"), vol.Exclusive("all", "what"): True})
+    @require_perm("recordings")
+    @answering
+    async def ws_nvr_seen(hub, user, msg) -> Any:
+        """This person watched an event, or wants all of them to count as watched.  Answers how many are left (100: a hundred or more)."""
+        if msg.get("all"):
+            hub.seen.all(user.id)
+        elif "event" in msg:
+            hub.seen.mark(user.id, [await hub.event(user, msg["event"])])
+        return {"left": len((await hub.events(user, {"unseen": True, "limit": 100}))["events"])}
+
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/keep", vol.Required("camera"): CAMERA, vol.Required("start"): WHEN, vol.Required("end"): WHEN, vol.Optional("event", default=""): vol.Match(r"^[\w.-]{0,80}$")})
+    @require_perm("camera_keep")
+    @answering
+    async def ws_nvr_keep(hub, user, msg) -> Any:
+        cam, start, end = msg["camera"], round(msg["start"], 3), round(msg["end"], 3)
+        got = await hub.kept.lock(user, cam, start, end, msg["event"])
+        if not got["again"]:
+            note(hub.hass, user, f"{cam} {dt_util.as_local(dt_util.utc_from_timestamp(start)).strftime('%Y-%m-%d %H:%M:%S')}, {round(end - start)} s", "nvr/keep")
+        return got
+
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/kept", vol.Optional("open"): vol.Match(r"^[\w.-]{1,40}$"), vol.Optional("download", default=False): bool})
+    @require_perm("recordings")
+    @answering
+    async def ws_nvr_kept(hub, user, msg) -> Any:
+        """The locked recordings, or the address of one of them."""
+        if "open" not in msg:
+            return {"rows": await hub.kept.rows(user)}
+        got = await hub.kept.open(user, msg["open"], msg["download"])
+        if msg["download"]:
+            note(hub.hass, user, f"{got['camera']} {msg['open']}", "nvr/download")
+        return got
+
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/unkeep", vol.Required("key"): vol.Match(r"^[\w.-]{1,40}$")})
+    @require_tech
+    @answering
+    async def ws_nvr_unkeep(hub, user, msg) -> Any:
+        """Deletes a locked recording for good."""
+        await hub.kept.delete(msg["key"])
+        return {"rows": await hub.kept.rows(user)}
 
     @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/days", vol.Required("camera"): CAMERA, vol.Required("zone"): _zone})
     @require_perm("recordings")
@@ -138,7 +180,7 @@ def commands(require_perm, require_tech, note) -> list:
         if not (await hub.play(user, cam, start, end))["pieces"]:
             raise ValueError("nothing was recorded then")
         when = dt_util.as_local(dt_util.utc_from_timestamp(start)).strftime("%Y-%m-%d_%H-%M-%S")
-        note(hub.hass, user, f"{cam} {when}, {round(end - start)} s")
+        note(hub.hass, user, f"{cam} {when}, {round(end - start)} s", "nvr/download")
         return {"url": f"/api/infinitix/nvr/play/{hub.ticket(user, cam, start=start, end=end, file=f'{cam}_{when}.mp4')}/clip.mp4"}
 
     @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/recording", vol.Optional("camera"): CAMERA, vol.Optional("set"): dict})
@@ -209,4 +251,4 @@ def commands(require_perm, require_tech, note) -> list:
             await hub.async_set_detection(cam, msg.get("face"), msg.get("objects"))
         return {**await hub.async_detection(cam), "restart": hub.restart}
 
-    return [ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]
+    return [ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]

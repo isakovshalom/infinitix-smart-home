@@ -6,6 +6,7 @@ import { openRec, recHTML, recAct, recMount, recBind, recStop } from "./nvrrec.j
 import { pastOn, pastAt, pastHTML, pastMount, pastIdle, pastStop, pastAct, pastBind } from "./nvrpast.js";
 import { miniMount, miniPaint, miniStop } from "./nvrmini.js";
 import { takeAlerts } from "./bell.js";
+import { countUnseen, leftText, watched, loadKept, keptHTML, keptMount, keptAct } from "./nvrkept.js";
 import { LAYOUTS, KINDS, labelName, lightText, ordered, swapped, pages, pageOf, liveLimit, title } from "./nvrlogic.js";
 
 const FILTERS = ["person", "car", "dog", "cat", "package"];
@@ -21,7 +22,7 @@ export function loadNvr(app) {
   if (!app._nvrOn) { stopNvr(app); app._nvr = null; return; }
   if (app._nvrUnsub) return;
   app._nvrUnsub = () => {};
-  app._hass.connection.subscribeMessage((r) => { const first = !app._nvr, was = app._nvr; app._nvr = r; takeAlerts(app, r.alerts || [], nameOf); if (first) openLink(app); update(app, first || was.cameras.length !== r.cameras.length || was.online !== r.online || was.enabled !== r.enabled); miniPaint(app); }, { type: "infinitix/nvr/subscribe" })
+  app._hass.connection.subscribeMessage((r) => { const first = !app._nvr, was = app._nvr; app._nvr = r; takeAlerts(app, r.alerts || [], nameOf); if (first) openLink(app); if (first || (r.alerts || []).length !== (was.alerts || []).length) countUnseen(app); update(app, first || was.cameras.length !== r.cameras.length || was.online !== r.online || was.enabled !== r.enabled); miniPaint(app); }, { type: "infinitix/nvr/subscribe" })
     .then((u) => { app._nvrUnsub = u; }).catch(() => { app._nvrUnsub = null; });
 }
 export function stopNvr(app) {
@@ -92,7 +93,7 @@ export function mountNvr(app) {
   const want = box ? box.dataset.nvwall.split(" ").filter(Boolean) : [];
   for (const [id, x] of s.tiles) if (!want.includes(id)) { x.stop(); x.el.remove(); if (!cams.some((c) => c.id === id)) s.tiles.delete(id); }
   if (app._view.name === "nvr") pictures(app);
-  recMount(app); miniMount(app);
+  recMount(app); miniMount(app); keptMount(app);
   if (!box) { pastMount(app); return; }
   const past = pastOn(app);
   const limit = liveLimit(isPhone(app)), big = !!s.cam;
@@ -174,6 +175,7 @@ async function loadEvents(app, more) {
   const s = S(app), q = { type: "infinitix/nvr/events", limit: 40 }, cam = s.cam || s.cf, key = s.key = {};
   if (cam) q.cameras = [cam];
   if (s.lf) q.label = s.lf;
+  if (s.uf && !s.cam) q.unseen = true;
   if (more && s.rows?.length) q.before = s.rows[s.rows.length - 1].start;
   if (!more) s.rows = null;
   s.err = "";
@@ -193,7 +195,7 @@ export function pictures(app) {
     p.then((u) => { if (img.isConnected) img.src = u; }).catch(() => {});
   });
 }
-export const row = (app, e, now, day) => `<button class="nv-ev" data-act="nv-play" data-id="${esc(e.id)}" ${now ? 'aria-current="true"' : ""}><img data-nvev="${esc(e.id)}" alt=""><span><b>${esc(title(app.t, e))}</b><small>${esc(nameOf(app, e.camera))}${e.zones.length ? `, ${esc(e.zones.map((z) => D(app).cameras.find((c) => c.id === e.camera)?.zones[z] || z).join(", "))}` : ""}</small><small>${e.match ? esc(app.t("nv_match", { n: e.match })) : e.score ? esc(app.t("nv_score", { n: e.score })) : ""}</small></span><time>${esc(clock(app, e.start, !day))}</time></button>`;
+export const row = (app, e, now, day) => `<button class="nv-ev" data-act="nv-play" data-id="${esc(e.id)}" ${now ? 'aria-current="true"' : ""}><img data-nvev="${esc(e.id)}" alt=""><span><b>${e.seen === false ? `<i class="nv-new" title="${esc(app.t("ne_new"))}"><span class="nv-sr">${esc(app.t("ne_new"))}</span></i>` : ""}${esc(title(app.t, e))}${e.locked ? ` <span title="${esc(app.t("nk_locked"))}">🔒</span>` : ""}</b><small>${esc(nameOf(app, e.camera))}${e.zones.length ? `, ${esc(e.zones.map((z) => D(app).cameras.find((c) => c.id === e.camera)?.zones[z] || z).join(", "))}` : ""}</small><small>${e.match ? esc(app.t("nv_match", { n: e.match })) : e.score ? esc(app.t("nv_score", { n: e.score })) : ""}</small></span><time>${esc(clock(app, e.start, !day))}</time></button>`;
 const list = (app, s) => `${s.err ? `<p class="note" role="alert">${esc(s.err)}</p>` : ""}${s.rows === null ? `<p class="muted">${esc(app.t("nv_loading"))}</p>` : s.rows.length ? `<div class="nv-list">${s.rows.map((e) => row(app, e)).join("")}</div>${s.more ? `<button class="btn" data-act="nv-more">${esc(app.t("nv_more"))}</button>` : ""}` : s.err ? "" : `<p class="muted">${esc(app.t("nv_none"))}</p>`}`;
 
 // ---- the page ----
@@ -208,13 +210,15 @@ export function nvrPageHTML(app) {
     <div class="nv-wall n1" data-nvwall="${esc(one.id)}"></div>
     <div class="row"><button class="btn" data-act="nv-sound" aria-pressed="${s.sound}">${esc(t(s.sound ? "nv_mute" : "nv_listen"))}</button><button class="btn" data-act="nv-full">${esc(t("nv_full"))}</button><button class="btn" data-act="nv-step" data-d="-1">${esc(t("nv_earlier"))}</button><button class="btn" data-act="nv-step" data-d="1">${esc(t("nv_later"))}</button></div>${legend(t)}
     ${d.rewind ? `<h2>${esc(t("nv_recent"))}</h2>${list(app, s)}` : ""}</div>`;
-  const tabs = d.rewind ? `<div class="row" role="group" aria-label="${esc(t("nv_title"))}">${["live", "rec", "events"].map((k) => `<button class="chip" data-act="nv-tab" data-tab="${k}" aria-pressed="${s.tab === k}">${esc(t(`nv_t_${k}`))}</button>`).join("")}</div>` : "";
+  const tabs = d.rewind ? `<div class="row" role="group" aria-label="${esc(t("nv_title"))}">${["live", "rec", "events", "kept"].map((k) => `<button class="chip" data-act="nv-tab" data-tab="${k}" aria-pressed="${s.tab === k}">${esc(t(`nv_t_${k}`))}${k === "events" ? `<span class="nv-left" dir="ltr" data-nvleft ${s.left ? "" : "hidden"}>${leftText(app)}</span>` : ""}</button>`).join("")}</div>` : "";
   const head = `<div class="row nv-bar"><h1>${esc(t("nv_title"))}</h1>${tabs}${setup}</div>${down}`;
   if (!cams.length) return `<div class="page nv">${head}<div class="empty">${esc(t("nv_nocams"))}</div></div>`;
   if (s.tab === "rec" && d.rewind) return `<div class="page nv nv-wide">${head}${recHTML(app, cams)}</div>`;
+  if (s.tab === "kept" && d.rewind) return `<div class="page nv">${head}${keptHTML(app)}</div>`;
   if (s.tab === "events" && d.rewind) return `<div class="page nv">${head}
     <div class="row"><select class="input" data-act="nv-cf" aria-label="${esc(t("nv_cam"))}"><option value="">${esc(t("nv_allcams"))}</option>${cams.map((c) => `<option value="${esc(c.id)}" ${s.cf === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
     ${["", ...FILTERS].map((l) => `<button class="chip" data-act="nv-lf" data-l="${l}" aria-pressed="${s.lf === l}">${esc(l ? labelName(t, l) : t("nv_any"))}</button>`).join("")}</div>
+    <div class="row"><button class="chip" data-act="nv-uf" aria-pressed="${!!s.uf}">${esc(t("ne_unseen"))}</button><button class="btn" data-act="nv-allseen">${esc(t("ne_all"))}</button></div>
     ${list(app, s)}</div>`;
   const n = d.wall.n, count = pages(cams.length, n); s.page = Math.min(s.page, count - 1);
   const shown = pageOf(cams, n, s.page);
@@ -232,7 +236,9 @@ export function act(app, what, el) {
     case "nv-see": s.tab = "live"; s.cam = el.dataset.id; s.sound = false; s.lf = ""; app._go({ name: "nvr" }); return d.rewind ? loadEvents(app) : undefined;
     case "nv-go": s.cam = ""; s.tab = el.dataset.tab; app._go({ name: "nvr" }); return s.tab === "rec" ? openRec(app) : s.tab === "events" ? loadEvents(app) : undefined;
     case "nv-wall": s.cam = ""; s.sound = false; s.rows = null; return app.render();
-    case "nv-tab": s.tab = el.dataset.tab; app.render(); if (s.tab === "rec") return openRec(app); return s.tab === "events" ? loadEvents(app) : undefined;
+    case "nv-tab": s.tab = el.dataset.tab; app.render(); if (s.tab === "rec") return openRec(app); if (s.tab === "kept") return loadKept(app); return s.tab === "events" ? loadEvents(app) : undefined;
+    case "nv-uf": s.uf = !s.uf; app.render(); return loadEvents(app);
+    case "nv-allseen": return app._confirm(app.t("ne_all_q"), { danger: false }).then(async (r) => { if (!r.ok) return; await countUnseen(app, { all: true }); loadEvents(app); });
     case "nv-n": d.wall = { ...d.wall, n: Number(el.dataset.n) }; s.page = 0; save(app); return app.render();
     case "nv-page": s.page += Number(el.dataset.d); return app.render();
     case "nv-sound": s.sound = !s.sound; return app.render();
@@ -241,9 +247,10 @@ export function act(app, what, el) {
     case "nv-cf": s.cf = el.value; app.render(); return loadEvents(app);
     case "nv-lf": s.lf = el.dataset.l; app.render(); return loadEvents(app);
     case "nv-more": return loadEvents(app, true);
-    case "nv-play": { const e = s.rows?.find((x) => x.id === el.dataset.id) || s.rec?.events.find((x) => x.id === el.dataset.id) || s.recent?.find((x) => x.id === el.dataset.id); if (e && app._view.name !== "nvr") app._go({ name: "nvr" }); return e && openRec(app, { cam: e.camera, at: e.start - 5, play: true }); }
+    case "nv-play": { const e = s.rows?.find((x) => x.id === el.dataset.id) || s.rec?.events.find((x) => x.id === el.dataset.id) || s.recent?.find((x) => x.id === el.dataset.id); if (e) watched(app, e.id); if (e && app._view.name !== "nvr") app._go({ name: "nvr" }); return e && openRec(app, { cam: e.camera, at: e.start - 5, play: true }); }
   }
   if (what.startsWith("nv-l") && what !== "nv-lf") return pastAct(app, what, el);
+  if (what.startsWith("nv-k")) return keptAct(app, what, el);
   return what.startsWith("nv-r") ? recAct(app, what, el) : undefined;
 }
 
@@ -255,6 +262,6 @@ export function openLink(app) {
   if (/^[\w.-]{1,80}$/.test(id)) openEvent(app, id);
 }
 export async function openEvent(app, id) {
-  try { const e = await app.callWS({ type: "infinitix/nvr/event", event: id }); S(app).cam = ""; S(app).tab = "rec"; app._go({ name: "nvr" }); return openRec(app, { cam: e.camera, at: e.start - 5, play: true, event: e }); }
+  try { const e = await app.callWS({ type: "infinitix/nvr/event", event: id }); watched(app, e.id); S(app).cam = ""; S(app).tab = "rec"; app._go({ name: "nvr" }); return openRec(app, { cam: e.camera, at: e.start - 5, play: true, event: e }); }
   catch (e) { return app.toast(e?.code === "invalid" || e?.code === "unauthorized" ? app.t("nm_noevent") : errorText(app, e), true); }
 }

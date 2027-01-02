@@ -480,3 +480,64 @@ async def test_the_scene_under_the_live_pictures(hass, hass_ws_client, hass_clie
     assert (await web.get(url)).status == 200
     await admin("nvr/set", viewers={"camera": "gate", "users": []})
     assert (await web.get(url)).status == 404 and (await user("nvr/scene", cameras=["gate", "yard"], **span))["error"]["code"] == "invalid"
+
+
+async def test_locking_makes_a_file_that_stays(hass, hass_ws_client, hass_client, hass_client_no_auth, hass_read_only_access_token, hass_read_only_user, nvr, hass_storage):
+    hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    web, signed, now = await hass_client_no_auth(), await hass_client(), time.time()
+    user, uid = Client(await hass_ws_client(hass, hass_read_only_access_token)), hass_read_only_user.id
+    span = {"camera": "yard", "start": now - 405, "end": now - 380, "event": "2.1-yard"}
+    await admin("permissions/set", user_id=uid, perms={"cameras": True, "recordings": True})
+    assert (await user("nvr/keep", **span))["error"]["code"] == "unauthorized"
+    nvr.slow = 3
+    got = (await admin("nvr/keep", **span))["result"]
+    assert got == {"id": "yard_x1", "again": False} and next(e for e in nvr.events if e["id"] == "2.1-yard")["retain_indefinitely"] is True
+    row = (await admin("nvr/kept"))["result"]["rows"][0]
+    assert row["state"] == "busy" and row["event"] == "2.1-yard" and row["label"] == "person" and round(row["end"] - row["start"]) == 25
+    assert (await admin("nvr/kept", open="yard_x1"))["error"]["code"] == "invalid"
+    assert (await admin("nvr/kept"))["result"]["rows"][0]["state"] == "ready"
+    assert (await admin("nvr/keep", **span))["result"] == {"id": "yard_x1", "again": True} and len(nvr.exports) == 1  # not twice
+    assert next(e for e in (await admin("nvr/events"))["result"]["events"] if e["id"] == "2.1-yard")["locked"] is True
+    url = (await user("nvr/kept", open="yard_x1"))["result"]["url"]
+    r = await web.get(url)
+    assert r.status == 200 and await r.read() == b"export-bytes" and "Content-Disposition" not in r.headers and (await web.get(url.replace("clip.mp4", "master.m3u8"))).status == 404
+    assert (await user("nvr/kept", open="yard_x1", download=True))["error"]["code"] == "invalid" and (await user("nvr/unkeep", key="yard_x1"))["error"]["code"] == "unauthorized"
+    url2 = (await admin("nvr/kept", open="yard_x1", download=True))["result"]["url"]
+    assert (await web.get(url2)).headers["Content-Disposition"] == 'attachment; filename="yard_x1.mp4"'
+    assert await (await signed.get("/api/infinitix/nvr/kept/yard_x1")).read() == b"export-thumb"
+    nvr.exports["gate_ui"] = {**nvr.exports["yard_x1"], "id": "gate_ui", "camera": "gate", "name": "From Frigate", "date": now, "video_path": "/media/frigate/../etc/passwd"}
+    rows = (await admin("nvr/kept"))["result"]["rows"]
+    assert [(x["id"], x["state"]) for x in rows] == [("gate_ui", "failed"), ("yard_x1", "ready")] and rows[0]["name"] == "From Frigate"  # a path that is not an export is never opened
+    await admin("nvr/set", viewers={"camera": "yard", "users": []})
+    assert (await web.get(url)).status == 404 and [x["id"] for x in (await user("nvr/kept"))["result"]["rows"]] == ["gate_ui"]
+    assert [x["id"] for x in (await admin("nvr/unkeep", key="yard_x1"))["result"]["rows"]] == ["gate_ui"]
+    assert next(e for e in nvr.events if e["id"] == "2.1-yard")["retain_indefinitely"] is False and hass_storage[STORE_KEY]["data"]["kept"] == {}
+    for bad in ({"start": now - 4000}, {"end": now - 500}, {"event": "1.1-gate"}, {"camera": "nope"}):
+        assert not (await admin("nvr/keep", **{**span, **bad}))["success"], bad
+    assert any(e["action"] == "nvr/keep" for e in hass.data[DOMAIN]["audit"].entries)
+    hub.data["kept"]["yard_x9"] = {"camera": "yard", "start": now, "end": now + 1, "at": now - 60, "event": "", "label": "", "name": "", "by": ""}
+    await admin("nvr/kept")
+    assert "yard_x9" not in hub.data["kept"]  # somebody deleted it in Frigate
+
+
+async def test_watched_is_counted_for_every_person(hass, hass_ws_client, hass_read_only_access_token, hass_read_only_user, nvr):
+    hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    user = Client(await hass_ws_client(hass, hass_read_only_access_token))
+    await admin("permissions/set", user_id=hass_read_only_user.id, perms={"cameras": True, "recordings": True})
+    assert (await admin("nvr/seen"))["result"]["left"] == 3 and (await admin("nvr/seen", event="2.1-yard"))["result"]["left"] == 2
+    assert [(e["id"], e["seen"]) for e in (await admin("nvr/events"))["result"]["events"]] == [("3.1-gate", False), ("2.1-yard", True), ("1.1-gate", False)]
+    assert [e["id"] for e in (await admin("nvr/events", unseen=True))["result"]["events"]] == ["3.1-gate", "1.1-gate"]
+    assert (await user("nvr/seen"))["result"]["left"] == 3  # another person
+    assert (await admin("nvr/seen", all=True))["result"]["left"] == 0 and (await user("nvr/seen"))["result"]["left"] == 3
+    me = hub.seen
+    me.mark("x", [{"id": str(i), "start": time.time() + i} for i in range(700)])
+    assert len(me.data["x"]["ids"]) == 500 and me.has("x", {"id": "5", "start": me.data["x"]["until"] - 1}) and not me.has("x", {"id": "n", "start": time.time() + 900})
+
+
+async def test_a_server_without_encryption_is_told_apart(hass, hass_ws_client, socket_enabled):
+    f = await FakeFrigate().start(tls=False)
+    await _setup(hass)
+    admin = Client(await hass_ws_client(hass))
+    assert (await admin("nvr/connect", url=f"https://127.0.0.1:{f.port}", user="infinitix", password="pw"))["error"]["code"] == "nvr_plain"
+    await f.stop()
+    assert (await admin("nvr/connect", url=f"https://127.0.0.1:{f.port}", user="infinitix", password="pw"))["error"]["code"] == "nvr_network"

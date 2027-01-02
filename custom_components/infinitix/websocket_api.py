@@ -74,9 +74,9 @@ def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = 
         log.record(cat, action, user_id=connection.user.id, user_name=connection.user.name, detail=detail, ok=ok)
 
 
-def _note_download(hass: HomeAssistant, user, detail: str) -> None:
+def _note_download(hass: HomeAssistant, user, detail: str, what: str) -> None:
     if (log := _audit(hass)) is not None:
-        log.record("config", "nvr/download", user_id=user.id, user_name=user.name, detail=detail)
+        log.record("config", what, user_id=user.id, user_name=user.name, detail=detail)
 
 
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)

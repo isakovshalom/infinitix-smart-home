@@ -3,6 +3,7 @@
 import { esc, locale } from "./util.js";
 import { LAG, lastOf as last, fmt, hm, time, lineHTML, paintLine, zoomHTML, bindLine } from "./nvrline.js";
 import { S, D, nameOf, errorText, pictures, row, clock } from "./nvr.js";
+import { lock } from "./nvrkept.js";
 import { PRESETS, SPEEDS, dayOf, isoDay, monthCells, moveDay, recordedFrom, clockAt, videoAt, eventAt, nextEvent, seekable } from "./nvrlogic.js";
 
 const HLS = 1800, MP4 = 300;   // seconds asked for at once; an MP4 is put together before it starts, so it stays short
@@ -95,7 +96,7 @@ function follow(app) {
   paintLine(app, line, r);
   q(app, "[data-nvclock]").textContent = time(app, r.at); q(app, "[data-act=nv-rplay]").textContent = app.t(r.on ? "nr_pause" : "nv_play");
   const e = eventAt(r.events, r.cam, r.at)?.id || "";
-  if (e !== r.cur) { r.cur = e; app._app.querySelectorAll(".nv-log .nv-ev").forEach((x) => (x.dataset.id === e ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current"))); }
+  if (e !== r.cur) { r.cur = e; const b = q(app, "[data-nvlockev]"); if (b) b.hidden = !e; app._app.querySelectorAll(".nv-log .nv-ev").forEach((x) => (x.dataset.id === e ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current"))); }
 }
 // ---- the page ----
 function calendarHTML(app, r) {
@@ -116,7 +117,7 @@ export function recHTML(app, cams) {
       ${r.err ? `<p class="note" role="alert">${esc(r.err)}</p>` : ""}<div data-nvtlbox>${lineHTML(app, r, "data-nvtl", t("nr_line", { c: nameOf(app, r.cam) }))}</div><p class="muted small">${esc(t("nr_zoom_d"))}</p>
       <div class="row nv-keys"><button class="btn" data-act="nv-rev" data-d="-1">${esc(t("nr_prev"))}</button><button class="btn" data-act="nv-rskip" data-d="-10">${esc(t("nr_back10"))}</button><button class="btn primary" data-act="nv-rplay">${esc(t(r.on ? "nr_pause" : "nv_play"))}</button><button class="btn" data-act="nv-rskip" data-d="10">${esc(t("nr_on10"))}</button><button class="btn" data-act="nv-rev" data-d="1">${esc(t("nr_next"))}</button></div>
       <div class="row spread"><div class="row" role="group" aria-label="${esc(t("nr_speed"))}">${SPEEDS.map((v) => chip("nv-rspeed", v, r.speed === v, `×${v}`)).join("")}</div><button class="btn" data-act="nv-rfull">${esc(t("nv_full"))}</button></div>
-      ${D(app).download ? `<div class="row"><label class="row">${esc(t("nr_save_from"))} <select class="input" data-act="nv-rlen">${[30, 60, 300, 600, 1800].map((v) => `<option value="${v}" ${r.len === v ? "selected" : ""}>${esc(v < 60 ? t("nr_sec", { n: v }) : t("nr_min", { n: v / 60 }))}</option>`).join("")}</select></label><button class="btn" data-act="nv-rsave" ${r.saving ? "disabled" : ""}>${esc(t(r.saving ? "nr_saving" : "nr_save"))}</button></div>` : ""}
+      ${D(app).download || D(app).keep ? `<div class="row"><label class="row">${esc(t("nr_save_from"))} <select class="input" data-act="nv-rlen">${[30, 60, 300, 600, 1800].map((v) => `<option value="${v}" ${r.len === v ? "selected" : ""}>${esc(v < 60 ? t("nr_sec", { n: v }) : t("nr_min", { n: v / 60 }))}</option>`).join("")}</select></label>${D(app).download ? `<button class="btn" data-act="nv-rsave" ${r.saving ? "disabled" : ""}>${esc(t(r.saving ? "nr_saving" : "nr_save"))}</button>` : ""}${D(app).keep ? `<button class="btn" data-act="nv-rlock">${esc(t("nk_lock"))}</button>` : ""}</div>${D(app).keep ? `<div class="row"><button class="btn" data-act="nv-rlockev" data-nvlockev ${cur ? "" : "hidden"}>${esc(t("nk_lock_ev"))}</button></div>` : ""}` : ""}
       <ul class="nv-legend">${["person", "object", "motion"].map((k) => `<li data-kind="${k}">${esc(t(k === "motion" ? "nr_motion" : `nv_k_${k}`))}</li>`).join("")}<li class="gap">${esc(t("nr_gap"))}</li></ul></div></section>
     <section class="nv-side">${calendarHTML(app, r)}<div class="panel nv-log"><h2>${esc(t("nr_log"))}, ${esc(label)}</h2>${r.busy ? `<p class="muted">${esc(t("nv_loading"))}</p>` : r.events.length ? `<div class="nv-scroll">${r.events.slice(0, r.shown).map((e) => row(app, e, e.id === cur, true)).join("")}${r.events.length > r.shown ? `<button class="btn" data-act="nv-rmore">${esc(t("nv_more"))}</button>` : r.more ? `<p class="muted small">${esc(t("nr_many"))}</p>` : ""}</div>` : `<p class="muted">${esc(t("nr_quiet"))}</p>`}</div></section></div>`;
 }
@@ -163,6 +164,8 @@ export function recAct(app, what, el) {
     case "nv-rmore": r.shown += 60; app.render(); return pictures(app);
     case "nv-rlen": r.len = Number(el.value); return undefined;
     case "nv-rsave": return save(app);
+    case "nv-rlock": return lock(app, { camera: r.cam, start: r.at, end: Math.min(r.at + r.len, last(r)) });
+    case "nv-rlockev": { const e = r.events.find((x) => x.id === r.cur); if (!e) return undefined; return lock(app, { camera: e.camera, start: e.start - 5, end: Math.min(Math.max(e.end || 0, e.start + 10) + 5, e.start + 1790, last(r)), event: e.id }); }
     case "nv-rfull": { const v = r.stage; const go = v?.requestFullscreen ? v.requestFullscreen() : r.video?.webkitEnterFullscreen?.(); return go?.catch?.(() => {}); }
   }
   return undefined;

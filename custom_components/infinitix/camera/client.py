@@ -20,7 +20,7 @@ MEDIA_TIMEOUT = aiohttp.ClientTimeout(total=None, connect=8, sock_read=120)  # a
 
 
 class FrigateError(Exception):
-    """`code`: address | network | certificate | login | role | old | answer | refused"""
+    """`code`: address | network | plain | certificate | login | role | old | answer | refused"""
 
     def __init__(self, code: str, detail: str = "") -> None:
         super().__init__(detail or code)
@@ -54,6 +54,8 @@ async def fingerprint(url: str) -> str:
     try:
         async with asyncio.timeout(8):
             _reader, writer = await asyncio.open_connection(u.host, u.port, ssl=ctx)
+    except ssl.SSLError as err:  # something answers there, but without encryption
+        raise FrigateError("plain", str(err)) from err
     except (OSError, TimeoutError) as err:
         raise FrigateError("network", str(err)) from err
     try:

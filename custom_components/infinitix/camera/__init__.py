@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from .. import permissions
 from ..const import DOMAIN
-from . import alerts, model, recycle
+from . import alerts, kept, model, recycle
 from .client import FrigateClient, FrigateError, clean_url, fingerprint
 from .vault import Vault, VaultLocked
 
@@ -48,6 +48,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "server": {k: str(server.get(k) or "") for k in ("url", "user", "password", "pin")} if server else None,
         "viewers": {str(k): [str(u) for u in v] for k, v in viewers.items() if isinstance(v, list)},  # a camera that is missing here: everybody with the permission
         "recycle": recycle.valid(raw.get("recycle")),
+        "kept": kept.valid(raw.get("kept")),
         "walls": {str(u): w for u, w in walls.items() if isinstance(w, dict)},
     }
 
@@ -68,6 +69,7 @@ class CameraHub:
         self.recycler = recycle.Recycler(self)
         self.alerts, self.faces = alerts.Alerts(self, manager), False
         self._watcher: asyncio.Task | None = None
+        self.kept, self.seen = kept.Kept(self), kept.Seen(hass)
         self._listeners: set[Callable[[], None]] = set()
         self._soon: Callable[[], None] | None = None
         self._tickets: dict[str, dict[str, Any]] = {}
@@ -76,6 +78,7 @@ class CameraHub:
     # -- life
     async def async_load(self) -> None:
         try:
+            await self.seen.async_load()
             raw = await self._store.async_load()
             await self._vault.async_open()
             server = raw.get("server") if isinstance(raw, dict) else None
@@ -89,7 +92,7 @@ class CameraHub:
                 raw = {**raw, "server": server}
             self.data = valid(raw)
             if old:
-                await self._save()
+                await self.save()
             kept = await self._backup.async_load()
             if kept and any(isinstance(b["text"], str) for b in kept):
                 await self._vault.async_open(make=True)
@@ -99,10 +102,11 @@ class CameraHub:
 
     async def async_remove(self) -> None:
         await self._store.async_remove()
+        await self.seen.async_remove()
         await self._backup.async_remove()
         await self._vault.async_remove()
 
-    async def _save(self) -> None:
+    async def save(self) -> None:
         """Everything but the password is ordinary; the password is never written in readable form."""
         s = self.data["server"]
         await self._vault.async_open(make=bool(s and s["password"]))
@@ -212,12 +216,15 @@ class CameraHub:
     def may_download(self, user: Any, cam: str) -> bool:
         return self.may_rewind(user, cam) and permissions.allowed(self._manager.data, user, "camera_download")
 
+    def may_keep(self, user: Any, cam: str) -> bool:
+        return self.may_rewind(user, cam) and permissions.allowed(self._manager.data, user, "camera_keep")
+
     def public(self, user: Any) -> dict[str, Any]:
         mine = [c for c in self.cams if self.may(user, c)]
         now = time.monotonic()
         return {
             "enabled": self.data["enabled"], "online": self.online, "error": self.error if user.is_admin else ("network" if self.error else ""),
-            "rewind": permissions.allowed(self._manager.data, user, "recordings"), "download": permissions.allowed(self._manager.data, user, "camera_download"),
+            "rewind": permissions.allowed(self._manager.data, user, "recordings"), "download": permissions.allowed(self._manager.data, user, "camera_download"), "keep": permissions.allowed(self._manager.data, user, "camera_keep"),
             "cameras": [{"id": c, "name": self.cams[c]["name"], "live": bool(self.cams[c]["main"]), "zones": self.cams[c]["zones"], "away": now - self.lights.away.get(c, now) > 60, "light": self.lights.of(c)} for c in mine],
             "alerts": self.alerts.mine(user),
             "wall": self.data["walls"].get(user.id) or {"n": 4, "order": []},
@@ -277,9 +284,15 @@ class CameraHub:
         for ours, theirs in (("label", "labels"), ("name", "sub_labels"), ("before", "before"), ("after", "after")):
             if q.get(ours) is not None:
                 params[theirs] = str(q[ours])
+        if q.get("unseen"):  # some of these are watched already, so more are asked for
+            params["after"], params["limit"] = str(max(self.seen.of(user.id)["until"], q.get("after") or 0)), "600"
         rows = [e for e in map(model.event, await self.client.json("GET", "/api/events", params=params)) if e and e["camera"] in cams]
+        locked = {v["event"] for v in self.data["kept"].values() if v["event"]}
         for e in rows:
             self._remember(e["id"], e["camera"])
+            e["seen"], e["locked"] = self.seen.has(user.id, e), e["id"] in locked
+        if q.get("unseen"):
+            rows = [e for e in rows if not e["seen"]]
         return {"events": rows[:limit], "more": len(rows) > limit}
 
     async def days(self, user: Any, cam: str, zone: str) -> list[str]:
@@ -409,14 +422,14 @@ class CameraHub:
         await self.async_stop()
         self.data["server"], self.data["enabled"] = {"url": url, "user": user, "password": password, "pin": pin}, True
         self.version, self.cams, self.error = version, cams, ""
-        await self._save()
+        await self.save()
         self.async_start()
 
     async def async_switch(self, on: bool) -> None:
         if on and not self.data["server"]:
             raise FrigateError("address")
         self.data["enabled"] = on
-        await self._save()
+        await self.save()
         await self.async_stop()
         self.async_start()
         self._tell()
@@ -433,12 +446,12 @@ class CameraHub:
         self.data["viewers"].pop(cam, None)
         if users is not None:
             self.data["viewers"][cam] = users
-        await self._save()
+        await self.save()
         self._tell()
 
     async def async_wall(self, uid: str, n: int, order: list[str]) -> None:
         self.data["walls"][uid] = {"n": n, "order": list(dict.fromkeys(c for c in order if c in self.cams))}
-        await self._save()
+        await self.save()
 
     async def disk(self) -> dict[str, float] | None:
         """Megabytes of the disk of the recordings, as Frigate measures it."""
@@ -458,7 +471,7 @@ class CameraHub:
         if on and (disk := await self._disk_or_none()) and gb * 1024 > disk["total"] / 2:
             raise ValueError("more than half of the disk")
         self.data["recycle"] = {"on": on, "gb": gb}
-        await self._save()
+        await self.save()
 
     def note(self, what: str, detail: str) -> None:
         if (log := self.hass.data.get(DOMAIN, {}).get("audit")) is not None:

@@ -63,6 +63,8 @@ class FakeFrigate:
         self.other = None  # when set: the disk fills with the recordings below, and this much is free without them
         self.past: dict[str, list[list[float]]] = {}  # recordings of earlier days: [start, end, megabytes]
         self.measured = 0
+        self.exports: dict[str, dict] = {}
+        self.slow = 0  # how many questions an export stays unfinished
         self.holes: list[tuple[float, float]] = []  # when nothing was recorded
         now = time.time()
         self.events = [
@@ -77,10 +79,14 @@ class FakeFrigate:
             ("/api/config", lambda _r: web.json_response(self.config)), ("/api/config/raw", lambda _r: web.json_response(self.raw)),
             ("/api/events", self.list), ("/api/events/{id}", self.one), ("/api/events/{id}/{file}", self.picture), ("/api/{cam}/latest.jpg", self.picture),
             ("/api/recordings/summary", self.summary), ("/api/recordings/unavailable", self.unavailable), ("/api/review/activity/motion", self.motion), ("/api/{cam}/recordings", self.recordings),
-            ("/api/{cam}/start/{s}/end/{e}/clip.mp4", self.clip), ("/vod/{cam}/start/{s}/end/{e}/{file}", self.vod), ("/ws", self.feed), ("/api/stats", self.stats), ("/api/preview/{cam}/start/{s}/end/{e}", self.previews), ("/api/preview/{cam}/start/{s}/end/{e}/frames", self.frames), ("/api/preview/{file}/thumbnail.webp", self.frame), ("/clips/previews/{cam}/{file}", self.preview), ("/api/{cam}/recordings/summary", self.hours), ("/live/mse/api/ws", self.mse),
+            ("/api/{cam}/start/{s}/end/{e}/clip.mp4", self.clip), ("/vod/{cam}/start/{s}/end/{e}/{file}", self.vod), ("/ws", self.feed), ("/api/stats", self.stats), ("/api/exports", self.export_list), ("/api/jobs/export/{id}", self.job), ("/exports/{file}", self.exported), ("/clips/export/{file}", self.exported), ("/api/preview/{cam}/start/{s}/end/{e}", self.previews), ("/api/preview/{cam}/start/{s}/end/{e}/frames", self.frames), ("/api/preview/{file}/thumbnail.webp", self.frame), ("/clips/previews/{cam}/{file}", self.preview), ("/api/{cam}/recordings/summary", self.hours), ("/live/mse/api/ws", self.mse),
         ):
             app.router.add_get(path, self.wrap(func))
         app.router.add_delete("/api/recordings/start/{s}/end/{e}", self.delete)
+        app.router.add_post("/api/export/{cam}/start/{s}/end/{e}", self.export)
+        app.router.add_post("/api/exports/delete", self.export_delete)
+        app.router.add_post("/api/events/{id}/retain", self.retain)
+        app.router.add_delete("/api/events/{id}/retain", self.retain)
         app.router.add_put("/api/config/set", self.set)
         app.router.add_post("/api/config/save", self.save)
         app.router.add_post("/api/restart", self.restart)
@@ -181,6 +187,33 @@ class FakeFrigate:
     def unavailable(self, r):
         a, b = float(r.query["after"]), float(r.query["before"])
         return web.json_response([{"start_time": int(max(x, a)), "end_time": int(min(y, b))} for x, y in self.holes if x < b and y > a])
+
+    async def export(self, r):
+        cam, body = r.match_info["cam"], await r.json()
+        key = f"{cam}_x{len(self.exports) + 1}"
+        self.exports[key] = {"id": key, "camera": cam, "name": body.get("name") or cam, "date": float(r.match_info["s"]), "video_path": f"/media/frigate/exports/{key}.mp4", "thumb_path": f"/media/frigate/clips/export/{key}.webp", "in_progress": bool(self.slow), "export_case_id": None}
+        return web.json_response({"success": True, "message": "Export queued.", "export_id": key, "status": "queued"}, status=202)
+
+    def export_list(self, _r):
+        self.slow = max(0, self.slow - 1)
+        for x in self.exports.values():
+            x["in_progress"] = bool(self.slow)
+        return web.json_response(sorted(self.exports.values(), key=lambda x: -x["date"]))
+
+    def job(self, _r):
+        return web.json_response({"success": False, "message": "Job not found"}, status=404)
+
+    def exported(self, r):
+        return self._file("clip.mp4", "video/mp4", b"export-bytes") if r.path.endswith("mp4") else self._file("1.jpg", "image/webp", b"export-thumb")
+
+    async def export_delete(self, r):
+        for key in (await r.json())["ids"]:
+            self.exports.pop(key)
+        return web.json_response({"success": True, "message": "ok"})
+
+    async def retain(self, r):
+        next(e for e in self.events if e["id"] == r.match_info["id"])["retain_indefinitely"] = r.method == "POST"
+        return web.json_response({"success": True, "message": "ok"})
 
     def previews(self, r):
         """A small video for every full hour that is over, like Frigate; none for the camera `self.bare`."""
@@ -304,7 +337,7 @@ async def _demo(port: int, media: Path) -> None:
     f.config["cameras"] = {f"cam{i + 1}": {"enabled": True, "friendly_name": n, "live": {"streams": {"Main": "gate"}}, "objects": {"track": ["person", "car", "dog"], "filters": {}}, "zones": {}, "record": {"enabled": True}} for i, n in enumerate(names)}
     now = time.time()
     f.events = [f.make(f"{i}.1-x", f"cam{i % 8 + 1}", ("person", "car", "dog")[i % 3], now - 300 * i - 60, *(("Shalom", 0.94) if i % 6 == 0 else ())) for i in range(120)]
-    f.bare = "cam7"
+    f.bare, f.slow = "cam7", 0
     f.holes = [(now - 9 * 3600, now - 8.4 * 3600), (now - 3000, now - 2400)]
     await f.start(port)
     while True:

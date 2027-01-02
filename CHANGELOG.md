@@ -3,6 +3,15 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.74.0
+
+- Cameras: a recording can be **locked**, either the event that is shown or a clip of up to 30 minutes from the shown moment. Frigate then makes a file of it, a copy without loss, that neither the set days nor recycling delete. The screen says when it is really locked, and when it failed.
+- New tab "Saved": all locked recordings with a picture, who locked them, watching, downloading (with that permission) and, for the technician only, deleting for good. What was exported in Frigate itself is listed too.
+- Why a file: marking an event as "retained" in Frigate 0.18 keeps its entry and picture, but not its video once its days are over.
+- New permission "Locking recordings against deletion", off for regular users. Locking and deleting are written in the system log.
+- Events that a person has not watched yet have a blue dot, and the Events tab shows how many there are. "Only not watched" filters them, "Mark all as watched" clears them. This is kept per person; somebody new starts with the last day.
+- Connecting a camera server: when it answers without encryption, the message says so and what to do, instead of "does not answer".
+
 ## 0.73.0
 
 - Camera timelines (recordings, and under the live pictures): from a whole day down to seconds. Come closer with two fingers, the mouse wheel, the buttons (day, 6 hours, hour, 10 minutes, minute) or + and - on the keyboard.

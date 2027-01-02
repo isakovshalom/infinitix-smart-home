@@ -1,3 +1,9 @@
+## 0.74.0
+
+**Verified:** Python 381 and JS 177 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server: an event and a clip were locked, the same event was not locked twice, both were listed, played, kept playing through a redraw, downloaded and deleted after a question; the dots, the number, the filter and "mark all"; desktop and phone width; no errors in the console. The tests cover people without the permission, a camera that was taken away, a file that is not ready, a path that is not an export, a file deleted in Frigate, and watching per person. That exports are not deleted by Frigate's clean-up, and that the video of a retained event is, was read in the source of Frigate 0.18.4.
+
+**Not verified:** a real Frigate server making the file, how long that takes, a full disk, iPhone and the INFINITIX Pro app, camera alerts on a real phone (from 0.72.0, the owner has not tested them yet), Russian on screen.
+
 ## 0.73.0
 
 **Verified:** Python 378 and JS 177 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and 33 demo devices: the timeline in the recordings screen and under the live wall, by tap, drag, wheel, keyboard and two-finger touch, from a day to half a minute; dragging 100 points at one minute moved the time by about 8 seconds and the picture with it; recordings under the wall began in under a second instead of five; lighting and shading pages were ordered by arrows and by dragging, resized, renamed, hidden, shown without headings, and kept this after a device changed; the page of systems; the cameras of the security page; desktop and phone width; no errors in the console.
