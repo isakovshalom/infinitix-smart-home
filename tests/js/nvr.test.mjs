@@ -28,9 +28,29 @@ test("the light: a name when known, blue, red and green, and one thin line", () 
   assert.equal(L.lightText(t, { kind: "motion", label: "", name: "" }), "תנועה"); assert.equal(L.lightText(t, { kind: "object", label: "garden_gnome", name: "" }), "garden gnome"); assert.equal(L.lightText(t, null), "");
   for (const k of L.KINDS) assert.match(NVR_CSS, new RegExp(`data-kind=${k}\\]`)); assert.match(NVR_CSS, /0 0 0 1\.5px var\(--k/);
 });
-test("a recording starts five seconds before the event", () => {
-  assert.deepEqual(L.clipOf({ camera: "a", start: 100, end: 120 }, 9999), { camera: "a", start: 95, end: 125 });
-  assert.equal(L.clipOf({ camera: "a", start: 100, end: null }, 130).end, 130); assert.equal(L.clipOf({ camera: "a", start: 100, end: 99999 }).end, 695);
+test("a day, also when the clock changes", () => {
+  const d = L.dayOf(new Date(2026, 5, 10, 15, 30) / 1000); assert.equal(d.end - d.start, 86400); assert.equal(L.isoDay(d.start), "2026-06-10"); assert.equal(L.isoDay(L.moveDay(d.start, -10)), "2026-05-31");
+  for (let i = 0; i < 400; i++) { const x = L.dayOf(new Date(2026, 0, 1 + i, 12) / 1000); assert.ok([82800, 86400, 90000].includes(x.end - x.start)); }
+});
+test("the calendar starts with the right weekday", () => {
+  const c = L.monthCells(2027, 0, 0); assert.equal(c.indexOf(1), 5); assert.equal(c[c.length - 1], 31); assert.equal(L.monthCells(2027, 0, 1).indexOf(1), 4);   // 1 January 2027 is a Friday
+});
+test("the timeline keeps the moment in view and stays inside the day", () => {
+  const day = { start: 0, end: 86400 };
+  assert.deepEqual(L.windowAt(500, 86400, day), { from: 0, to: 86400 }); assert.deepEqual(L.windowAt(500, 3600, day), { from: 0, to: 3600 }); assert.deepEqual(L.windowAt(43200, 3600, day), { from: 41400, to: 45000 }); assert.deepEqual(L.windowAt(86000, 21600, day), { from: 64800, to: 86400 });
+});
+test("a video with a hole still shows the right time", () => {
+  const p = [[100, 130, 30], [300, 315, 15]];
+  assert.equal(L.clockAt(p, 10), 110); assert.equal(L.clockAt(p, 35), 305); assert.equal(L.clockAt(p, 99), 315); assert.equal(L.videoAt(p, 305), 35); assert.equal(L.videoAt(p, 200), null);
+  for (const v of [0.5, 12, 29, 31, 44]) assert.ok(Math.abs(L.videoAt(p, L.clockAt(p, v)) - v) < 1e-9);
+});
+test("playing goes on after a hole, and ends at the end", () => {
+  assert.equal(L.recordedFrom([[100, 200]], 50, 999), 50); assert.equal(L.recordedFrom([[100, 200], [200, 300]], 150, 999), 301); assert.equal(L.recordedFrom([[100, 999]], 150, 999), null);
+});
+test("the log follows the player", () => {
+  const e = [{ id: 1, camera: "a", label: "person", start: 500, end: 520 }, { id: 2, camera: "b", label: "car", start: 300, end: null }, { id: 3, camera: "a", label: "dog", start: 100, end: 110 }];
+  assert.equal(L.eventAt(e, "a", 497).id, 1); assert.equal(L.eventAt(e, "a", 300), undefined); assert.equal(L.nextEvent(e, "a", 200, 1), 495); assert.equal(L.nextEvent(e, "a", 200, -1), 95); assert.equal(L.nextEvent(e, "a", 495, 1), undefined);
+  assert.equal(L.kindOf(e[0]), "person"); assert.equal(L.kindOf(e[1]), "object");
 });
 test("an unknown person is called unknown", () => assert.equal(L.title(t, { label: "person", name: "" }), "אדם לא מזוהה"));
 test("without MSE the picture stays, nothing throws", async () => {

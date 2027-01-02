@@ -16,6 +16,7 @@ import struct
 import sys
 import tempfile
 import time
+from zoneinfo import ZoneInfo
 
 from aiohttp import WSMsgType, web
 
@@ -24,7 +25,7 @@ CONFIG = {
     "face_recognition": {"enabled": True, "recognition_threshold": 0.9, "unknown_score": 0.8, "min_faces": 1, "min_area": 750, "model_size": "small"},
     "objects": {"track": ["person", "car"], "filters": {"person": {"min_score": 0.5, "threshold": 0.7}, "car": {"min_score": 0.5, "threshold": 0.7}}},
     "cameras": {
-        "gate": {"enabled": True, "friendly_name": "שער", "live": {"streams": {"Main": "gate", "Sub": "gate_sub"}}, "objects": {"track": ["person", "car"], "filters": {"person": {"min_score": 0.5, "threshold": 0.7}}}, "zones": {"drive_way": {}}, "record": {"enabled": True}},
+        "gate": {"enabled": True, "friendly_name": "שער", "live": {"streams": {"Main": "gate", "Sub": "gate_sub"}}, "objects": {"track": ["person", "car"], "filters": {"person": {"min_score": 0.5, "threshold": 0.7}}}, "zones": {"drive_way": {}}, "record": {"enabled": True, "continuous": {"days": 3}, "motion": {"days": 0}, "alerts": {"pre_capture": 5, "post_capture": 5, "retain": {"days": 10, "mode": "motion"}}, "detections": {"pre_capture": 5, "post_capture": 5, "retain": {"days": 10, "mode": "motion"}}}},
         "yard": {"enabled": True, "live": {"streams": {"yard": "yard"}}, "objects": {"track": ["person"], "filters": {}}, "zones": {}, "record": {"enabled": True}},
         "old": {"enabled": False},
     },
@@ -57,6 +58,7 @@ class FakeFrigate:
         self.seen: list[tuple[str, str, dict]] = []
         self.sets: list[dict] = []
         self.refuse = ""
+        self.holes: list[tuple[float, float]] = []  # when nothing was recorded
         now = time.time()
         self.events = [
             self.make("3.1-gate", "gate", "person", now - 60, sub="Shalom", score=0.94),
@@ -69,6 +71,7 @@ class FakeFrigate:
             ("/api/version", lambda _r: web.Response(text=self.version)), ("/api/profile", lambda _r: web.json_response({"username": "u", "role": self.role})),
             ("/api/config", lambda _r: web.json_response(self.config)), ("/api/config/raw", lambda _r: web.json_response(self.raw)),
             ("/api/events", self.list), ("/api/events/{id}", self.one), ("/api/events/{id}/{file}", self.picture), ("/api/{cam}/latest.jpg", self.picture),
+            ("/api/recordings/summary", self.summary), ("/api/recordings/unavailable", self.unavailable), ("/api/review/activity/motion", self.motion), ("/api/{cam}/recordings", self.recordings),
             ("/api/{cam}/start/{s}/end/{e}/clip.mp4", self.clip), ("/vod/{cam}/start/{s}/end/{e}/{file}", self.vod), ("/ws", self.feed), ("/live/mse/api/ws", self.mse),
         ):
             app.router.add_get(path, self.wrap(func))
@@ -111,7 +114,7 @@ class FakeFrigate:
 
     def list(self, r):
         q = r.query
-        rows = [e for e in self.events if e["camera"] in q["cameras"].split(",") and ("labels" not in q or e["label"] in q["labels"].split(",")) and ("sub_labels" not in q or e["sub_label"] in q["sub_labels"].split(",")) and ("before" not in q or e["start_time"] < float(q["before"]))]
+        rows = [e for e in self.events if e["camera"] in q["cameras"].split(",") and ("labels" not in q or e["label"] in q["labels"].split(",")) and ("sub_labels" not in q or e["sub_label"] in q["sub_labels"].split(",")) and ("after" not in q or e["start_time"] > float(q["after"])) and ("before" not in q or e["start_time"] < float(q["before"]))]
         return web.json_response(rows[: int(q["limit"])])
 
     def one(self, r):
@@ -127,10 +130,36 @@ class FakeFrigate:
         cam = r.match_info.get("cam") or next((e["camera"] for e in self.events if e["id"] == r.match_info["id"]), "")
         return self._file(f"{cams.index(cam) + 1 if cam in cams else 0}.jpg", "image/jpeg", b"\xff\xd8picture")
 
+    def summary(self, r):
+        tz = ZoneInfo(r.query["timezone"])
+        return web.json_response({(datetime.datetime.now(tz) - datetime.timedelta(days=i)).date().isoformat(): True for i in (4, 1, 0)})
+
+    def segments(self, a, b):
+        """Ten seconds each, like Frigate writes them; the last twenty seconds are not there yet."""
+        t, b = a // 10 * 10, min(b, time.time() - 20)
+        while t < b:
+            if not any(x < t + 10 and y > t for x, y in self.holes):
+                yield t, t + 10
+            t += 10
+
+    def recordings(self, r):
+        return web.json_response([{"id": str(a), "start_time": a, "end_time": b, "duration": b - a, "motion": 9, "objects": 0} for a, b in self.segments(float(r.query["after"]), float(r.query["before"]))])
+
+    def unavailable(self, r):
+        a, b = float(r.query["after"]), float(r.query["before"])
+        return web.json_response([{"start_time": int(max(x, a)), "end_time": int(min(y, b))} for x, y in self.holes if x < b and y > a])
+
+    def motion(self, r):
+        a, b, step = float(r.query["after"]), float(r.query["before"]), int(r.query["scale"])
+        return web.json_response([{"start_time": a + i * step, "motion": (i * 37) % 101 if i % 9 < 3 else 0, "camera": r.query["cameras"]} for i in range(int((b - a) // step))])
+
     def clip(self, _r):
         return self._file("clip.mp4", "video/mp4", b"mp4-bytes")
 
     def vod(self, r):
+        f = self.media and self.media / "hls" / r.match_info["file"]
+        if f and f.is_file():
+            return web.FileResponse(f, headers={"Content-Type": "application/vnd.apple.mpegurl" if f.suffix == ".m3u8" else "video/mp4"})
         return web.Response(text="#EXTM3U8\nindex-v1.m3u8\n", content_type="application/vnd.apple.mpegurl") if r.match_info["file"].endswith("m3u8") else web.Response(body=b"segment", content_type="video/mp4")
 
     async def feed(self, r):
@@ -225,6 +254,7 @@ async def _demo(port: int, media: Path) -> None:
     f.config["cameras"] = {f"cam{i + 1}": {"enabled": True, "friendly_name": n, "live": {"streams": {"Main": "gate"}}, "objects": {"track": ["person", "car", "dog"], "filters": {}}, "zones": {}, "record": {"enabled": True}} for i, n in enumerate(names)}
     now = time.time()
     f.events = [f.make(f"{i}.1-x", f"cam{i % 8 + 1}", ("person", "car", "dog")[i % 3], now - 300 * i - 60, *(("Shalom", 0.94) if i % 6 == 0 else ())) for i in range(120)]
+    f.holes = [(now - 9 * 3600, now - 8.4 * 3600), (now - 3000, now - 2400)]
     await f.start(port)
     while True:
         await f.say("cam2/motion", "ON")

@@ -26,9 +26,44 @@ export function lightText(t, light) {
   if (light.kind === "motion") return t("nv_motion");
   return light.name || labelName(t, light.label);
 }
-/** From five seconds before the event until a little after it (half an hour at most is asked for at once). */
-export function clipOf(e, now = Date.now() / 1000) {
-  const start = e.start - 5, end = Math.min(e.end ? e.end + 5 : now, start + 600);
-  return { camera: e.camera, start, end: Math.max(end, start + 10) };
-}
 export const title = (t, e) => e.name || (e.label === "person" ? t("nv_unknown") : labelName(t, e.label));
+
+// ---- recordings: every time is in seconds since 1970 ----
+export const DAYS = 86400, ZOOMS = [86400, 21600, 3600], SPEEDS = [0.5, 1, 2, 4, 8];
+/** The day around a moment, by the clock of this device; 23 or 25 hours long when the clock changes. */
+export function dayOf(t) {
+  const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); const start = d / 1000; d.setDate(d.getDate() + 1);
+  return { start, end: d / 1000 };
+}
+export const moveDay = (start, n) => { const d = new Date(start * 1000); d.setDate(d.getDate() + n); d.setHours(0, 0, 0, 0); return d / 1000; };
+export const isoDay = (t) => { const d = new Date(t * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** The cells of a month: empty ones before the first, then the days.  `first` is the weekday the week starts with (0 = Sunday). */
+export function monthCells(y, m, first = 0) {
+  const lead = (new Date(y, m, 1).getDay() - first + 7) % 7, n = new Date(y, m + 1, 0).getDate();
+  return [...Array(lead).fill(0), ...Array.from({ length: n }, (_, i) => i + 1)];
+}
+/** What part of the day the timeline shows: the moment stays in the middle where it can. */
+export const windowAt = (at, zoom, day) => (zoom >= DAYS ? { from: day.start, to: day.end } : ((from) => ({ from, to: from + zoom }))(Math.max(day.start, Math.min(day.end - zoom, at - zoom / 2))));
+/** The first moment from `t` on that was recorded; null when nothing comes any more. */
+export function recordedFrom(gaps, t, end) {
+  for (const [a, b] of gaps) if (t >= a && t < b) t = b + 1;
+  return t < end ? t : null;
+}
+/** Where the clock stood at second `v` of a video that was put together from pieces [from, to, seconds]. */
+export function clockAt(pieces, v) {
+  for (const [a, b, d] of pieces) { if (v <= d) return a + (b - a) * (d ? v / d : 0); v -= d; }
+  return pieces.length ? pieces[pieces.length - 1][1] : 0;
+}
+/** The other way round; null when that moment is not in the video. */
+export function videoAt(pieces, t) {
+  let v = 0;
+  for (const [a, b, d] of pieces) { if (t >= a && t <= b) return v + d * ((t - a) / (b - a || 1)); v += d; }
+  return null;
+}
+export const kindOf = (e) => (e.label === "person" || e.label === "face" ? "person" : "object");
+/** The event whose time it is now, for the log beside the player. */
+export const eventAt = (events, cam, t) => events.find((e) => e.camera === cam && t >= e.start - 6 && t <= (e.end || e.start + 10) + 5);
+export function nextEvent(events, cam, t, dir) {
+  const starts = events.filter((e) => e.camera === cam).map((e) => e.start - 5).sort((a, b) => a - b);
+  return dir > 0 ? starts.find((x) => x > t + 2) : starts.filter((x) => x < t - 2).pop();
+}

@@ -625,7 +625,7 @@ export class InfinitixPanel extends HTMLElement {
       el.style.setProperty("--pct", `${((Number(el.value) - Number(el.min)) / ((Number(el.max) - Number(el.min)) || 1)) * 100}%`);  // the filled part of the track
       const out = el.parentElement.querySelector("output");
       if (out) out.textContent = `${Math.round(el.value)}${out.textContent.replace(/^[\d.\-]+/, "")}`;
-    } else if (el.dataset?.act === "ns-v") nvrInput(el);
+    } else if (el.dataset?.act === "ns-v" || el.dataset?.act === "ns-r") nvrInput(el, this.t);
     else if (el.dataset?.act === "ss-q") searchInput(this, el.value);
     else if (el.dataset?.field && el.type !== "checkbox" && el.type !== "color" && el.tagName === "INPUT") this._field(el);
   }

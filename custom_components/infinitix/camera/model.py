@@ -8,6 +8,8 @@ from typing import Any
 NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 OLDEST = (0, 18, 4)  # older ones have known holes in their sign-in
 WINDOW = 1800  # seconds of a recording in one go
+DAY = 25 * 3600  # the longest day there is
+MOTION_STEP = 120  # seconds per bar of movement in the timeline
 LAYOUTS = (1, 4, 8, 16)
 OBJECTS = ("person", "car", "dog", "cat", "truck", "motorcycle", "bicycle", "bus", "bird", "package")
 
@@ -171,3 +173,61 @@ def objects_update(raw: dict[str, Any], config: dict[str, Any], camera: str | No
     if not track:
         raise ValueError("at least one object is needed")
     return {"track": track, **({"filters": out} if out else {})}
+
+
+# -- recordings
+def gaps(rows: Any, start: float, end: float) -> list[list[float]]:
+    """When nothing was recorded, inside the asked time."""
+    out = []
+    for r in rows if isinstance(rows, list) else []:
+        a, b = max(float(r["start_time"]), start), min(float(r["end_time"]), end)
+        if b > a:
+            out.append([a, b])
+    return out
+
+
+def movement(rows: Any) -> list[list[float]]:
+    """[time, 1-100] of the moments in which something moved.  Frigate measures it against the liveliest moment of the same hour."""
+    return [[float(r["start_time"]), round(float(r["motion"]))] for r in (rows if isinstance(rows, list) else []) if isinstance(r.get("motion"), (int, float)) and r["motion"] >= 5]
+
+
+def pieces(rows: Any, start: float, end: float) -> list[list[float]]:
+    """What a player really gets between two times: [from, to, seconds of video].  A recording with holes is shorter than the clock, so the
+    screen needs this to know what time it is showing."""
+    out: list[list[float]] = []
+    for r in sorted(rows if isinstance(rows, list) else [], key=lambda r: r["start_time"]):
+        a, b = max(float(r["start_time"]), start), min(float(r["end_time"]), end)
+        if b - a < 0.1:
+            continue
+        if out and a - out[-1][1] < 1:
+            out[-1][1], out[-1][2] = b, out[-1][2] + b - a
+        else:
+            out.append([a, b, b - a])
+    return [[round(x, 3) for x in p] for p in out]
+
+
+def _days(part: Any) -> float:
+    return float((part or {}).get("days") or 0)
+
+
+def recording(config: dict[str, Any], cams: list[str]) -> dict[str, Any]:
+    """How cameras record, in days per kind.  `mixed`: they do not all record alike; the first one is shown."""
+    every = []
+    for cam in cams:
+        r = (config["cameras"][cam]).get("record") or {}
+        alerts, other = r.get("alerts") or {}, r.get("detections") or {}
+        on = bool(r.get("enabled"))
+        every.append({
+            "always": _days(r.get("continuous")) if on else 0, "motion": _days(r.get("motion")) if on else 0,
+            "object": max(_days(alerts.get("retain")), _days(other.get("retain"))) if on else 0,
+            "before": max(int(alerts.get("pre_capture", 5)), int(other.get("pre_capture", 5))), "after": max(int(alerts.get("post_capture", 5)), int(other.get("post_capture", 5))),
+        })
+    return {**(every[0] if every else {}), "mixed": any(x != every[0] for x in every)}
+
+
+def recording_update(raw: dict[str, Any]) -> dict[str, Any]:
+    days = {k: _whole(raw.get(k), 0, 365, k) for k in ("always", "motion", "object")}
+    if not any(days.values()):
+        return {"enabled": False}
+    event = {"pre_capture": _whole(raw.get("before"), 0, 60, "before"), "post_capture": _whole(raw.get("after"), 0, 60, "after"), "retain": {"days": days["object"]}}
+    return {"enabled": True, "continuous": {"days": days["always"]}, "motion": {"days": days["motion"]}, "alerts": event, "detections": event}

@@ -7,6 +7,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
 from .client import FrigateError
@@ -16,7 +17,13 @@ CAMERA = vol.Match(NAME)
 WHEN = vol.All(vol.Coerce(float), vol.Range(min=0, max=4102444800))
 
 
-def commands(require_perm, require_tech) -> list:
+def _zone(raw: Any) -> str:
+    if not isinstance(raw, str) or len(raw) > 64 or dt_util.get_time_zone(raw) is None:
+        raise vol.Invalid("unknown time zone")
+    return raw
+
+
+def commands(require_perm, require_tech, note) -> list:
     """The handlers, wrapped by the permission checks of websocket_api.py (which imports this module)."""
 
     def hub_of(hass: HomeAssistant, connection, msg):
@@ -94,8 +101,42 @@ def commands(require_perm, require_tech) -> list:
         start, end = round(msg["start"], 3), round(msg["end"], 3)
         if not hub.may_rewind(user, msg["camera"]) or not 0 < end - start <= WINDOW:
             raise ValueError("no such recording")
-        base = f"/api/infinitix/nvr/play/{hub.ticket(user, msg['camera'], start=start, end=end)}"
-        return {"hls": f"{base}/master.m3u8", "mp4": f"{base}/clip.mp4"}
+        return await hub.play(user, msg["camera"], start, end)
+
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/days", vol.Required("camera"): CAMERA, vol.Required("zone"): _zone})
+    @require_perm("recordings")
+    @answering
+    async def ws_nvr_days(hub, user, msg) -> Any:
+        return await hub.days(user, msg["camera"], msg["zone"])
+
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/day", vol.Required("camera"): CAMERA, vol.Required("start"): WHEN, vol.Required("end"): WHEN})
+    @require_perm("recordings")
+    @answering
+    async def ws_nvr_day(hub, user, msg) -> Any:
+        return await hub.day(user, msg["camera"], msg["start"], msg["end"])
+
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/download", vol.Required("camera"): CAMERA, vol.Required("start"): WHEN, vol.Required("end"): WHEN})
+    @require_perm("camera_download")
+    @answering
+    async def ws_nvr_download(hub, user, msg) -> Any:
+        """One file to keep.  Who took what is written in the log of the system."""
+        cam, start, end = msg["camera"], round(msg["start"], 3), round(msg["end"], 3)
+        if not hub.may_download(user, cam) or not 0 < end - start <= WINDOW:
+            raise ValueError("no such recording")
+        if not (await hub.play(user, cam, start, end))["pieces"]:
+            raise ValueError("nothing was recorded then")
+        when = dt_util.as_local(dt_util.utc_from_timestamp(start)).strftime("%Y-%m-%d_%H-%M-%S")
+        note(hub.hass, user, f"{cam} {when}, {round(end - start)} s")
+        return {"url": f"/api/infinitix/nvr/play/{hub.ticket(user, cam, start=start, end=end, file=f'{cam}_{when}.mp4')}/clip.mp4"}
+
+    @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/recording", vol.Optional("camera"): CAMERA, vol.Optional("set"): dict})
+    @require_tech
+    @answering
+    async def ws_nvr_recording(hub, user, msg) -> Any:
+        """Without `set` it only reads."""
+        if "set" in msg:
+            await hub.async_set_recording(msg.get("camera"), msg["set"])
+        return {**await hub.async_recording(msg.get("camera")), "restart": hub.restart}
 
     @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/admin"})
     @require_tech
@@ -153,4 +194,4 @@ def commands(require_perm, require_tech) -> list:
             await hub.async_set_detection(cam, msg.get("face"), msg.get("objects"))
         return {**await hub.async_detection(cam), "restart": hub.restart}
 
-    return [ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_play, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]
+    return [ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_download, ws_nvr_recording, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]

@@ -23,7 +23,7 @@ def _hub(request: web.Request):
     return request.app[KEY_HASS].data.get(DOMAIN, {}).get("camera")
 
 
-async def _relay(request: web.Request, hub, path: str, cache: str, **kw) -> web.StreamResponse:
+async def _relay(request: web.Request, hub, path: str, cache: str, name: str = "", **kw) -> web.StreamResponse:
     """Hands an answer of Frigate on as it arrives; only the headers a player needs go along."""
     headers = {"Range": request.headers["Range"]} if "Range" in request.headers else None
     try:
@@ -34,7 +34,7 @@ async def _relay(request: web.Request, hub, path: str, cache: str, **kw) -> web.
     try:
         if up.status not in (200, 206):
             return web.Response(status=416 if up.status == 416 else 404 if up.status < 500 else 502)
-        out = web.StreamResponse(status=up.status, headers={k: up.headers[k] for k in PASS if k in up.headers} | {"Cache-Control": cache, "X-Content-Type-Options": "nosniff"})
+        out = web.StreamResponse(status=up.status, headers={k: up.headers[k] for k in PASS if k in up.headers} | {"Cache-Control": cache, "X-Content-Type-Options": "nosniff"} | ({"Content-Disposition": f'attachment; filename="{name}"'} if name else {}))
         if "Content-Encoding" in up.headers:  # it was unpacked on the way
             out.headers.pop("Content-Length", None)
         await out.prepare(request)
@@ -84,10 +84,10 @@ class PlayView(HomeAssistantView):
     async def get(self, request: web.Request, ticket: str, file: str) -> web.StreamResponse:
         hub = _hub(request)
         t = await hub.redeem(ticket) if hub and FILE.match(file) else None
-        if t is None or "start" not in t:
+        if t is None or "start" not in t or (t.get("file") and file != "clip.mp4"):
             return web.Response(status=404)
         when = f"{t['camera']}/start/{t['start']}/end/{t['end']}"
-        return await _relay(request, hub, f"/api/{when}/clip.mp4" if file == "clip.mp4" else f"/vod/{when}/{file}", "no-store")
+        return await _relay(request, hub, f"/api/{when}/clip.mp4" if file == "clip.mp4" else f"/vod/{when}/{file}", "no-store", t.get("file", ""))
 
 
 class LiveView(HomeAssistantView):

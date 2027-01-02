@@ -7,7 +7,8 @@
 import { esc } from "./util.js";
 import { eyeBtn } from "./techlogin.js";
 
-const KEYS = ["scan", "finance", "voice", "design", "layout", "rooms", "scenes", "car", "car_location", "cameras", "recordings"];
+const KEYS = ["scan", "finance", "voice", "design", "layout", "rooms", "scenes", "car", "car_location", "cameras", "recordings", "camera_download"];
+const CAMS = ["cameras", "recordings", "camera_download"];
 const LEVELS = ["guest", "member", "trusted"];
 const G_ADMIN = "system-admin", G_USER = "system-users";
 const P = (app) => (app._pm ||= { data: null, ha: {}, loading: false, error: null });
@@ -32,7 +33,7 @@ export function renderPermsPanel(app) {
   const head = `<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0">${esc(t("pm_title"))}</h2><button class="btn primary" data-act="pm-add">＋ ${esc(t("um_add"))}</button></div><p class="muted">${esc(t("pm_note"))}</p>`;
   if (!d) return `<div class="panel" id="pm-panel">${head}<p class="muted">…</p></div>`;
   const label = (k) => esc(t(`pm_${k}`));
-  const checks = (act, vals, extra = "") => KEYS.map((k) => `<label class="pm-chk row"><input type="checkbox" class="chk" data-act="${act}" data-k="${k}" ${extra} ${vals?.[k] ? "checked" : ""}> ${label(k)}</label>`).join("");
+  const checks = (act, vals, extra = "") => { const one = (k) => `<label class="pm-chk row"><input type="checkbox" class="chk" data-act="${act}" data-k="${k}" ${extra} ${vals?.[k] ? "checked" : ""}> ${label(k)}</label>`; return `${KEYS.filter((k) => !CAMS.includes(k)).map(one).join("")}<fieldset class="pm-cams"><legend>${esc(t("pm_group_cams"))}</legend><div class="pm-checks">${CAMS.map(one).join("")}</div><small class="muted">${esc(t("pm_group_cams_d"))}</small></fieldset>`; };
   const legend = [...LEVELS, "admin"].map((l) => `<li><b>${esc(lvLabel(t, l))}</b> – <span class="muted">${esc(t(`um_lv_${l}_d`))}</span></li>`).join("");
   const rows = (d.users || []).map((u) => {
     const ha = s.ha[u.id] || {}, locked = u.me || u.owner;

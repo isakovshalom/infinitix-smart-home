@@ -73,6 +73,11 @@ def _note(hass: HomeAssistant, connection, cat: str, action: str, detail: str = 
         log.record(cat, action, user_id=connection.user.id, user_name=connection.user.name, detail=detail, ok=ok)
 
 
+def _note_download(hass: HomeAssistant, user, detail: str) -> None:
+    if (log := _audit(hass)) is not None:
+        log.record("config", "nvr/download", user_id=user.id, user_name=user.name, detail=detail)
+
+
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
@@ -227,7 +232,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_car_preview,
         ws_car_save,
         ws_car_set,
-        *camera_commands(_require_perm, _require_tech),
+        *camera_commands(_require_perm, _require_tech, _note_download),
         ws_access_super_login,
         ws_access_super_lock,
         ws_access_set_super,

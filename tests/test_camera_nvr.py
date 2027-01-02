@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import time
 from unittest.mock import patch
 
 import pytest
@@ -311,3 +312,76 @@ def test_a_changed_or_swapped_secret_is_refused(hass, tmp_path):
     for raw, what in ((box, "backup"), ({"sealed": box["sealed"][:-4] + "AAA="}, "password"), ({"sealed": "?"}, "password"), ({}, "password"), (None, "password")):
         with pytest.raises(VaultLocked):
             v.unseal(raw, what)
+
+
+# ---- the recordings screen --------------------------------------------------------------------------------
+def test_pieces_know_what_time_a_video_shows():
+    rows = [{"start_time": a, "end_time": a + 10} for a in (100, 110, 120, 300, 310)]
+    assert model.pieces(rows, 105, 315) == [[105, 130, 25], [300, 315, 15]]  # two pieces: 40 seconds of video for 210 of the clock
+    assert model.pieces([], 0, 10) == [] and model.pieces(rows, 130, 300) == []
+    assert model.gaps([{"start_time": 0, "end_time": 50}, {"start_time": 90, "end_time": 95}], 20, 92) == [[20, 50], [90, 92]]
+    assert model.movement([{"start_time": 1, "motion": 2.0}, {"start_time": 2, "motion": 64.4}]) == [[2, 64]]
+
+
+def test_recording_settings():
+    now = model.recording(CONFIG, ["gate"])
+    assert now == {"always": 3, "motion": 0, "object": 10, "before": 5, "after": 5, "mixed": False}
+    assert model.recording(CONFIG, ["gate", "yard"])["mixed"] is True
+    new = model.recording_update({"always": 0, "motion": 7, "object": 14, "before": 5, "after": 10})
+    assert new["enabled"] and new["motion"] == {"days": 7} and new["alerts"] == {"pre_capture": 5, "post_capture": 10, "retain": {"days": 14}} == new["detections"]
+    assert model.recording_update({"always": 0, "motion": 0, "object": 0}) == {"enabled": False}
+    for bad in ({"always": -1}, {"motion": 999}, {"before": 61}, {"after": "x"}, {"object": True}):
+        with pytest.raises(ValueError):
+            model.recording_update({"always": 1, "motion": 1, "object": 1, "before": 5, "after": 5, **bad})
+
+
+async def test_a_day_of_recordings(hass, hass_ws_client, hass_client_no_auth, nvr):
+    _hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    now = time.time()
+    nvr.holes = [(now - 3600, now - 1800)]
+    days = (await admin("nvr/days", camera="gate", zone="Asia/Jerusalem"))["result"]
+    assert len(days) == 3 and not (await admin("nvr/days", camera="gate", zone="Mars/Base"))["success"]
+    day = (await admin("nvr/day", camera="gate", start=now - 7200, end=now + 7200))["result"]
+    assert [round(x - now) for x in day["gaps"][0]] in ([-3600, -1800], [-3601, -1801]) and day["motion"] and all(t < now for t, _ in day["motion"])
+    assert [e["id"] for e in day["events"]] == ["3.1-gate", "2.1-yard", "1.1-gate"]  # the log is of all cameras
+    assert (await admin("nvr/day", camera="gate", start=now + 9000, end=now + 9900))["result"]["events"] == []
+    for a, b in ((now, now), (now - 200000, now), (now, now - 5)):
+        assert (await admin("nvr/day", camera="gate", start=a, end=b))["error"]["code"] == "invalid"
+    got = (await admin("nvr/play", camera="gate", start=now - 3700, end=now - 1900 - 0.5))["result"]
+    assert len(got["pieces"]) == 1 and got["pieces"][0][1] <= now - 3590 and got["hls"]
+    assert (await admin("nvr/play", camera="gate", start=now - 3000, end=now - 2500))["result"] == {"pieces": []}
+
+
+async def test_downloading_is_a_permission_of_its_own(hass, hass_ws_client, hass_client_no_auth, hass_read_only_access_token, hass_read_only_user, nvr):
+    _hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    user, web, uid, now = Client(await hass_ws_client(hass, hass_read_only_access_token)), await hass_client_no_auth(), hass_read_only_user.id, time.time()
+    span = {"camera": "gate", "start": now - 120, "end": now - 60}
+    await admin("permissions/set", user_id=uid, perms={"cameras": True, "recordings": True})
+    assert (await user("nvr/play", **span))["success"] and (await user("nvr/day", **span))["success"]
+    assert (await user("nvr/download", **span))["error"]["code"] == "unauthorized" and (await user("nvr/recording"))["error"]["code"] == "unauthorized"
+    await admin("permissions/set", user_id=uid, perms={"cameras": True, "recordings": False, "camera_download": True})
+    assert (await user("nvr/download", **span))["error"]["code"] == "invalid"  # not without the recordings themselves
+    await admin("permissions/set", user_id=uid, perms={"cameras": True, "recordings": True, "camera_download": True})
+    url = (await user("nvr/download", **span))["result"]["url"]
+    r = await web.get(url)
+    assert r.status == 200 and r.headers["Content-Disposition"].startswith('attachment; filename="gate_20') and await r.read() == b"mp4-bytes"
+    assert (await web.get(url.replace("clip.mp4", "master.m3u8"))).status == 404
+    assert any("nvr/download" in json.dumps(e) and "gate 20" in json.dumps(e) for e in (await admin("audit/list"))["result"]["entries"])
+    assert (await user("nvr/download", camera="gate", start=now - 9000, end=now))["error"]["code"] == "invalid"
+    await admin("permissions/set", user_id=uid, perms={"cameras": True, "recordings": True, "camera_download": False})
+    assert (await web.get(url)).status == 404
+
+
+async def test_recording_settings_reach_frigate(hass, hass_ws_client, nvr):
+    _hub, admin, _ = await _connected(hass, hass_ws_client, nvr)
+    want = {"always": 2, "motion": 7, "object": 14, "before": 5, "after": 10}
+    r = (await admin("nvr/recording", set=want))["result"]
+    assert r == {**want, "mixed": False, "restart": False}
+    job = nvr.sets[-1]
+    assert job["update_topic"] == "config/cameras/*/record" and set(job["config_data"]["cameras"]) == {"gate", "yard"}
+    assert nvr.config["cameras"]["gate"]["record"]["alerts"]["retain"] == {"days": 14, "mode": "motion"}  # what we do not know stays
+    assert len((await admin("nvr/admin"))["result"]["backups"]) == 1
+    r = (await admin("nvr/recording", camera="yard", set={**want, "always": 0, "motion": 0, "object": 0}))["result"]
+    assert r["restart"] is True and nvr.sets[-1]["config_data"] == {"cameras": {"yard": {"record": {"enabled": False}}}} and "update_topic" not in nvr.sets[-1]
+    assert (await admin("nvr/recording"))["result"]["mixed"] is True
+    assert (await admin("nvr/recording", camera="nope"))["error"]["code"] == "invalid" and (await admin("nvr/recording", set={"always": 1}))["error"]["code"] == "invalid"

@@ -1,3 +1,9 @@
+## 0.69.0
+
+**Verified:** Python 338 and JS 172 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and generated H.264 video, as HLS and as MP4: playing, dragging the timeline, ten seconds on, four times the speed, a click into a time without a recording, an event of the log, the keyboard, an older day from the calendar, a downloaded file, recording settings, the permission group; at desktop and phone width.
+
+**Not verified:** a real Frigate server, a real recording and its exact time against the clock in the picture, the joint between two half hours on real material (it worked with the test video), H.265, iPhone and Safari, the INFINITIX Pro app (also downloading there), recording settings on a real server, Russian on screen.
+
 ## 0.68.1
 
 **Verified:** Python 333 and JS 167 passed (2 known environment failures deselected). On a real Home Assistant 2026.12.3 (throw-away sandbox, stand-in camera server): a readable password and settings copy written by 0.68.0 were encrypted at the first start, the connection worked with the encrypted password, a real backup held neither the key nor a readable camera password, and with the key taken away the page asked for the password and connected again.

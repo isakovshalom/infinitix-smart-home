@@ -3,6 +3,16 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.69.0
+
+- INFINITIX CAMERA has a recordings screen: a player, a timeline of the day (the whole day, 6 hours or 1 hour), a calendar that marks the days with a recording, and a log of the day.
+- The timeline shows people in blue, objects in green, movement in red (the higher the bar, the more movement) and the times without a recording. Touch or drag it to go to a moment. Playing goes on by itself through the day and skips times without a recording.
+- 10 seconds back and on, previous and next event, and five speeds. A tap on an event in the log, in the events screen or under a camera goes to that moment.
+- Recording settings for the technician, for all cameras or for one: continuous, on motion and on objects, each with a number of days, and the seconds to keep before and after an event. A copy of Frigate's settings is kept before each change, as before.
+- Permissions have a group of their own for cameras: live cameras, events and recordings, and the new "Downloading camera clips" (off for regular users). A download of up to 30 minutes is written in the system log with the name of the person.
+- The form "Recording by time" is gone: the timeline does this now.
+- Not in this version: the timeline under the live wall, locking a recording against deletion, disk space and a calculator, and recording alerts.
+
 ## 0.68.1
 
 - INFINITIX CAMERA: the password of the camera server, and the kept copies of Frigate's settings (they contain the passwords of the cameras), are encrypted on the home server's disk (AES-256-GCM). What 0.68.0 stored in readable form is encrypted at the first start.
