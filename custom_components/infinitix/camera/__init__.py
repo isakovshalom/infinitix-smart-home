@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from .. import permissions
 from ..const import DOMAIN
-from . import alerts, faces, kept, model, recycle, scenes, storage, zones
+from . import alerts, disks, faces, kept, model, recycle, scenes, storage, zones
 from .client import FrigateClient, FrigateError, clean_url, fingerprint
 from .vault import Vault, VaultLocked
 
@@ -49,6 +49,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "viewers": {str(k): [str(u) for u in v] for k, v in viewers.items() if isinstance(v, list)},  # a camera that is missing here: everybody with the permission
         "recycle": recycle.valid(raw.get("recycle")),
         "net": raw.get("net") is True,  # the recordings went to a network drive
+        "disks": disks.valid(raw.get("disks")),
         "kept": kept.valid(raw.get("kept")),
         "people": faces.valid(raw.get("people")),
         "walls": {str(u): w for u, w in walls.items() if isinstance(w, dict)},
@@ -73,6 +74,7 @@ class CameraHub:
         self._watcher: asyncio.Task | None = None
         self.kept, self.seen = kept.Kept(self), kept.Seen(hass)
         self.storage, self.zones = storage.Storage(self), zones.Zones(self)
+        self.disks = disks.Disks(self)
         self.scenes = scenes.Scenes(hass, self)
         self.library, self.need_match = faces.Faces(self, manager), 90
         self._listeners: set[Callable[[], None]] = set()
@@ -145,6 +147,7 @@ class CameraHub:
             self._watcher = self.hass.async_create_background_task(self._watch(), "infinitix_camera_alerts")
 
     async def async_stop(self) -> None:
+        await self.disks.close()
         tasks = [x for x in (self._task, self._cleaner, self._watcher) if x]
         self._task, self._cleaner, self._watcher, self.client = None, None, None, None
         for task in tasks:
@@ -164,6 +167,7 @@ class CameraHub:
                 if self.online:
                     self.scenes.tick()
                 await self.storage.tick()
+                await self.disks.tick()
             except Exception:  # noqa: BLE001 - a message that fails does not stop the next one
                 _LOGGER.exception("A camera alert failed")
 
@@ -424,6 +428,7 @@ class CameraHub:
 
     async def async_connect(self, url: str, user: str, password: str | None, trust: bool) -> None:
         """Checks a server completely before anything is saved."""
+        self._settled()
         url, old = clean_url(url), self.data["server"]
         if password is None:
             if not old or not old["password"] or old["url"] != url or old["user"] != user:
@@ -446,7 +451,12 @@ class CameraHub:
         await self.save()
         self.async_start()
 
+    def _settled(self) -> None:
+        if self.disks.busy or self.data["disks"]["job"]:
+            raise FrigateError("disk_busy")  # Frigate is stopped and its folder laid aside: first that comes to an end
+
     async def async_switch(self, on: bool) -> None:
+        self._settled()
         if on and not self.data["server"]:
             raise FrigateError("address")
         self.data["enabled"] = on
@@ -456,6 +466,7 @@ class CameraHub:
         self._tell()
 
     async def async_forget(self) -> None:
+        self._settled()
         await self.async_stop()
         self.data, self.cams, self.version, self.error = valid(None), {}, "", ""
         await self.async_remove()

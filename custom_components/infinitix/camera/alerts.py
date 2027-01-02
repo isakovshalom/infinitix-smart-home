@@ -26,9 +26,9 @@ OLD = 120  # seconds: what has been there for longer is not news (Frigate repeat
 HOLD = 60.0  # an unreachable camera is "online" for a moment whenever Frigate tries again; only what lasts this long counts
 AWAY, SILENT = 90.0, 180.0  # a camera without a picture; the whole server without an answer
 _T = {
-    "he": {"unknown": "אדם לא מוכר", "person": "זוהה אדם", "car": "רכב", "truck": "משאית", "motorcycle": "אופנוע", "bus": "אוטובוס", "dog": "כלב", "cat": "חתול", "off": "המצלמה התנתקה", "server": "שרת המצלמות לא עונה", "norec": "המצלמה הפסיקה להקליט", "full": "הדיסק של ההקלטות כמעט מלא", "left": "נשארו {n} ג׳יגה־בייט", "lost": "ההקלטות כבר לא נשמרות בכונן הרשת", "local": "הן נשמרות בדיסק המקומי", "channel": "מצלמות"},
-    "en": {"unknown": "Unknown person", "person": "Person", "car": "Car", "truck": "Truck", "motorcycle": "Motorcycle", "bus": "Bus", "dog": "Dog", "cat": "Cat", "off": "Camera disconnected", "server": "The camera server does not answer", "norec": "Camera stopped recording", "full": "The disk of the recordings is almost full", "left": "{n} GB left", "lost": "Recordings no longer go to the network drive", "local": "They go to the local disk", "channel": "Cameras"},
-    "ru": {"unknown": "Незнакомый человек", "person": "Человек", "car": "Машина", "truck": "Грузовик", "motorcycle": "Мотоцикл", "bus": "Автобус", "dog": "Собака", "cat": "Кошка", "off": "Камера отключилась", "server": "Сервер камер не отвечает", "norec": "Камера перестала записывать", "full": "Диск записей почти заполнен", "left": "Осталось {n} ГБ", "lost": "Записи больше не идут на сетевой диск", "local": "Они идут на локальный диск", "channel": "Камеры"},
+    "he": {"unknown": "אדם לא מוכר", "person": "זוהה אדם", "car": "רכב", "truck": "משאית", "motorcycle": "אופנוע", "bus": "אוטובוס", "dog": "כלב", "cat": "חתול", "off": "המצלמה התנתקה", "server": "שרת המצלמות לא עונה", "norec": "המצלמה הפסיקה להקליט", "full": "הדיסק של ההקלטות כמעט מלא", "left": "נשארו {n} ג׳יגה־בייט", "lost": "ההקלטות כבר לא נשמרות בכונן הרשת", "gone": "הדיסק של ההקלטות התנתק", "stopped": "ההקלטות לא נשמרות עכשיו", "local": "הן נשמרות בדיסק המקומי", "channel": "מצלמות"},
+    "en": {"unknown": "Unknown person", "person": "Person", "car": "Car", "truck": "Truck", "motorcycle": "Motorcycle", "bus": "Bus", "dog": "Dog", "cat": "Cat", "off": "Camera disconnected", "server": "The camera server does not answer", "norec": "Camera stopped recording", "full": "The disk of the recordings is almost full", "left": "{n} GB left", "lost": "Recordings no longer go to the network drive", "gone": "The disk of the recordings is gone", "stopped": "Nothing is recorded now", "local": "They go to the local disk", "channel": "Cameras"},
+    "ru": {"unknown": "Незнакомый человек", "person": "Человек", "car": "Машина", "truck": "Грузовик", "motorcycle": "Мотоцикл", "bus": "Автобус", "dog": "Собака", "cat": "Кошка", "off": "Камера отключилась", "server": "Сервер камер не отвечает", "norec": "Камера перестала записывать", "full": "Диск записей почти заполнен", "left": "Осталось {n} ГБ", "lost": "Записи больше не идут на сетевой диск", "gone": "Диск записей отключился", "stopped": "Запись сейчас не сохраняется", "local": "Они идут на локальный диск", "channel": "Камеры"},
 }
 
 
@@ -132,6 +132,9 @@ class Alerts:
     async def tick(self) -> None:
         """Every few seconds, connected or not."""
         hub, now = self._hub, time.monotonic()
+        if hub.disks.busy:  # Frigate is stopped on purpose
+            self._down = None
+            return
         if hub.online:
             self._down = None
             for news in self.watch.wait(now, hub.faces):
@@ -152,14 +155,14 @@ class Alerts:
 
     async def trouble(self, what: str, number: float | None = None, cam: str = "") -> None:
         """Not about what a camera saw: off | norec (one camera), server, full, lost."""
-        kind = {"server": "off", "full": "disk", "lost": "disk"}.get(what, what)
+        kind = {"server": "off", "full": "disk", "lost": "disk", "gone": "disk"}.get(what, what)
         await self.tell({"id": f"{what}-{cam}-{int(time.time())}", "camera": cam, "label": what, "name": "" if number is None else f"{number:g}", "start": time.time(), "kind": kind, "again": False})
 
     def words(self, news: dict[str, Any], lang: str, area: str = "") -> tuple[str, str]:
         t = _T.get(lang, _T["en"])
         at = dt_util.as_local(dt_util.utc_from_timestamp(news["start"])).strftime("%H:%M")
         if news["kind"] in TROUBLE:
-            where = self._hub.cams[news["camera"]]["name"] if news["camera"] else t["left"].format(n=news["name"]) if news["label"] == "full" else t["local"] if news["label"] == "lost" else ""
+            where = self._hub.cams[news["camera"]]["name"] if news["camera"] else t["left"].format(n=news["name"]) if news["label"] == "full" else t["local"] if news["label"] == "lost" else t["stopped"] if news["label"] == "gone" else ""
             return t[news["label"]], ", ".join(x for x in (where, at) if x)
         who = news["name"] if news["kind"] == "known" else t["unknown" if self._hub.faces else "person"] if news["kind"] == "unknown" else t.get(news["label"], news["label"])
         return who, ", ".join(x for x in (self._hub.cams[news["camera"]]["name"], area, at) if x)

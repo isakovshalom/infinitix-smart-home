@@ -3,6 +3,14 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.80.0
+
+- Recordings on another disk of the computer: the camera settings list the disks, and one press moves the recordings there. Frigate is stopped, the old folder laid aside, the disk connected, the files copied (also the learned faces and the locked recordings), Frigate started again, and it is checked that it really records there. Nothing is formatted or deleted on the disk.
+- If a step fails before Frigate runs again, also by a power cut, everything is put back by itself.
+- A way back to the main disk, and the old copy on the main disk is deleted only when asked for.
+- An alert when the disk of the recordings is disconnected.
+- Needs a system version from October 2026 or newer (local disks), and Frigate as an app on the same computer.
+
 ## 0.79.0
 
 - Areas in the picture: the technician marks a part of a camera's picture, such as the path to the door, by dragging corners over the real picture, and tries it with a test person. Frigate keeps the areas and decides who came in, by the feet. They hold at once, without a restart, and the settings of the server are backed up before every change.

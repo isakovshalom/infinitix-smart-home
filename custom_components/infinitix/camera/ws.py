@@ -203,6 +203,29 @@ def commands(require_perm, require_tech, note, require_faces) -> list:
             await hub.storage.local_is_fine()
         return await hub.storage.report()
 
+    @websocket_api.websocket_command(
+        {
+            vol.Required("type"): "infinitix/nvr/disks",
+            vol.Exclusive("move", "what"): vol.All(str, vol.Length(min=1, max=100)),
+            vol.Exclusive("back", "what"): True,
+            vol.Exclusive("drop_old", "what"): True,
+        }
+    )
+    @require_tech
+    @answering
+    async def ws_nvr_disks(hub, user, msg) -> Any:
+        """The disks of this computer and where the recordings go.  A change runs in the background; the screen asks again."""
+        if "move" in msg:
+            await hub.disks.move(msg["move"])
+            note(hub.hass, user, msg["move"], "nvr/disks_move")
+        elif "back" in msg:
+            await hub.disks.back()
+            note(hub.hass, user, "", "nvr/disks_back")
+        elif "drop_old" in msg:
+            await hub.disks.drop_old()
+            note(hub.hass, user, "", "nvr/disks_drop")
+        return await hub.disks.view()
+
     @websocket_api.websocket_command({vol.Required("type"): "infinitix/nvr/admin"})
     @require_tech
     @answering
@@ -329,4 +352,4 @@ def commands(require_perm, require_tech, note, require_faces) -> list:
             return out
         return await hub.zones.view(msg["camera"])
 
-    return [ws_nvr_zones, ws_nvr_scene_test, ws_nvr_faces, ws_nvr_faces_edit, ws_nvr_face_test, ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_storage, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]
+    return [ws_nvr_disks, ws_nvr_zones, ws_nvr_scene_test, ws_nvr_faces, ws_nvr_faces_edit, ws_nvr_face_test, ws_nvr_subscribe, ws_nvr_live, ws_nvr_wall, ws_nvr_events, ws_nvr_event, ws_nvr_seen, ws_nvr_keep, ws_nvr_kept, ws_nvr_unkeep, ws_nvr_play, ws_nvr_days, ws_nvr_day, ws_nvr_scene, ws_nvr_download, ws_nvr_recording, ws_nvr_storage, ws_nvr_admin, ws_nvr_connect, ws_nvr_set, ws_nvr_detection]

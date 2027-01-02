@@ -74,4 +74,6 @@ label.row > .chk { flex:none; } .sys-page > .ed-banner { margin-block-start:var(
 @media (max-width:900px) { .nz-two { grid-template-columns:minmax(0,1fr); } }
 .nm-cam { border-block-start:1px solid var(--ix-border); } .nm-head { width:100%; display:flex; justify-content:space-between; gap:12px; align-items:center; min-height:56px; padding:8px 0; border:0; background:none; color:inherit; font:inherit; text-align:start; cursor:pointer; } .nm-head small { display:block; color:var(--ix-muted); } .nm-head > :last-child { flex:none; color:var(--ix-accent-ink); font-weight:600; }
 .nm-body { display:grid; gap:8px; padding-block:4px 16px; } .nm-body p { margin:0; } .nm-body .row { gap:8px; flex-wrap:wrap; } .nm-body .chip { min-height:44px; }
+.nk-disk { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:60px; padding:10px 0; border-block-end:1px solid var(--ix-border); } .nk-disk small { display:block; color:var(--ix-muted); } .nk-disk > :last-child { flex:none; max-width:55%; } .nv .nk-disk .btn { margin:0; } .nk-ok { color:var(--ix-ok,#087a33); font-weight:600; }
+.nk-steps { display:grid; gap:8px; padding-inline-start:24px; color:var(--ix-muted); } .nk-steps .done { text-decoration:line-through; } .nk-steps [aria-current] { color:var(--ix-text); font-weight:600; }
 `;

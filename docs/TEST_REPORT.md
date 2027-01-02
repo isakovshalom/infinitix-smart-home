@@ -1,3 +1,9 @@
+## 0.80.0
+
+**Verified:** Python 417 and JS 185 passed (2 known environment failures deselected). The whole move, the way back, a failure in each of five places, a power cut in the middle with Frigate starting by itself, and a disk that is gone were run against a stand-in for the system that refuses what the source of Supervisor refuses. The requests were sent with the real client of Home Assistant 2026.2 and 2026.12.3 to a stand-in server. The addresses and fields were compared with the source of Supervisor 2026.10.2, 2026.11.0 and 2026.12.5. The screens were seen in Chrome 158 at phone and computer size with prepared answers.
+
+**Not verified:** a real Home Assistant OS, a real second disk, NTFS, a real Frigate being stopped and started, large amounts of recordings.
+
 ## 0.79.0
 
 **Verified:** Python 407 and JS 185 passed (2 known environment failures deselected). In Chrome 158 at phone (touch) and computer size, on a real Home Assistant with the stand-in camera server: drawing, moving, adding and deleting corners, crossing lines, saving, keyboard, leaving without saving, choosing areas for one camera in the alerts and in a scenario, deleting. What INFINITIX sends was written, read and deleted by Frigate 0.18.4's own functions, taken from its source. Alerts: somebody who passes outside the area is not reported, and is reported once when entering it.

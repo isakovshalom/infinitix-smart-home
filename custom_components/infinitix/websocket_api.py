@@ -82,7 +82,7 @@ def _note_download(hass: HomeAssistant, user, detail: str, what: str) -> None:
 # administrator commands that only read: they are not written to the audit log (it would drown the real changes)
 _AUDIT_SKIP = frozenset({
     "scan", "subscribe_registry", "camera/discover", "camera/brands", "scenarios/list", "pairing/status", "media/list",
-    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview", "nvr/admin", "nvr/storage", "nvr/scene_test", "nvr/zones",
+    "shopping/notify_services", "push/log", "alarm/status", "voice/discover", "voice/entities", "voice/diag", "audit/list", "image/library", "energy_guard/get", "energy/get", "wall_panel/get", "knobs/get", "car/admin", "car/preview", "nvr/admin", "nvr/storage", "nvr/scene_test", "nvr/zones", "nvr/disks",
 })
 
 
