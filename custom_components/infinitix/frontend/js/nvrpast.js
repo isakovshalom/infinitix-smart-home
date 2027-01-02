@@ -2,15 +2,16 @@
 // picture, letting go plays the recordings of that moment in the same places, and one button goes back to live.
 import { esc } from "./util.js";
 import { S, D, isPhone, clock, errorText, mountNvr } from "./nvr.js";
-import { LAG, lineHTML, hm, time, fmt, span } from "./nvrrec.js";
-import { ZOOMS, dayOf, moveDay, pastWindow, recordedFrom, videoAt, nextEvent, commonGaps, gapAt, previewAt, fullSet, seekable } from "./nvrlogic.js";
+import { span } from "./nvrrec.js";
+import { LAG, lastOf as last, lineHTML, paintLine, zoomHTML, bindLine, hm, time, fmt } from "./nvrline.js";
+import { PRESETS, dayOf, moveDay, recordedFrom, videoAt, nextEvent, commonGaps, gapAt, previewAt, fullSet, seekable } from "./nvrlogic.js";
 
+const LIVE = 0.96;   // live, the mark stands near the end of the line: after it there is nothing yet
 const TICK = 200, PATIENCE = 4000, REFRESH = 60000;
 const now = () => Date.now() / 1000;
 const q = (app, x) => app._app.querySelector(x);
-const P = (app) => (S(app).past ||= { on: false, play: false, drag: false, at: now(), day: dayOf(now()), zoom: ZOOMS[1], win: null, cams: {}, gaps: [], events: [], layers: new Map(), full: [], key: "", till: 0, loaded: 0 });
+const P = (app) => (S(app).past ||= { on: false, play: false, drag: false, at: now(), day: dayOf(now()), zoom: PRESETS[1], win: null, frac: LIVE, cam: "", motion: [], busy: false, loading: false, cams: {}, gaps: [], events: [], layers: new Map(), full: [], key: "", till: 0, loaded: 0 });
 const here = (app) => app._view.name === "nvr" && S(app).tab === "live" && !S(app).cam;
-const last = (p) => Math.min(p.day.end, now() - LAG);
 const url = (app, x) => (app._hass.hassUrl ? app._hass.hassUrl(x) : x);
 const limit = (app) => (isPhone(app) ? 1 : 4);
 export const pastOn = (app) => !!S(app).past?.on;
@@ -21,11 +22,13 @@ class Layer {
     this.app = app; this.tile = tile; this.id = tile.id;
     const make = (tag, cls) => { const x = document.createElement(tag); x.className = cls; x.hidden = true; if (tag === "video") { x.muted = true; x.playsInline = true; x.preload = "auto"; } tile.el.insertBefore(x, tile.tag); return x; };
     this.pv = make("video", "nv-pv"); this.pf = make("img", "nv-pf"); this.pf.alt = ""; this.rv = make("video", "nv-rv"); this.msg = make("span", "nv-off");
+    this.pv.preload = "metadata";   // a browser opens six connections at most: eight previews that load to their end would hold up the recordings
     this.pv.addEventListener("loadeddata", () => { this.pvOk = true; this.step(); });
     this.pv.addEventListener("seeked", () => this.step());
     this.pv.addEventListener("error", () => { if (this.pv.getAttribute("src")) { this.pvBad = this.pvUrl; this.words("nt_nopv"); } });
     for (const ev of ["load", "error"]) this.pf.addEventListener(ev, () => { this.pfBusy = false; if (ev === "load" && this.want === "frame") { this.pf.hidden = false; this.pv.hidden = true; this.words(""); } if (this.pfNext) this.frame(this.pfNext); });
     this.rv.addEventListener("loadedmetadata", () => { if (this.src) this.src.ready = true; });
+    this.rv.addEventListener("seeked", () => { const p = P(app); if (p.drag && !this.rv.hidden) this.scrub(p.at); });
     this.rv.addEventListener("error", () => { if (!this.src || !this.rv.getAttribute("src")) return; if (this.src.hls) P(app).noHls = true; else this.dead = true; this.release(); });
   }
   words(key) { this.msg.hidden = !key; this.msg.textContent = key ? this.app.t(key) : ""; }
@@ -40,6 +43,12 @@ class Layer {
     if (src === this.pvBad) { this.blank("nt_nopv"); return; }
     this.goal = x.at; if (this.pvUrl !== src) { this.pvUrl = src; this.pvOk = false; this.pv.src = src; }
     this.step();
+  }
+  /** A finger moves the time: the recording itself where it is open and the line is close enough to care, else the light preview. */
+  scrub(t) {
+    const p = P(this.app), to = p.zoom <= 3600 && this.src?.ready ? videoAt(this.src.pieces, t) : null, v = this.rv;
+    if (to === null || !seekable(v, to)) { v.hidden = true; this.look(t); return; }
+    if (!v.seeking && Math.abs(v.currentTime - to) > 0.05) v.currentTime = to; v.hidden = false; this.words("");
   }
   step() {
     if (!this.pvOk || this.want !== "video") return;
@@ -82,14 +91,14 @@ class Layer {
 async function load(app, ids) {
   const p = P(app), key = `${ids.join()}|${p.day.start}`, fresh = key !== p.key;
   if (!ids.length || !D(app).online) return;
-  if (!fresh && (p.busy || Date.now() - p.loaded < (p.on ? 20000 : REFRESH) || (p.on && (p.at < p.till - 20 || p.till >= p.day.end)))) return;
-  p.key = key; p.busy = true; p.loaded = Date.now(); p.err = ""; if (fresh) { p.cams = {}; p.gaps = []; p.events = []; line(app); }
+  if (!fresh && (p.loading || Date.now() - p.loaded < (p.on ? 20000 : REFRESH) || (p.on && (p.at < p.till - 20 || p.till >= p.day.end)))) return;
+  p.key = key; p.loading = true; p.loaded = Date.now(); p.err = ""; if (fresh) { p.cams = {}; p.gaps = []; p.events = []; p.busy = true; line(app); }
   const till = Math.min(p.day.end, now());
   try {
     const got = await app.callWS({ type: "infinitix/nvr/scene", cameras: ids, start: p.day.start, end: p.day.end }); if (p.key !== key) return;
     Object.assign(p, { cams: got.cameras, events: got.events, till, gaps: commonGaps(Object.values(got.cameras).map((c) => c.gaps)) });
   } catch (e) { if (p.key !== key) return; p.err = errorText(app, e); }
-  p.busy = false; line(app);
+  p.loading = p.busy = false; line(app);
 }
 const shown = (app) => (q(app, "[data-nvwall]")?.dataset.nvwall || "").split(" ").filter(Boolean);
 
@@ -108,7 +117,7 @@ function dress(app) {
   clearInterval(p.timer); p.last = performance.now(); if (p.on) p.timer = setInterval(() => tick(app), TICK);
   controls(app);
 }
-function leave(app) { const p = P(app); Object.assign(p, { on: false, play: false, drag: false, at: now(), day: dayOf(now()), full: [] }); p.win = pastWindow(p.at, p.zoom, p.day, now()); dress(app); }
+function leave(app) { const p = P(app); Object.assign(p, { on: false, play: false, drag: false, at: now(), day: dayOf(now()), full: [], frac: LIVE, zoom: p.zoom < PRESETS[2] ? PRESETS[1] : p.zoom }); dress(app); }
 export function pastStop(app) { if (S(app).past?.on) leave(app); }
 /** After every redraw of the wall. */
 export function pastMount(app) {
@@ -123,7 +132,7 @@ export function pastMount(app) {
 export function pastIdle(app) {
   const p = S(app).past; if (!p || p.on || !here(app)) return;
   const t = now(); if (t >= p.day.end) p.day = dayOf(t);
-  p.at = t; if (t > p.win.to) p.win = pastWindow(t, p.zoom, p.day, now()); mark(app); load(app, shown(app));
+  p.at = t; mark(app); load(app, shown(app));
 }
 
 // ---- the clock that all pictures follow ----
@@ -131,7 +140,6 @@ function go(app, t) {
   const p = P(app), to = recordedFrom(p.gaps, Math.max(p.day.start, t), last(p));
   p.held = 0;
   if (to === null) { p.at = Math.min(Math.max(t, p.day.start), last(p)); p.play = false; app.toast(app.t(t >= now() - LAG - 5 ? "nr_now" : "nr_nothing")); } else { if (to - t > 2) app.toast(app.t("nr_skipped", { t: hm(app, to) })); p.at = to; }
-  if (p.at < p.win.from || p.at > p.win.to) { p.win = pastWindow(p.at, p.zoom, p.day, now()); line(app); }
   p.seen = 0; controls(app); tick(app);
 }
 function tick(app) {
@@ -152,15 +160,11 @@ function tick(app) {
 }
 
 // ---- what is on the screen ----
-const X = (p, t) => Math.max(0, Math.min(100, ((t - p.win.from) / (p.win.to - p.win.from)) * 100));
-function mark(app) {
+function mark(app, all) {
   const p = P(app), el = q(app, "[data-nvltl]"); if (!el) return;
-  if (!p.drag && (p.at < p.win.from || p.at > p.win.to)) { p.win = pastWindow(p.at, p.zoom, p.day, now()); line(app); return; }
-  el.querySelector(".now").style.left = `${X(p, p.at)}%`; el.setAttribute("aria-valuenow", Math.round(p.at - p.day.start)); el.setAttribute("aria-valuetext", time(app, p.at));
-  const c = q(app, "[data-nvlclock]"); if (c) c.textContent = time(app, p.at);
+  paintLine(app, el, p, all); const c = q(app, "[data-nvlclock]"); if (c) c.textContent = time(app, p.at);
 }
-const draw = (app, p) => lineHTML(app, { ...p, cam: "", motion: [], busy: p.busy && !Object.keys(p.cams).length }, "data-nvltl", app.t("nt_line"));
-function line(app) { const b = q(app, "[data-nvlbox]"); if (!b) return; if (P(app).drag) return; const f = app.shadowRoot.activeElement?.matches?.("[data-nvltl]"); b.innerHTML = draw(app, P(app)); if (f) q(app, "[data-nvltl]").focus(); mark(app); const e = q(app, "[data-nvlerr]"); if (e) { e.hidden = !P(app).err; e.textContent = P(app).err || ""; } }
+function line(app) { mark(app, true); const e = q(app, "[data-nvlerr]"); if (e) { e.hidden = !P(app).err; e.textContent = P(app).err || ""; } }
 const dayText = (app, p) => (p.day.start === dayOf(now()).start ? app.t("nr_today") : fmt(app, p.day.start + 43200, { weekday: "long", day: "numeric", month: "long" }));
 function controls(app) {
   const p = P(app), box = q(app, "[data-nvlive]"); if (!box) return;
@@ -170,17 +174,17 @@ function controls(app) {
   box.querySelector("[data-nvlday]").textContent = dayText(app, p);
   box.querySelector("[data-act=nv-lplay]").textContent = app.t(p.play ? "nr_pause" : "nv_play");
   box.querySelector('[data-act=nv-lday][data-d="1"]').disabled = p.day.end > now();
-  box.querySelectorAll("[data-act=nv-lzoom]").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.v) === p.zoom)));
+  box.querySelectorAll(".nv-zoom [data-v]").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.v) === p.zoom)));
 }
 export function pastHTML(app) {
-  const { t } = app, p = P(app), h = p.on ? "" : "hidden"; if (!p.on) { p.at = now(); p.day = dayOf(p.at); } p.win = p.win && p.at >= p.win.from && p.at <= p.win.to ? p.win : pastWindow(p.at, p.zoom, p.day, now());
+  const { t } = app, p = P(app), h = p.on ? "" : "hidden"; if (!p.on) { p.at = now(); p.day = dayOf(p.at); }
   return `<div class="panel nv-live ${p.on ? "past" : ""}" data-nvlive><div class="row spread"><div class="row"><span class="nv-mode" data-nvlmode>${esc(t(p.on ? "nt_rec" : "nv_live"))}</span><b class="nv-clock" data-nvlclock>${esc(time(app, p.at))}</b> <span class="muted" data-nvlday>${esc(dayText(app, p))}</span></div>
       <button class="btn primary" data-act="nv-lback" data-pastonly ${h}>${esc(t("nt_back"))}</button></div>
-    <p class="note" role="alert" data-nvlerr ${p.err ? "" : "hidden"}>${esc(p.err || "")}</p><div data-nvlbox>${draw(app, p)}</div>
+    <p class="note" role="alert" data-nvlerr ${p.err ? "" : "hidden"}>${esc(p.err || "")}</p><div>${lineHTML(app, p, "data-nvltl", t("nt_line"))}</div>
     <div class="row nv-keys" data-pastonly ${h}><button class="btn" data-act="nv-lev" data-d="-1">${esc(t("nr_prev"))}</button><button class="btn" data-act="nv-lskip" data-d="-10">${esc(t("nr_back10"))}</button><button class="btn primary" data-act="nv-lplay">${esc(t(p.play ? "nr_pause" : "nv_play"))}</button><button class="btn" data-act="nv-lskip" data-d="10">${esc(t("nr_on10"))}</button><button class="btn" data-act="nv-lev" data-d="1">${esc(t("nr_next"))}</button></div>
     <div class="row spread"><div class="row"><button class="btn" data-act="nv-lday" data-d="-1">${esc(t("nt_day_back"))}</button><button class="btn" data-act="nv-lday" data-d="1" ${p.day.end > now() ? "disabled" : ""}>${esc(t("nt_day_on"))}</button></div>
-      <div class="row" role="group" aria-label="${esc(t("nr_zoom"))}">${ZOOMS.map((z, i) => `<button class="chip" data-act="nv-lzoom" data-v="${z}" aria-pressed="${p.zoom === z}">${esc(t(`nr_z${i}`))}</button>`).join("")}</div></div>
-    <p class="muted small">${esc(t("nt_d"))} <span data-pastonly ${h}>${esc(t(limit(app) === 1 ? "nt_one" : "nt_few", { n: limit(app) }))}</span></p></div>`;
+      ${zoomHTML(app, p, "nv-lzoom")}</div>
+    <p class="muted small">${esc(t("nt_d"))} ${esc(t("nr_zoom_d"))} <span data-pastonly ${h}>${esc(t(limit(app) === 1 ? "nt_one" : "nt_few", { n: limit(app) }))}</span></p></div>`;
 }
 export function pastAct(app, what, el) {
   const p = P(app), n = Number(el.dataset.d || el.dataset.v || 0);
@@ -189,23 +193,19 @@ export function pastAct(app, what, el) {
     case "nv-lplay": p.play = !p.play; controls(app); return p.play ? go(app, p.at) : tick(app);
     case "nv-lskip": return go(app, p.at + n);
     case "nv-lev": { const t = nextEvent(p.events, "", p.at, n); if (t === undefined) return app.toast(app.t("nr_no_more")); p.play = true; return go(app, t); }
-    case "nv-lzoom": p.zoom = n; p.win = pastWindow(p.at, n, p.day, now()); controls(app); return line(app);
-    case "nv-lday": { const start = moveDay(p.day.start, n); if (start > now()) return undefined; const into = p.at - p.day.start; p.day = dayOf(start + 3600); p.at = Math.max(p.day.start, Math.min(p.day.start + into, last(p))); p.win = pastWindow(p.at, p.zoom, p.day, now()); p.play = true; enter(app); controls(app); line(app); for (const x of p.layers.values()) { x.release(); x.blank("nv_loading"); } return load(app, shown(app)); }
+    case "nv-lzoom": p.zoom = n; controls(app); return line(app);
+    case "nv-lday": { const start = moveDay(p.day.start, n); if (start > now()) return undefined; const into = p.at - p.day.start; p.day = dayOf(start + 3600); p.at = Math.max(p.day.start, Math.min(p.day.start + into, last(p))); p.frac = 0.5; p.play = true; enter(app); controls(app); line(app); for (const x of p.layers.values()) { x.release(); x.blank("nv_loading"); } return load(app, shown(app)); }
   }
   return undefined;
 }
 export function pastBind(app) {
-  let g = null; const root = app._app;
-  const to = (e) => { const p = P(app), b = g.el.getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)); p.at = Math.max(p.day.start, Math.min(p.win.from + x * (p.win.to - p.win.from), last(p))); mark(app); for (const l of p.layers.values()) l.look(p.at); };
-  const done = (e, ok) => { if (!g || e.pointerId !== g.id) return; const p = P(app); g = null; p.drag = false; line(app); if (ok && p.on) { p.play = true; go(app, p.at); } };
-  root.addEventListener("pointerdown", (e) => { const el = e.target.closest?.("[data-nvltl]"); if (!el || e.button || g || !D(app).online) return; g = { el, id: e.pointerId }; enter(app); const p = P(app); p.drag = true; for (const l of p.layers.values()) { l.rv.pause(); l.rv.hidden = true; } try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ } to(e); });
-  root.addEventListener("pointermove", (e) => { if (g && e.pointerId === g.id) to(e); });
-  root.addEventListener("pointerup", (e) => done(e, true));
-  root.addEventListener("pointercancel", (e) => done(e, true));
-  root.addEventListener("keydown", (e) => {
-    if (!e.target.matches?.("[data-nvltl]")) return; const p = P(app), n = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 12, PageDown: -12 }[e.key];
-    if (e.key === "Escape" && p.on) { leave(app); line(app); mountNvr(app); return; }
-    if (n && D(app).online) { e.preventDefault(); enter(app); p.play = true; go(app, p.at + (n * (p.win.to - p.win.from)) / 288); }
+  bindLine(app, "[data-nvltl]", {
+    state: () => P(app), ready: () => D(app).online,
+    start: () => { const p = P(app); enter(app); p.drag = true; for (const l of p.layers.values()) l.rv.pause(); },
+    move: (t) => { const p = P(app); p.at = t; mark(app); for (const l of p.layers.values()) l.scrub(t); },
+    done: () => { const p = P(app); p.drag = false; p.frac = 0.5; line(app); if (p.on) { p.play = true; go(app, p.at); } },
+    key: (t) => { const p = P(app); enter(app); p.frac = 0.5; p.play = true; go(app, t); },
+    leave: () => { if (P(app).on) { leave(app); line(app); mountNvr(app); } },
   });
 }
 /** The moment the wall shows, for opening one camera there. */

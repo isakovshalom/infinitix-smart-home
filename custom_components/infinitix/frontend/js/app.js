@@ -49,6 +49,7 @@ import { sectionTabsHTML, phoneBarHTML, roomsPageHTML, scenesPageHTML, securityP
 import { carPageHTML, carAct, loadCar, stopCar } from "./car.js";
 import { carSettingsHTML, carSettingsAct } from "./carsettings.js";
 import { CAR_CSS } from "./carstyles.js";
+import { ownPref } from "./systems_logic.js";
 import { nvrPageHTML, act as nvrAct, loadNvr, stopNvr, mountNvr, bindNvr, openLink } from "./nvr.js";
 import { nvrSettingsHTML, nvrSettingsAct, nvrInput } from "./nvrset.js";
 import { NVR_CSS } from "./nvrstyles.js";
@@ -505,7 +506,7 @@ export class InfinitixPanel extends HTMLElement {
       const step = () => {
         if (token !== this._token || !grid.isConnected) return;
         const chunk = job.items.slice(i, i + 24);
-        grid.insertAdjacentHTML("beforeend", chunk.map((e) => cardHTML(ctx, e.eid, e.pref)).join(""));
+        grid.insertAdjacentHTML("beforeend", chunk.map((e) => (e.wrap ? e.wrap(cardHTML(ctx, e.eid, e.pref)) : cardHTML(ctx, e.eid, e.pref))).join(""));
         this._bindCards(grid);
         i += 24;
         if (i < job.items.length) requestAnimationFrame(step);
@@ -563,8 +564,9 @@ export class InfinitixPanel extends HTMLElement {
 
   _refreshCard(el, st) {
     const eid = el.dataset.eid;
-    const pref = this._viewCfg()?.entities[eid];
+    let pref = this._viewCfg()?.entities[eid];
     if (!pref) return;
+    if (this._view.name === "system") pref = ownPref(pref, this._prefs?.sys?.[this._view.sys], eid);   // the name and size this person gave it here
     el._st = st;
     if (el.dataset.card === "camera" && el.querySelector("img[data-cam]")) {
       const img = el.querySelector("img[data-cam]");
@@ -703,6 +705,7 @@ export class InfinitixPanel extends HTMLElement {
   }
 
   _go(view) {
+    if (this._sysEdit && (view.sys || "all") !== this._sysEdit) this._sysEdit = "";
     this._view = view; this.render();
   }
 

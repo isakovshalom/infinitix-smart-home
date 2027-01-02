@@ -83,3 +83,13 @@ def test_appearance_prefs_are_clamped_and_defaulted():
     assert d["radius"] is None and d["shadow"] is None and d["fs"] == 100 and d["csize"] == "m" and d["anim"] == "full"
     assert prefs.valid({"anim": "bogus"})["anim"] == "full"
     assert prefs.valid({"radius": True})["radius"] is None  # a boolean is not a number
+
+
+def test_system_pages_are_cleaned():
+    got = prefs.valid({"sys": {"lighting": {"order": ["light.a", "light.a", 5], "hidden": ["light.b"], "size": {"light.a": "l", "light.b": "huge"}, "names": {"light.a": "  My   lamp "}, "flat": True, "cams": {"on": False}},
+                               "security": {"cams": {"ids": ["gate", "../x"], "end": True}}, "../bad": {}, "x1": "no"}})["sys"]
+    assert got == {
+        "lighting": {"order": ["light.a"], "hidden": ["light.b"], "size": {"light.a": "l"}, "names": {"light.a": "My lamp"}, "flat": True},
+        "security": {"order": [], "hidden": [], "flat": False, "size": {}, "names": {}, "cams": {"on": True, "news": True, "end": True, "ids": ["gate"]}},
+    }
+    assert prefs.valid({})["sys"] == {} and prefs.valid({"sys": []})["sys"] == {}

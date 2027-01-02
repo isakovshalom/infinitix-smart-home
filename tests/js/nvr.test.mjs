@@ -37,7 +37,6 @@ test("the calendar starts with the right weekday", () => {
 });
 test("the timeline keeps the moment in view and stays inside the day", () => {
   const day = { start: 0, end: 86400 };
-  assert.deepEqual(L.windowAt(500, 86400, day), { from: 0, to: 86400 }); assert.deepEqual(L.windowAt(500, 3600, day), { from: 0, to: 3600 }); assert.deepEqual(L.windowAt(43200, 3600, day), { from: 41400, to: 45000 }); assert.deepEqual(L.windowAt(86000, 21600, day), { from: 64800, to: 86400 });
 });
 test("a video with a hole still shows the right time", () => {
   const p = [[100, 130, 30], [300, 315, 15]];
@@ -80,13 +79,17 @@ test("the timeline under the live wall: common gaps, previews and which cameras 
   assert.deepEqual(fullSet(["a", "c", "d", "e"], ["b", "d", "e"], 2), ["d", "e"]);   // what plays goes on
 });
 
-test("near this moment the line under the live wall ends just after it", async () => {
-  const { pastWindow } = await import("../../custom_components/infinitix/frontend/js/nvrlogic.js");
-  const day = { start: 0, end: 86400 };
-  assert.deepEqual(pastWindow(50000, 3600, day, 50000), { from: 50144 - 3600, to: 50144 });
-  assert.deepEqual(pastWindow(20000, 3600, day, 50000), { from: 18200, to: 21800 });
-  assert.deepEqual(pastWindow(600, 21600, day, 600), { from: 0, to: 21600 });   // just after midnight
-  assert.deepEqual(pastWindow(50000, 86400, day, 50000), { from: 0, to: 86400 });
+test("the timeline from a day down to seconds", async () => {
+  const L = await import("../../custom_components/infinitix/frontend/js/nvrlogic.js");
+  const day = { start: 1000, end: 87400 };
+  assert.deepEqual(L.tapeWindow(5000, 86400, day), { from: 1000, to: 87400 });
+  assert.deepEqual(L.tapeWindow(5000, 60, day), { from: 4970, to: 5030 });
+  assert.deepEqual(L.tapeWindow(1000, 3600, day), { from: -800, to: 2800 });   // the mark stays in the middle at midnight too
+  assert.ok(Math.abs(L.tapeWindow(5000, 100, day, 0.96).from - 4904) < 1e-6);
+  assert.deepEqual([86400, 21600, 3600, 600, 60, 30].map(L.tickStep), [21600, 7200, 900, 120, 15, 5]);
+  assert.deepEqual(L.ticks(1000, 87400, 21600, 1000).map((t) => t - 1000), [0, 21600, 43200, 64800, 86400]);
+  assert.deepEqual(L.ticks(1007, 1041, 15, 1000), [1015, 1030]);
+  assert.deepEqual([5, 61.4, 50000, 70000, 1e9].map(L.clampZoom), [30, 61, 50000, 86400, 86400]);
 });
 
 test("the camera card of the home screen: one to four cameras, and a choice that always shows something", async () => {
@@ -103,4 +106,15 @@ test("the camera card of the home screen: one to four cameras, and a choice that
   assert.equal(alertText(t, { kind: "unknown", label: "person", camera: "x" }, "Gate"), "nm_unknown, Gate");
   assert.equal(alertText(t, { kind: "known", name: "Shalom", label: "person", camera: "x" }, "Gate"), "Shalom, Gate");
   assert.equal(alertText(t, { kind: "off", camera: "", label: "" }, ""), "nv_down");
+});
+
+test("a system page the way one person arranged it", async () => {
+  const { arrange, moved, merged, ownPref } = await import("../../custom_components/infinitix/frontend/js/systems_logic.js");
+  const items = ["a", "b", "c", "d"].map((eid) => ({ eid, pref: { size: "m", name: null } })), p = { order: ["c", "a"], hidden: ["b"], size: { a: "l" }, names: { c: "Mine" } };
+  assert.deepEqual(arrange(items, p).map((e) => e.eid), ["c", "a", "d"]);   // a new device comes last, and is not lost
+  const all = arrange(items, p, true); assert.deepEqual(all.map((e) => [e.eid, e.hid]), [["c", false], ["a", false], ["b", true], ["d", false]]);
+  assert.equal(all[0].pref.name, "Mine"); assert.equal(all[1].pref.size, "l"); assert.equal(items[0].pref.size, "m");
+  assert.deepEqual(moved(["a", "b", "c"], "c", "a"), ["c", "a", "b"]); assert.deepEqual(moved(["a", "b", "c"], "a", "b"), ["b", "a", "c"]); assert.deepEqual(moved(["a"], "x", "a"), ["a"]);
+  assert.deepEqual(merged(["a", "x", "b"], ["b", "a", "c"]), ["b", "x", "a", "c"]);   // x is in a space that is not shown
+  const q = { size: "m" }; assert.equal(ownPref(q, undefined, "a"), q);
 });

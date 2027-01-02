@@ -7,8 +7,9 @@ import { icon } from "./cards.js";
 import { iconPicker, ICONS } from "./icongrid.js";
 import { UNASSIGNED, roomName, visibleEntities } from "./logic.js";
 import { camsHere, changeCams } from "./nvrmini.js";
+import { bindSysDrag, sysEditAct } from "./sysedit.js";
 
-export const EMPTY = () => ({ template: null, anim: "full", compact: false, csize: "m", dens: "auto", radius: null, shadow: null, fs: 100, hc: false, big: false, name: "", layout: { order: [], hidden: [], size: {}, names: {} }, cams: { on: false, ids: [], shape: "grid", size: "m", pos: 0 }, rooms: [], scenes: [] });
+export const EMPTY = () => ({ template: null, anim: "full", compact: false, csize: "m", dens: "auto", radius: null, shadow: null, fs: 100, hc: false, big: false, name: "", layout: { order: [], hidden: [], size: {}, names: {} }, cams: { on: false, ids: [], shape: "grid", size: "m", pos: 0 }, sys: {}, rooms: [], scenes: [] });
 const SIZES = ["m", "l", "s"];
 
 export async function loadPrefs(app) {
@@ -34,7 +35,7 @@ export const canRooms = (app) => !!app.can?.("rooms");
 export const canScenes = (app) => !!app.can?.("scenes");
 export const canEditHome = (app) => canArrange(app) || canRooms(app);
 
-async function savePrefs(app, mutate) {
+export async function savePrefs(app, mutate) {
   const before = app._prefs || EMPTY(), next = JSON.parse(JSON.stringify(before));
   mutate(next);
   app._prefs = next;
@@ -98,6 +99,7 @@ function openRoomModal(app, id) {
 
 /** Drag a room tile onto another one (edit mode) to put it there; the arrow buttons stay for keyboard and touch. */
 export function bindDrag(app) {
+  bindSysDrag(app);
   let from = null;
   const tile = (e) => e.target.closest?.("[data-drag]");
   app._app.addEventListener("dragstart", (e) => { const t = tile(e); if (!t || !app._pedit) return; from = t.dataset.drag; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", from); t.classList.add("dragging"); });
@@ -132,6 +134,7 @@ export function bindPrefs(app) {
 const move = (arr, id, d) => { const i = arr.indexOf(id), j = i + d; if (i < 0 || j < 0 || j >= arr.length) return arr; const a = [...arr]; [a[i], a[j]] = [a[j], a[i]]; return a; };
 
 export async function editAct(app, act, el) {
+  if (act === "ed-sys") return sysEditAct(app, el);
   const id = el?.dataset?.room, p = app._prefs || EMPTY();
   if (act === "ed-toggle") { app._pedit = !app._pedit; app._dismissDrawer?.(); app._drawer = false; app._view = { name: "home" }; return app.render(); }
   if (act === "ed-reset-all") {

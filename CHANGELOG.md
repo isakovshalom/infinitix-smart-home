@@ -3,6 +3,16 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.73.0
+
+- Camera timelines (recordings, and under the live pictures): from a whole day down to seconds. Come closer with two fingers, the mouse wheel, the buttons (day, 6 hours, hour, 10 minutes, minute) or + and - on the keyboard.
+- Closer than a day, the mark stands still and the time is dragged under it, so a moment can be chosen to the second. Written times and small marks follow the zoom. A tap still goes to a place.
+- While dragging, the picture follows where the recording is already open.
+- Recordings under the live wall start sooner: previews no longer load to their end and hold up the connection.
+- Systems: every system page (lighting, shading, climate, energy, security, media, sensors and your own systems) has an "Edit" button. Order by arrows or dragging, size, name, hide and show, and with or without the headings of the spaces. The page of systems itself can be ordered too, and systems hidden.
+- On the security page also: which cameras, whether the cameras stand at the top or the bottom, and whether "seen recently" is shown.
+- These arrangements are personal, follow the person to every device, and change nothing for others or on other pages. "Reset" brings the original back.
+
 ## 0.72.0
 
 - Cameras in Systems > Security: small pictures with their coloured lights, buttons to live, recordings and events, and what was seen recently. What was on that page stays.

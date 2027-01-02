@@ -46,6 +46,25 @@ def _cams(raw: Any) -> dict[str, Any]:
     return {"on": raw.get("on") is True, "ids": ids[:4], "shape": "one" if raw.get("shape") == "one" else "grid", "size": raw.get("size") if raw.get("size") in SIZES else "m", "pos": _int(raw.get("pos"), 0, 2, 0)}
 
 
+def _systems(raw: Any) -> dict[str, Any]:
+    """The system pages as this person arranged them: {system id: order, hidden, sizes and names of its cards}; "all" is the page of systems."""
+    out: dict[str, Any] = {}
+    for sid, p in list(raw.items())[:40] if isinstance(raw, dict) else []:
+        if not isinstance(sid, str) or not re.fullmatch(r"[a-z0-9_\-]{1,40}", sid) or not isinstance(p, dict):
+            continue
+        sizes, names = p.get("size") if isinstance(p.get("size"), dict) else {}, p.get("names") if isinstance(p.get("names"), dict) else {}
+        one: dict[str, Any] = {
+            "order": _ids(p.get("order")), "hidden": _ids(p.get("hidden")), "flat": p.get("flat") is True,
+            "size": dict([(k, v) for k, v in sizes.items() if isinstance(k, str) and ID_RE.match(k) and v in SIZES][:MAX_LIST]),
+            "names": dict([(k, _text(v)) for k, v in names.items() if isinstance(k, str) and ID_RE.match(k) and _text(v)][:MAX_LIST]),
+        }
+        if sid == "security":
+            c = p.get("cams") if isinstance(p.get("cams"), dict) else {}
+            one["cams"] = {"on": c.get("on") is not False, "news": c.get("news") is not False, "end": c.get("end") is True, "ids": [x for x in _ids(c.get("ids")) if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", x)][:16]}
+        out[sid] = one
+    return out
+
+
 def valid(raw: Any) -> dict[str, Any]:
     """Clean copy of what a client sent; anything unknown or malformed is dropped (never trusted)."""
     raw = raw if isinstance(raw, dict) else {}
@@ -84,6 +103,7 @@ def valid(raw: Any) -> dict[str, Any]:
         "name": _text(raw.get("name"), 30),
         "layout": {"order": _ids(layout.get("order")), "hidden": _ids(layout.get("hidden")), "size": dict(list(sizes.items())[:MAX_LIST]), "names": dict(list(names.items())[:MAX_LIST])},
         "cams": _cams(raw.get("cams")),
+        "sys": _systems(raw.get("sys")),
         "rooms": rooms[:MAX_ROOMS],
         "scenes": scenes[:MAX_SCENES],
     }

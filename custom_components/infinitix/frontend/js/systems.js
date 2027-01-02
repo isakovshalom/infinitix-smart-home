@@ -5,9 +5,10 @@ import { esc } from "./util.js";
 import { icon } from "./cards.js";
 import { lazyGrid } from "./dashboard.js";
 import { camsHere, securityCamsHTML } from "./nvrmini.js";
+import { arranged, editButton, editPanel, editWrap, editing, secCams, sysPref } from "./sysedit.js";
 import { UNASSIGNED, roomName, visibleEntities, visibleRooms } from "./logic.js";
 import { spaceFilter, spaceSelectHTML, spaceValue, onFloor } from "./floors.js";
-import { allSystems, countBySystem, inSystem, knownSystem, newSystemId, systemOf } from "./systems_logic.js";
+import { allSystems, arrange, countBySystem, inSystem, knownSystem, newSystemId, systemOf } from "./systems_logic.js";
 
 const dcOf = (app) => (eid) => app._invMap?.get(eid)?.device_class || app._hass.states[eid]?.attributes?.device_class || null;
 const countText = (t, n) => (n === 1 ? t("sys_item1") : t("sys_count", { n }));
@@ -22,28 +23,29 @@ function scoped(app, cfg) {
 
 export function systemsPageHTML(app, cfg) {
   const { t } = app, { rooms, list } = scoped(app, cfg), dc = dcOf(app), counts = countBySystem(cfg, list, dc);
-  const tiles = allSystems(cfg).filter((s) => counts[s.id] || (s.id === "security" && camsHere(app).length) || (app._isAdmin && !s.builtin)).map((s) =>
-    `<button class="sys-tile" data-act="sys-open" data-sys="${esc(s.id)}"><span class="sys-ic">${sysIcon(s)}</span><b>${esc(sysName(app, s))}</b><span class="muted">${esc(!counts[s.id] && s.id === "security" && camsHere(app).length ? t("nm_all_short", { n: camsHere(app).length }) : countText(t, counts[s.id] || 0))}</span></button>`).join("");
+  const edit = editing(app, "all"), mine = arrange(allSystems(cfg).map((s) => ({ ...s, eid: s.id, pref: {} })), sysPref(app, "all"), edit);
+  const tiles = mine.filter((s) => counts[s.id] || (s.id === "security" && camsHere(app).length) || (app._isAdmin && !s.builtin)).map((s) => (edit ? editWrap(app, "all", s.id, sysName(app, s), { hid: s.hid, tile: true }) : (x) => x)(
+    `<button class="sys-tile" data-act="sys-open" data-sys="${esc(s.id)}"><span class="sys-ic">${sysIcon(s)}</span><b>${esc(sysName(app, s))}</b><span class="muted">${esc(!counts[s.id] && s.id === "security" && camsHere(app).length ? t("nm_all_short", { n: camsHere(app).length }) : countText(t, counts[s.id] || 0))}</span></button>`)).join("");
   const admin = app._isAdmin ? `<p><button class="btn" data-act="sys-manage">${esc(t("sys_manage"))}</button></p>` : "";
-  return `<div class="page sys-page"><h1>${esc(t("sys_title"))}</h1><p class="muted sys-sub">${esc(t("sys_sub"))}</p>${spaceSelectHTML(app, rooms)}
+  return `<div class="page sys-page"><div class="row spread"><h1>${esc(t("sys_title"))}</h1>${editButton(app, "all")}</div>${editPanel(app, "all")}<p class="muted sys-sub">${esc(t("sys_sub"))}</p>${spaceSelectHTML(app, rooms)}
     ${tiles ? `<div class="sys-grid">${tiles}</div>` : `<div class="empty">${esc(t("sys_none"))}</div>`}${admin}</div>`;
 }
 
 export function systemPageHTML(app, cfg) {
   const { t } = app, id = app._view.sys, sys = allSystems(cfg).find((s) => s.id === id);
   if (!sys || !knownSystem(cfg, id)) return `<div class="page"><div class="empty">${esc(t("sys_none"))}</div></div>`;
-  const { rooms, list } = scoped(app, cfg), items = inSystem(cfg, list, dcOf(app), id);
+  const { rooms, list } = scoped(app, cfg), all = inSystem(cfg, list, dcOf(app), id), items = arranged(app, id, all), flat = sysPref(app, id).flat;
   const back = `<button class="iconbtn" data-act="nav-systems" aria-label="${esc(t("back"))}">${app.dir === "rtl" ? "→" : "←"}</button>`;
   const byRoom = new Map();
   for (const e of items) { const r = e.pref.room || UNASSIGNED; (byRoom.get(r) || byRoom.set(r, []).get(r)).push(e); }
   const shownRooms = rooms.filter((r) => byRoom.has(r.id));
   const cams = id === "security" ? securityCamsHTML(app) : "";
-  const body = !items.length && cams ? "" : !items.length ? `<div class="empty">${esc(t("sys_empty"))}</div>`
-    : spaceValue(app).startsWith("r:") || shownRooms.length < 2 ? lazyGrid(app, items)
+  const body = !items.length && cams ? "" : !items.length ? `<div class="empty">${esc(t(all.length ? "es_allhidden" : "sys_empty"))}</div>`
+    : flat || spaceValue(app).startsWith("r:") || shownRooms.length < 2 ? lazyGrid(app, items)
       : shownRooms.map((r) => `<h2 class="cc-room">${esc(roomName(r, t))}</h2>${lazyGrid(app, byRoom.get(r.id))}`).join("");
   const links = [id === "security" && items.some((e) => e.pref.card === "camera") ? `<button class="btn" data-act="cc-open">${esc(t("cc_title"))}</button>` : "",
     id === "energy" ? `<button class="btn" data-act="en-open">${esc(t("en_title"))}</button>` : ""].join("");
-  return `<div class="page sys-page"><div class="row">${back}<h1>${esc(sysName(app, sys))}</h1></div>${spaceSelectHTML(app, rooms)}${links ? `<p class="row">${links}</p>` : ""}${cams}${body}</div>`;
+  return `<div class="page sys-page"><div class="row">${back}<h1>${esc(sysName(app, sys))}</h1><span style="flex:1"></span>${editButton(app, id)}</div>${editPanel(app, id)}${spaceSelectHTML(app, rooms)}${links ? `<p class="row">${links}</p>` : ""}${secCams(app).end ? body + cams : cams + body}</div>`;
 }
 
 // ------------------------------------------------------------------ administrator: add systems, assign devices (device management page)

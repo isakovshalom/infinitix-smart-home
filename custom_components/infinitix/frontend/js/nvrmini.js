@@ -13,10 +13,10 @@ export const miniHTML = (app, cams, cls = "") => `<div class="nv nv-minis ${cls}
 
 /** The top of Systems > Security. */
 export function securityCamsHTML(app) {
-  const cams = camsHere(app), { t } = app; if (!cams.length) return "";
-  const d = D(app), away = cams.filter((c) => c.away).length, go = (tab, first) => `<button class="btn ${first ? "primary" : ""}" data-act="nv-go" data-tab="${tab}">${esc(t(`nv_t_${tab}`))}</button>`, news = M(app).recent;
+  const cams = camsHere(app), { t } = app, p = { news: true, ids: [], ...(app._prefs?.sys?.security?.cams || {}) }; if (!cams.length || p.on === false) return "";
+  const own = cams.filter((c) => p.ids.includes(c.id)), mine = own.length ? own : cams, d = D(app), away = cams.filter((c) => c.away).length, go = (tab, first) => `<button class="btn ${first ? "primary" : ""}" data-act="nv-go" data-tab="${tab}">${esc(t(`nv_t_${tab}`))}</button>`, news = M(app).recent;
   return `<section class="panel nv nv-sec"><div class="row spread"><div><h2>${esc(t("nv_title_short"))}</h2><p class="muted small">${esc(!d.online ? t("nv_down") : away ? t("nm_some", { n: cams.length - away, off: away }) : t("nm_all", { n: cams.length }))}</p></div><div class="row">${go("live", true)}${d.rewind ? go("rec") + go("events") : ""}</div></div>
-    ${miniHTML(app, cams.slice(0, 8), "four")}${d.rewind && news?.length ? `<h3>${esc(t("nm_recent"))}</h3><div class="nv-list" data-nvnews>${news.map((e) => row(app, e)).join("")}</div>` : ""}</section>`;
+    ${miniHTML(app, mine.slice(0, 8), "four")}${d.rewind && p.news && news?.length ? `<h3>${esc(t("nm_recent"))}</h3><div class="nv-list" data-nvnews>${news.map((e) => row(app, e)).join("")}</div>` : ""}</section>`;
 }
 /** The camera card of the home screen, in the place this person chose; in edit mode with its settings. */
 export function homeCamsHTML(app, place) {

@@ -2197,7 +2197,7 @@ async def ws_prefs_set(hass, connection, msg) -> None:
     if (new["rooms"] != old["rooms"] and not permissions.allowed(manager.data, user, "rooms")) or (
         new["scenes"] != old["scenes"] and not permissions.allowed(manager.data, user, "scenes")
     ) or (
-        {k: new[k] for k in ("template", "anim", "layout", "cams")} != {k: old[k] for k in ("template", "anim", "layout", "cams")} and not permissions.allowed(manager.data, user, "layout")
+        {k: new[k] for k in ("template", "anim", "layout", "cams", "sys")} != {k: old[k] for k in ("template", "anim", "layout", "cams", "sys")} and not permissions.allowed(manager.data, user, "layout")
     ):
         raise Unauthorized()
     if not user.is_admin:

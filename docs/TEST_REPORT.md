@@ -1,3 +1,9 @@
+## 0.73.0
+
+**Verified:** Python 378 and JS 177 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and 33 demo devices: the timeline in the recordings screen and under the live wall, by tap, drag, wheel, keyboard and two-finger touch, from a day to half a minute; dragging 100 points at one minute moved the time by about 8 seconds and the picture with it; recordings under the wall began in under a second instead of five; lighting and shading pages were ordered by arrows and by dragging, resized, renamed, hidden, shown without headings, and kept this after a device changed; the page of systems; the cameras of the security page; desktop and phone width; no errors in the console.
+
+**Not verified:** two fingers on a real phone, iPhone and the INFINITIX Pro app, a real Frigate server, dragging cards by touch (not built: the arrows are there for it), Russian on screen.
+
 ## 0.72.0
 
 **Verified:** Python 377 and JS 176 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server and its real Mobile App integration: a registered stand-in phone received an unknown person, a known person and a car, each with text, picture address and link; opening that link, with the app closed and open, played the recording; a fresh event showed its picture and the recording started by itself; the bell listed the three and opened one; the camera card was added, widened and moved; the security page; desktop and phone width; no errors in the console. The tests cover parked cars, events from before a break, late names, the pause per camera, people without permission and a picture address after permission was taken away. In the source of the Android app, a relative picture address is loaded from the home with the sign-in of the phone.

@@ -61,3 +61,23 @@ export function newSystemId(cfg, rnd = Math.random) {
     if (id.length > 1 && !(cfg.systems || []).some((s) => s.id === id)) return id;
   }
 }
+
+/** How a card looks for one person on one system page. */
+export const ownPref = (pref, p, id) => (p?.size?.[id] || p?.names?.[id] ? { ...pref, ...(p.size?.[id] ? { size: p.size[id] } : {}), ...(p.names?.[id] ? { name: p.names[id] } : {}) } : pref);
+/** The cards of a system the way one person wants them: {order, hidden, size, names}.  What is new comes last; hidden ones only while editing. */
+export function arrange(items, p, edit = false) {
+  const pos = new Map(p.order.map((id, i) => [id, i])), hid = new Set(p.hidden);
+  return items.map((e, i) => ({ e, n: pos.has(e.eid) ? pos.get(e.eid) : 10000 + i })).sort((a, b) => a.n - b.n)
+    .map(({ e }) => ({ ...e, hid: hid.has(e.eid), pref: ownPref(e.pref, p, e.eid) }))
+    .filter((e) => edit || !e.hid);
+}
+/** `id` takes the place of `to`, and everything between them moves along. */
+export function moved(ids, id, to) {
+  const a = ids.indexOf(id), b = ids.indexOf(to); if (a < 0 || b < 0) return ids;
+  const out = [...ids]; out.splice(a, 1); out.splice(b, 0, id); return out;
+}
+/** The saved order after the cards on the screen were put in a new one; cards that a chosen space hides keep their places. */
+export function merged(saved, shown) {
+  const on = new Set(shown), next = [...shown], out = saved.map((id) => (on.has(id) ? next.shift() : id));
+  return [...out, ...next];
+}

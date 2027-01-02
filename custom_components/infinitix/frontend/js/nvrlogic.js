@@ -29,7 +29,7 @@ export function lightText(t, light) {
 export const title = (t, e) => e.name || (e.label === "person" ? t("nv_unknown") : labelName(t, e.label));
 
 // ---- recordings: every time is in seconds since 1970 ----
-export const DAYS = 86400, ZOOMS = [86400, 21600, 3600], SPEEDS = [0.5, 1, 2, 4, 8];
+export const DAYS = 86400, PRESETS = [86400, 21600, 3600, 600, 60], SPEEDS = [0.5, 1, 2, 4, 8];
 /** The day around a moment, by the clock of this device; 23 or 25 hours long when the clock changes. */
 export function dayOf(t) {
   const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); const start = d / 1000; d.setDate(d.getDate() + 1);
@@ -42,8 +42,15 @@ export function monthCells(y, m, first = 0) {
   const lead = (new Date(y, m, 1).getDay() - first + 7) % 7, n = new Date(y, m + 1, 0).getDate();
   return [...Array(lead).fill(0), ...Array.from({ length: n }, (_, i) => i + 1)];
 }
-/** What part of the day the timeline shows: the moment stays in the middle where it can. */
-export const windowAt = (at, zoom, day) => (zoom >= DAYS ? { from: day.start, to: day.end } : ((from) => ({ from, to: from + zoom }))(Math.max(day.start, Math.min(day.end - zoom, at - zoom / 2))));
+/** What the timeline shows: the whole day, or so much time that the moment stands at `frac` of the line (it may reach over midnight). */
+export const tapeWindow = (at, zoom, day, frac = 0.5) => (zoom >= DAYS ? { from: day.start, to: day.end } : { from: at - zoom * frac, to: at + zoom * (1 - frac) });
+const STEPS = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600];
+/** The time between two written times: about five of them fit on a phone. */
+export const tickStep = (wide) => STEPS.find((s) => s >= wide / 5 - 1) || 21600;
+/** The round times between two moments, counted from the start of the day. */
+export function ticks(from, to, step, start) { const out = []; for (let n = Math.ceil((from - start) / step - 1e-6); start + n * step <= to + 1e-6; n++) out.push(start + n * step); return out; }
+/** From half a minute to a day; nearly a day is a day. */
+export const clampZoom = (z) => (z > DAYS * 0.7 ? DAYS : Math.max(30, Math.round(z)));
 /** The first moment from `t` on that was recorded; null when nothing comes any more. */
 export function recordedFrom(gaps, t, end) {
   for (const [a, b] of gaps) if (t >= a && t < b) t = b + 1;
@@ -92,8 +99,3 @@ export function fullSet(open, was, n) {
   return [...keep, ...open.filter((id) => !keep.includes(id)).slice(0, n - keep.length)];
 }
 export const seekable = (v, at) => [...Array(v.seekable.length).keys()].some((i) => at >= v.seekable.start(i) && at <= v.seekable.end(i));
-/** Like windowAt, but near this moment the line ends a little after it: the hours to come have nothing to show. */
-export function pastWindow(at, zoom, day, now) {
-  const w = windowAt(at, zoom, day), to = Math.max(now + zoom * 0.04, day.start + zoom);
-  return zoom < DAYS && w.to > to ? { from: to - zoom, to } : w;
-}
