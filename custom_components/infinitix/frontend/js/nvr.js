@@ -208,7 +208,7 @@ export function nvrPageHTML(app) {
   const down = d.online ? "" : `<div class="panel nv-down" role="alert"><b>${esc(t("nv_down"))}</b><p class="muted">${esc(t("nv_down_d"))}</p></div>`;
   const setup = app._isAdmin ? `<button class="btn" data-act="ns-open">${esc(t("nv_setup"))}</button>` : "";
   if (one) return `<div class="page nv"><div class="row nv-bar"><button class="btn" data-act="nv-wall">${esc(t("nv_all"))}</button><h1>${esc(one.name)}</h1></div>${down}
-    <div class="nv-wall n1" data-nvwall="${esc(one.id)}"></div>
+    <div class="nv-wall n1" data-nvwall="${esc(one.id)}"></div>${d.rewind && d.online ? pastHTML(app) : ""}
     <div class="row"><button class="btn" data-act="nv-sound" aria-pressed="${s.sound}">${esc(t(s.sound ? "nv_mute" : "nv_listen"))}</button><button class="btn" data-act="nv-full">${esc(t("nv_full"))}</button><button class="btn" data-act="nv-step" data-d="-1">${esc(t("nv_earlier"))}</button><button class="btn" data-act="nv-step" data-d="1">${esc(t("nv_later"))}</button></div>${legend(t)}
     ${d.rewind ? `<h2>${esc(t("nv_recent"))}</h2>${list(app, s)}` : ""}</div>`;
   const tabs = d.rewind ? `<div class="row" role="group" aria-label="${esc(t("nv_title"))}">${["live", "rec", "events", "kept", ...(d.faces ? ["faces"] : [])].map((k) => `<button class="chip" data-act="nv-tab" data-tab="${k}" aria-pressed="${s.tab === k}">${esc(t(`nv_t_${k}`))}${k === "events" ? `<span class="nv-left" dir="ltr" data-nvleft ${s.left ? "" : "hidden"}>${leftText(app)}</span>` : ""}</button>`).join("")}</div>` : "";

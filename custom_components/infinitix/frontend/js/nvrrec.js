@@ -4,7 +4,7 @@ import { esc, locale } from "./util.js";
 import { LAG, lastOf as last, fmt, hm, time, lineHTML, paintLine, zoomHTML, bindLine } from "./nvrline.js";
 import { S, D, nameOf, errorText, pictures, row, clock } from "./nvr.js";
 import { lock } from "./nvrkept.js";
-import { PRESETS, SPEEDS, dayOf, isoDay, monthCells, moveDay, recordedFrom, clockAt, videoAt, eventAt, nextEvent, seekable } from "./nvrlogic.js";
+import { PRESETS, SPEEDS, dayOf, isoDay, monthCells, moveDay, recordedFrom, clockAt, videoAt, eventAt, nextEvent, seekable, stepZoom } from "./nvrlogic.js";
 
 const HLS = 1800, MP4 = 300;   // seconds asked for at once; an MP4 is put together before it starts, so it stays short
 export const span = (hls) => (hls ? HLS : MP4);
@@ -154,7 +154,7 @@ export function recAct(app, what, el) {
   const r = R(app), n = Number(el.dataset.d || el.dataset.v || 0);
   switch (what) {
     case "nv-rcam": return openRec(app, { cam: el.dataset.v, at: r.at, play: r.on });
-    case "nv-rzoom": r.zoom = n; return app.render();
+    case "nv-rzoom": r.zoom = el.dataset.step ? stepZoom(r.zoom, Number(el.dataset.step)) : n; return app.render();
     case "nv-rspeed": r.speed = n; if (r.video) r.video.playbackRate = n; return app.render();
     case "nv-rplay": r.on = !r.on; if (!r.on) { r.video?.pause(); return follow(app); } return r.src ? (run(app), follow(app)) : seek(app, r.at);
     case "nv-rskip": return seek(app, r.at + n);

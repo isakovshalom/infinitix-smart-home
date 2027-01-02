@@ -3,15 +3,15 @@
 import { esc } from "./util.js";
 import { S, D, isPhone, clock, errorText, mountNvr } from "./nvr.js";
 import { span } from "./nvrrec.js";
-import { LAG, lastOf as last, lineHTML, paintLine, zoomHTML, bindLine, hm, time, fmt } from "./nvrline.js";
-import { PRESETS, dayOf, moveDay, recordedFrom, videoAt, nextEvent, commonGaps, gapAt, previewAt, fullSet, seekable } from "./nvrlogic.js";
+import { LAG, lastOf as last, lineHTML, paintLine, zoomHTML, paintZoom, bindLine, hm, time, fmt } from "./nvrline.js";
+import { PRESETS, dayOf, moveDay, recordedFrom, videoAt, nextEvent, commonGaps, gapAt, previewAt, fullSet, seekable, stepZoom } from "./nvrlogic.js";
 
 const LIVE = 0.96;   // live, the mark stands near the end of the line: after it there is nothing yet
 const TICK = 200, PATIENCE = 4000, REFRESH = 60000;
 const now = () => Date.now() / 1000;
 const q = (app, x) => app._app.querySelector(x);
 const P = (app) => (S(app).past ||= { on: false, play: false, drag: false, at: now(), day: dayOf(now()), zoom: PRESETS[1], win: null, frac: LIVE, cam: "", motion: [], busy: false, loading: false, cams: {}, gaps: [], events: [], layers: new Map(), full: [], key: "", till: 0, loaded: 0 });
-const here = (app) => app._view.name === "nvr" && S(app).tab === "live" && !S(app).cam;
+const here = (app) => app._view.name === "nvr" && S(app).tab === "live";
 const url = (app, x) => (app._hass.hassUrl ? app._hass.hassUrl(x) : x);
 const limit = (app) => (isPhone(app) ? 1 : 4);
 export const pastOn = (app) => !!S(app).past?.on;
@@ -117,7 +117,7 @@ function dress(app) {
   clearInterval(p.timer); p.last = performance.now(); if (p.on) p.timer = setInterval(() => tick(app), TICK);
   controls(app);
 }
-function leave(app) { const p = P(app); Object.assign(p, { on: false, play: false, drag: false, at: now(), day: dayOf(now()), full: [], frac: LIVE, zoom: p.zoom < PRESETS[2] ? PRESETS[1] : p.zoom }); dress(app); }
+function leave(app) { const p = P(app); Object.assign(p, { on: false, play: false, drag: false, at: now(), day: dayOf(now()), full: [], frac: LIVE, zoom: p.zoom < PRESETS[3] ? PRESETS[2] : p.zoom }); dress(app); }
 export function pastStop(app) { if (S(app).past?.on) leave(app); }
 /** After every redraw of the wall. */
 export function pastMount(app) {
@@ -174,16 +174,15 @@ function controls(app) {
   box.querySelector("[data-nvlday]").textContent = dayText(app, p);
   box.querySelector("[data-act=nv-lplay]").textContent = app.t(p.play ? "nr_pause" : "nv_play");
   box.querySelector('[data-act=nv-lday][data-d="1"]').disabled = p.day.end > now();
-  box.querySelectorAll(".nv-zoom [data-v]").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.v) === p.zoom)));
+  paintZoom(app, box, p);
 }
 export function pastHTML(app) {
   const { t } = app, p = P(app), h = p.on ? "" : "hidden"; if (!p.on) { p.at = now(); p.day = dayOf(p.at); }
-  return `<div class="panel nv-live ${p.on ? "past" : ""}" data-nvlive><div class="row spread"><div class="row"><span class="nv-mode" data-nvlmode>${esc(t(p.on ? "nt_rec" : "nv_live"))}</span><b class="nv-clock" data-nvlclock>${esc(time(app, p.at))}</b> <span class="muted" data-nvlday>${esc(dayText(app, p))}</span></div>
-      <button class="btn primary" data-act="nv-lback" data-pastonly ${h}>${esc(t("nt_back"))}</button></div>
+  return `<div class="panel nv-live ${p.on ? "past" : ""}" data-nvlive><div class="row spread"><div class="row"><span class="nv-mode" data-nvlmode>${esc(t(p.on ? "nt_rec" : "nv_live"))}</span><b class="nv-clock" data-nvlclock>${esc(time(app, p.at))}</b> <span class="muted" data-nvlday>${esc(dayText(app, p))}</span></div>${zoomHTML(app, p, "nv-lzoom")}</div>
     <p class="note" role="alert" data-nvlerr ${p.err ? "" : "hidden"}>${esc(p.err || "")}</p><div>${lineHTML(app, p, "data-nvltl", t("nt_line"))}</div>
+    <div data-pastonly ${h}><button class="btn primary" data-act="nv-lback">${esc(t("nt_back"))}</button></div>
     <div class="row nv-keys" data-pastonly ${h}><button class="btn" data-act="nv-lev" data-d="-1">${esc(t("nr_prev"))}</button><button class="btn" data-act="nv-lskip" data-d="-10">${esc(t("nr_back10"))}</button><button class="btn primary" data-act="nv-lplay">${esc(t(p.play ? "nr_pause" : "nv_play"))}</button><button class="btn" data-act="nv-lskip" data-d="10">${esc(t("nr_on10"))}</button><button class="btn" data-act="nv-lev" data-d="1">${esc(t("nr_next"))}</button></div>
-    <div class="row spread"><div class="row"><button class="btn" data-act="nv-lday" data-d="-1">${esc(t("nt_day_back"))}</button><button class="btn" data-act="nv-lday" data-d="1" ${p.day.end > now() ? "disabled" : ""}>${esc(t("nt_day_on"))}</button></div>
-      ${zoomHTML(app, p, "nv-lzoom")}</div>
+    <div class="row spread"><div class="row"><button class="btn" data-act="nv-lday" data-d="-1">${esc(t("nt_day_back"))}</button><button class="btn" data-act="nv-lday" data-d="1" ${p.day.end > now() ? "disabled" : ""}>${esc(t("nt_day_on"))}</button></div></div>
     <p class="muted small">${esc(t("nt_d"))} ${esc(t("nr_zoom_d"))} <span data-pastonly ${h}>${esc(t(limit(app) === 1 ? "nt_one" : "nt_few", { n: limit(app) }))}</span></p></div>`;
 }
 export function pastAct(app, what, el) {
@@ -193,7 +192,7 @@ export function pastAct(app, what, el) {
     case "nv-lplay": p.play = !p.play; controls(app); return p.play ? go(app, p.at) : tick(app);
     case "nv-lskip": return go(app, p.at + n);
     case "nv-lev": { const t = nextEvent(p.events, "", p.at, n); if (t === undefined) return app.toast(app.t("nr_no_more")); p.play = true; return go(app, t); }
-    case "nv-lzoom": p.zoom = n; controls(app); return line(app);
+    case "nv-lzoom": p.zoom = el.dataset.step ? stepZoom(p.zoom, Number(el.dataset.step)) : n; controls(app); return line(app);
     case "nv-lday": { const start = moveDay(p.day.start, n); if (start > now()) return undefined; const into = p.at - p.day.start; p.day = dayOf(start + 3600); p.at = Math.max(p.day.start, Math.min(p.day.start + into, last(p))); p.frac = 0.5; p.play = true; enter(app); controls(app); line(app); for (const x of p.layers.values()) { x.release(); x.blank("nv_loading"); } return load(app, shown(app)); }
   }
   return undefined;

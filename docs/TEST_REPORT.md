@@ -1,3 +1,9 @@
+## 0.77.1
+
+**Verified:** Python 398 and JS 183 passed (2 known environment failures deselected). In Chrome 158 with simulated touch at phone width, in the recordings, under the live wall and under one live camera: two fingers flat, slanted, one beside the line (either one first), both outside the thin line; two quick taps; plus down to 30 seconds; dragging by seconds; no labels over each other; the wheel on a desktop. The first two faults were reproduced before they were fixed.
+
+**Not verified:** real fingers on a real phone, iPhone, the INFINITIX Pro app, a real camera.
+
 ## 0.77.0
 
 **Verified:** Python 398 and JS 181 passed (2 known environment failures deselected). In Chrome 158 on a real Home Assistant 2026.12.3 (throw-away sandbox) with the stand-in camera server: building, checking against the last day, saving, editing and deleting a scenario, and one that really ran by itself when the stand-in server reported a car; desktop and phone width; no errors in the console. The tests cover once for every visit, the pause, eight seconds for a face, hours and darkness, days, switching off again while somebody is still there, a gate that stays shut, names that change, and who sees what.

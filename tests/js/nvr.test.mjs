@@ -86,7 +86,7 @@ test("the timeline from a day down to seconds", async () => {
   assert.deepEqual(L.tapeWindow(5000, 60, day), { from: 4970, to: 5030 });
   assert.deepEqual(L.tapeWindow(1000, 3600, day), { from: -800, to: 2800 });   // the mark stays in the middle at midnight too
   assert.ok(Math.abs(L.tapeWindow(5000, 100, day, 0.96).from - 4904) < 1e-6);
-  assert.deepEqual([86400, 21600, 3600, 600, 60, 30].map(L.tickStep), [21600, 7200, 900, 120, 15, 5]);
+  assert.deepEqual([86400, 21600, 3600, 600, 60, 30].map((x) => L.tickStep(x)), [21600, 7200, 900, 120, 15, 5]);
   assert.deepEqual(L.ticks(1000, 87400, 21600, 1000).map((t) => t - 1000), [0, 21600, 43200, 64800, 86400]);
   assert.deepEqual(L.ticks(1007, 1041, 15, 1000), [1015, 1030]);
   assert.deepEqual([5, 61.4, 50000, 70000, 1e9].map(L.clampZoom), [30, 61, 50000, 86400, 86400]);
@@ -157,4 +157,13 @@ test("a camera scenario in words, and what is missing in it", async () => {
   assert.equal(camWrong(t, freshCam()), "");
   for (const bad of [{ what: "known", people: [] }, { cameras: [] }, { when: "hours", to: "22:00" }]) assert.notEqual(camWrong(t, freshCam(bad)), "");
   assert.equal(camBack(t, freshCam()), ""); assert.match(camBack(t, freshCam({ back: 5 })), /5/);
+});
+
+test("the plus and minus of the timeline reach seconds and the whole day, and say what is seen", () => {
+  let z = L.DAYS; const way = []; while (z > 30) { z = L.stepZoom(z, 1); way.push(z); } assert.deepEqual(way, [21600, 3600, 600, 60, 30]);
+  assert.equal(L.stepZoom(30, 1), 30); assert.equal(L.stepZoom(2000, -1), 3600); assert.equal(L.stepZoom(2000, 1), 600); assert.equal(L.stepZoom(21600, -1), L.DAYS);
+  assert.deepEqual([L.DAYS, 21600, 3600, 600, 60, 30].map((x) => L.widthText(t, x)), ["יום", "6 שעות", "שעה", "10 דקות", "דקה", "30 שניות"]);
+});
+test("hours that do not fit beside each other are not written", () => {
+  assert.equal(L.tickStep(60), 15); assert.equal(L.tickStep(60, 3), 30); assert.equal(L.tickStep(30, 3), 10); assert.equal(L.tickStep(600, 3), 300);
 });

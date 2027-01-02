@@ -3,6 +3,14 @@
 All notable changes are listed here. Versions follow semantic versioning (MAJOR.MINOR.PATCH); the single
 source of truth is the `VERSION` file. Detailed verification notes per version are in `docs/TEST_REPORT.md`.
 
+## 0.77.1
+
+- Fixed: zooming the timeline of the cameras with two fingers only worked when both fingers were on the thin line. Now one of them is enough, and the hours below count as the line. The line is taller on touch screens.
+- Fixed: on a phone the seconds were written over each other. What does not fit is not written any more.
+- Fixed: under the live pictures the zoom buttons were far below the line, outside a phone's screen. They are above it now, and the line no longer moves when it is touched for the first time.
+- New: plus and minus with the width in words, down to 30 seconds; two quick taps come closer; the mouse wheel is faster; seconds from ten minutes down.
+- New: the timeline also under a single live camera.
+
 ## 0.77.0
 
 - Scenarios can start from a camera: a known person (chosen people and how sure it has to be), an unknown person, any person, a car, a pet. Never movement alone. Chosen cameras, always / when dark / between hours, a pause between runs. It is the same engine, so days, Shabbat and the extra condition count as well.

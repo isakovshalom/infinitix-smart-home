@@ -46,10 +46,19 @@ export function monthCells(y, m, first = 0) {
 export const tapeWindow = (at, zoom, day, frac = 0.5) => (zoom >= DAYS ? { from: day.start, to: day.end } : { from: at - zoom * frac, to: at + zoom * (1 - frac) });
 const STEPS = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600];
 /** The time between two written times: about five of them fit on a phone. */
-export const tickStep = (wide) => STEPS.find((s) => s >= wide / 5 - 1) || 21600;
+/** `most`: how many hours fit beside each other without touching. */
+export const tickStep = (wide, most = 5) => STEPS.find((s) => s >= wide / most - 1) || 21600;
 /** The round times between two moments, counted from the start of the day. */
 export function ticks(from, to, step, start) { const out = []; for (let n = Math.ceil((from - start) / step - 1e-6); start + n * step <= to + 1e-6; n++) out.push(start + n * step); return out; }
 /** From half a minute to a day; nearly a day is a day. */
+/** One step closer (1) or away (-1): the next ready-made width. */
+export const stepZoom = (z, d) => (d > 0 ? [...PRESETS, 30].find((p) => p < z - 1) ?? 30 : [...PRESETS].reverse().find((p) => p > z + 1) ?? DAYS);
+/** The width in words: a day, 6 hours, 10 minutes, 30 seconds. */
+export function widthText(t, z) {
+  if (z >= DAYS) return t("nr_z0"); if (z === 60) return t("nr_z4");
+  const [k, n] = z >= 5400 ? ["h", Math.round(z / 3600)] : z >= 90 ? ["m", Math.round(z / 60)] : ["s", Math.round(z)];
+  return z === 3600 || (k === "h" && n === 1) ? t("nr_z2") : t(`nr_w_${k}`, { n });
+}
 export const clampZoom = (z) => (z > DAYS * 0.7 ? DAYS : Math.max(30, Math.round(z)));
 /** The first moment from `t` on that was recorded; null when nothing comes any more. */
 export function recordedFrom(gaps, t, end) {

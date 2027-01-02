@@ -276,7 +276,7 @@ const he = {
   nr_z2: "שעה",
   nr_z3: "10 דקות",
   nr_z4: "דקה",
-  nr_zoom_d: "לדיוק של שניות: מקרבים בשתי אצבעות, בגלגלת העכבר או בכפתורים, ואז גוררים את הציר מתחת לקו.",
+  nr_zoom_d: "לדיוק של שניות: לוחצים על + או מקרבים בשתי אצבעות (במחשב: גלגלת העכבר), ואז גוררים את הציר. שתי נגיעות מהירות מקרבות גם הן.",
   nr_prev: "האירוע הקודם",
   nr_next: "האירוע הבא",
   nr_back10: "10 שניות אחורה",
@@ -499,6 +499,11 @@ const he = {
   scm_min1: "דקה",
   scm_min: "{n} דקות",
   scm_noscript: "תרחיש ממצלמה לא יכול להפעיל סצנה או סקריפט, כי אי אפשר לדעת מה יש בתוכם. בחר את המכשירים עצמם.",
+  nr_closer: "להתקרב",
+  nr_away: "להתרחק",
+  nr_w_h: "{n} שעות",
+  nr_w_m: "{n} דקות",
+  nr_w_s: "{n} שניות",
 };
 const en = {
   nv_title: "Cameras and security",
@@ -777,7 +782,7 @@ const en = {
   nr_z2: "Hour",
   nr_z3: "10 minutes",
   nr_z4: "Minute",
-  nr_zoom_d: "To choose to the second: come closer with two fingers, the mouse wheel or the buttons, then drag the timeline under the mark.",
+  nr_zoom_d: "Down to seconds: press + or spread two fingers (on a computer: the mouse wheel), then drag the line. Two quick taps come closer too.",
   nr_prev: "Previous event",
   nr_next: "Next event",
   nr_back10: "10 seconds back",
@@ -1000,6 +1005,11 @@ const en = {
   scm_min1: "1 minute",
   scm_min: "{n} minutes",
   scm_noscript: "A camera scenario cannot run a scene or a script, because nobody can tell what is inside. Choose the devices themselves.",
+  nr_closer: "Closer",
+  nr_away: "Further away",
+  nr_w_h: "{n} hours",
+  nr_w_m: "{n} minutes",
+  nr_w_s: "{n} seconds",
 };
 const ru = {
   nv_title: "Камеры и безопасность",
@@ -1278,7 +1288,7 @@ const ru = {
   nr_z2: "Час",
   nr_z3: "10 минут",
   nr_z4: "Минута",
-  nr_zoom_d: "Для точности до секунды: приблизьте двумя пальцами, колесом мыши или кнопками и тяните шкалу под отметкой.",
+  nr_zoom_d: "До секунд: нажмите + или разведите два пальца (на компьютере — колесо мыши), затем тяните линию. Два быстрых касания тоже приближают.",
   nr_prev: "Предыдущее событие",
   nr_next: "Следующее событие",
   nr_back10: "На 10 секунд назад",
@@ -1501,5 +1511,10 @@ const ru = {
   scm_min1: "1 минута",
   scm_min: "{n} мин.",
   scm_noscript: "Сценарий от камеры не может запускать сцену или скрипт: неизвестно, что у них внутри. Выберите сами устройства.",
+  nr_closer: "Ближе",
+  nr_away: "Дальше",
+  nr_w_h: "{n} ч",
+  nr_w_m: "{n} мин",
+  nr_w_s: "{n} с",
 };
 export const NVR_STRINGS = { he, en, ru };
